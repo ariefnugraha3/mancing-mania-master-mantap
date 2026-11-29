@@ -203,6 +203,7 @@ func _next() -> void:
 		_close()
 		return
 	_speaker.text = str(_lines[_index].get("speaker", ""))
+	_fit_speaker()
 	_text.text = str(_lines[_index].get("text", ""))
 	_shown_chars = 0.0
 	_text.visible_characters = 0
@@ -218,3 +219,14 @@ func _close() -> void:
 
 func _layout() -> void:
 	place_card(_panel, (_panel.get_parent() as Control).size)
+	_fit_speaker()
+
+
+func _fit_speaker() -> void:
+	if _speaker == null or _panel == null:
+		return
+	var safe := Rect2(PlatformService.get_safe_rect())
+	var card_width := minf(CARD_WIDTH, safe.size.x - float(UiTokens.SPACE_12) * 2.0)
+	var panel_style := _panel.get_theme_stylebox(&"panel")
+	var pad := panel_style.get_minimum_size().x if panel_style != null else 40.0
+	UiSkin.fit_single_line(_speaker, maxf(card_width - pad, 120.0), UiTokens.FONT_BODY + 1, 12)

@@ -111,11 +111,20 @@ const BANNER_TITLE_HEIGHT := 104.0
 ## sits at the bottom of a two-line box and the body line starts under it.
 ## A headline that needs more room grows upward, never over the body.
 static func place_banner(title: Label, body: Label, top: float, width: float) -> void:
+	fit_banner_title(title, width)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	title.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	place_at(title, Rect2(0.0, top, width, BANNER_TITLE_HEIGHT))
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	place_at(body, Rect2(0.0, top + BANNER_TITLE_HEIGHT + 4.0, width, 72.0))
+
+
+## Shrinks a banner headline so its longest word fits inside `width` and it
+## never overflows horizontally or past two lines on a narrow phone.
+static func fit_banner_title(title: Label, width: float) -> void:
+	if width <= 0.0 or title.text == "" or not title.has_meta(&"_base_font_size"):
+		return
+	UiSkin.fit_wrapped(title, maxf(width - float(SPACE_24), 1.0), int(title.get_meta(&"_base_font_size")), 18, 2)
 
 
 ## Puts `control` at `rect` of its parent (revision 6.12). The rect goes into
@@ -160,6 +169,7 @@ static func hud_border(base: int) -> int:
 ## Light text with a cocoa outline for labels drawn over the 3D scene, in the
 ## bold cut with a soft drop shadow (GDD 167.4).
 static func outline_text(label: Label, font_size: int, color: Color = CREAM_50, outline: int = 9) -> void:
+	label.set_meta(&"_base_font_size", font_size)
 	label.add_theme_font_override(&"font", UiSkin.bold_font())
 	label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(font_size))
 	if is_high_contrast():

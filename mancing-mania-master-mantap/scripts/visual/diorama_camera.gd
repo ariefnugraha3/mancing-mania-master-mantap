@@ -25,6 +25,7 @@ var _focus: Vector3 = Vector3.ZERO
 var _width: float = DioramaStyle.WIDTH_DEFAULT
 ## HUD bars (top, bottom) in canvas points.
 var _insets: Vector2 = Vector2.ZERO
+var _shake: Vector2 = Vector2.ZERO
 var _glide: Tween
 
 
@@ -85,6 +86,15 @@ func set_hud_insets(insets: Vector2) -> void:
 	_apply()
 
 
+## Temporary screen-space tremor (right, up in metres) during intense reeling.
+## Keeps zero roll and never mutates focus or frame width.
+func set_shake(offset: Vector2) -> void:
+	if _shake == offset:
+		return
+	_shake = offset
+	_apply()
+
+
 ## A soft move to a closer (or wider) framing for an important moment. With
 ## Reduced Motion on it is a cut.
 func glide_to(focus: Vector3, width: float, seconds: float = GLIDE_SEC) -> void:
@@ -131,7 +141,7 @@ func _apply() -> void:
 	# A taller bottom bar moves the camera down, so the set rises into the
 	# middle of the free space (guide 2.4).
 	var shift := (bottom - top) * 0.5 * size / viewport_width
-	global_transform = Transform3D(basis, _focus + offset - basis.y * shift)
+	global_transform = Transform3D(basis, _focus + offset - basis.y * shift + basis.x * _shake.x + basis.y * _shake.y)
 
 
 func _glide_step(progress: float, from_focus: Vector3, to_focus: Vector3, from_width: float, to_width: float) -> void:

@@ -637,6 +637,43 @@ func test_a_banner_written_before_its_layout_keeps_its_place() -> bool:
 	return true
 
 
+## Long fish names (e.g. GURAMI MENCURIGAKAN in Indonesian, BELIDA THE SILAT
+## MASTER in English) stay completely inside the Wheel screen and duel HUDs on
+## a narrow portrait phone, even at 150% text scale.
+func test_long_fish_names_fit_inside_wheel_on_narrow_phone() -> bool:
+	var original_size := tree.root.size
+	tree.root.size = Vector2i(390, 694)
+	await wait_frames(2)
+	var packed := load("res://scenes/wheel/wheel.tscn") as PackedScene
+	for pair: Array in [["id", &"gourami_shady"], ["en", &"belida_pendekar"]]:
+		var lang: String = pair[0]
+		var fish_id: StringName = pair[1]
+		GameState.set_setting(&"language", lang)
+		for scale_val: float in [1.0, 1.5]:
+			GameState.set_setting(&"text_scale", scale_val)
+			DisplaySettings.apply_all(tree)
+			GameState.current_fish = fish_id
+			var wheel := packed.instantiate()
+			tree.root.add_child(wheel)
+			await wait_frames(3)
+			var safe := wheel.get_node("WheelCanvas/SafeRoot") as Control
+			var title := wheel.get_node("WheelCanvas/SafeRoot/FishTitle") as Label
+			var safe_rect := safe.get_global_rect()
+			var title_rect := title.get_global_rect()
+			check(title_rect.position.x >= safe_rect.position.x - 1.0, "%s %.1f title left inside safe area" % [lang, scale_val])
+			check(title_rect.end.x <= safe_rect.end.x + 1.0, "%s %.1f title right inside safe area (%.1f <= %.1f)" % [lang, scale_val, title_rect.end.x, safe_rect.end.x])
+			var font := title.get_theme_font(&"font")
+			var fsize := title.get_theme_font_size(&"font_size")
+			var outline := title.get_theme_constant(&"outline_size")
+			var widest_word := OverlayPanel.longest_word_width(font, fsize, title.text)
+			check(widest_word + float(outline) <= title_rect.size.x + 1.0, "%s %.1f '%s' longest word fits (%.1f+%d <= %.1f)" % [lang, scale_val, title.text, widest_word, outline, title_rect.size.x])
+			wheel.queue_free()
+			await wait_frames(2)
+	tree.root.size = original_size
+	await wait_frames(2)
+	return true
+
+
 func test_relaxed_dialogue_is_slower_than_normal() -> bool:
 	check(DialogueBox.CHARS_PER_SEC.has("relaxed"), "RELAXED has its own speed")
 	check(float(DialogueBox.CHARS_PER_SEC["relaxed"]) < float(DialogueBox.CHARS_PER_SEC["normal"]), "and it is slower")

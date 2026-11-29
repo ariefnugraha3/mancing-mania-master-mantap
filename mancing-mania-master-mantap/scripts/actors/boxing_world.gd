@@ -10,19 +10,18 @@ extends Node3D
 ## animation is never interrupted before its impact: an unreadable attack
 ## would break the one promise this duel makes (GDD 176.14).
 
-## HUD bars (top, bottom) in reference pixels, landscape then portrait.
 ## HUD bars of the portrait screen (top, bottom) in canvas points.
 const HUD_INSETS := Vector2(170.0, 230.0)
-const BLEND_SEC := 0.06
+const BLEND_SEC := 0.05
 const IDLE_CLIP := &"box_idle"
 const MIRROR_SUFFIX := "_mirror"
 const ATTACK_VARIANTS: Array[String] = ["a", "b", "c"]
 ## Normalized time of the impact inside every fish attack clip.
 const ATTACK_IMPACT_TIME := 1.0
-const SPARK_SEC := 0.16
-## Head and chest heights of the chibi fighters, for the hit sparks.
-const DARTO_HEAD_Y := 0.7
-const FISH_CHEST_Y := 0.42
+const SPARK_SEC := 0.22
+## Head and chest heights of the chibi fighters, for hit sparks and dizzy stars.
+const DARTO_HEAD_Y := 0.72
+const FISH_CHEST_Y := 0.45
 
 @onready var _set: Node3D = $BoxingSet
 @onready var _darto: Node3D = $DartoFighter
@@ -32,18 +31,40 @@ const FISH_CHEST_Y := 0.42
 var _darto_player: AnimationPlayer
 var _fish_player: AnimationPlayer
 var _fish: Node3D
+var _darto_base: Transform3D
+var _fish_base: Transform3D
+var _ring_forward: Vector3 = Vector3.FORWARD
+var _ring_right: Vector3 = Vector3.RIGHT
+var _mat: Node3D
+var _mat_base_scale: Vector3 = Vector3.ONE
+var _fx_root: Node3D
+var _dizzy_halo: Node3D
 var _telegraphing: bool = false
 var _holding_dodge: bool = false
 var _finished: bool = false
 var _freeze_left: float = 0.0
 var _sparks: Array[MeshInstance3D] = []
 var _spark_ages: Array[float] = []
+var _darto_offset: Vector3 = Vector3.ZERO
+var _fish_offset: Vector3 = Vector3.ZERO
+var _darto_offset_tween: Tween
+var _fish_offset_tween: Tween
+var _mat_tween: Tween
 
 
 func _ready() -> void:
 	var markers := _set.get_node("Markers")
-	_darto.transform = (markers.get_node("DartoSpot") as Node3D).transform
-	_fish_anchor.transform = (markers.get_node("FishSpot") as Node3D).transform
+	_darto_base = (markers.get_node("DartoSpot") as Node3D).transform
+	_fish_base = (markers.get_node("FishSpot") as Node3D).transform
+	_darto.transform = _darto_base
+	_fish_anchor.transform = _fish_base
+
+	var to_fish := (_fish_base.origin - _darto_base.origin).slide(Vector3.UP)
+	_ring_forward = to_fish.normalized() if to_fish.length_squared() > 0.001 else DioramaStyle.screen_in()
+	_ring_right = _ring_forward.cross(Vector3.UP).normalized()
+	_mat = _set.get_node_or_null("Props/Mat") as Node3D
+	if _mat != null:
+		_mat_base_scale = _mat.scale
 
 	var gloves := _darto.get_node_or_null("Rig/AccessoryMeshes/BoxingGloves") as Node3D
 	if gloves != null:
@@ -52,7 +73,10 @@ func _ready() -> void:
 	_darto_player.animation_finished.connect(_on_darto_clip_finished)
 	_darto_player.play(IDLE_CLIP)
 
-	for index: int in 3:
+	_fx_root = Node3D.new()
+	_fx_root.name = "BoxingFx"
+	add_child(_fx_root)
+	for index: int in 4:
 		_sparks.append(_make_spark())
 		_spark_ages.append(SPARK_SEC)
 	_camera.set_hud_insets(HUD_INSETS)
@@ -60,19 +84,27 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt := minf(delta, 0.1)
 	if _freeze_left > 0.0:
-		_freeze_left -= delta
+		_freeze_left -= dt
 		if _freeze_left <= 0.0:
 			_set_speed(1.0)
 	# A dodge that answers a telegraph leans out and waits there for the punch.
 	if _holding_dodge and _darto_player.is_playing() and _darto_player.current_animation_position >= _lean_peak():
 		_darto_player.pause()
+
+	_darto.position = _darto_base.origin + _darto_offset
+	_fish_anchor.position = _fish_base.origin + _fish_offset
+
+	if _dizzy_halo != null and is_instance_valid(_dizzy_halo) and not _reduced():
+		_dizzy_halo.rotate_y(dt * 4.8)
+
 	for index: int in _sparks.size():
 		if _spark_ages[index] >= SPARK_SEC:
 			continue
-		_spark_ages[index] += delta
+		_spark_ages[index] += dt
 		var progress := clampf(_spark_ages[index] / SPARK_SEC, 0.0, 1.0)
-		_sparks[index].scale = Vector3.ONE * lerpf(0.5, 1.5, progress)
+		_sparks[index].scale = Vector3.ONE * lerpf(0.65, 2.2, ease(progress, 0.45))
 		var material := _sparks[index].material_override as StandardMaterial3D
 		material.albedo_color.a = 1.0 - progress
 		_sparks[index].visible = progress < 1.0
@@ -102,6 +134,13 @@ func reset() -> void:
 	_telegraphing = false
 	_holding_dodge = false
 	_freeze_left = 0.0
+	_darto_offset = Vector3.ZERO
+	_fish_offset = Vector3.ZERO
+	_darto.transform = _darto_base
+	_fish_anchor.transform = _fish_base
+	if _mat != null:
+		_mat.scale = _mat_base_scale
+	_clear_dizzy_halo()
 	_set_speed(1.0)
 	_darto_player.play(IDLE_CLIP)
 	if _fish_player != null:
@@ -126,37 +165,73 @@ func show_impact(outcome: StringName, direction: StringName) -> void:
 		_fish_player.seek(ATTACK_IMPACT_TIME, true)
 	if outcome == BoxingController.OUTCOME_HIT:
 		_darto_player.play(&"box_hit_left" if direction == BoxingController.DIRECTION_LEFT else &"box_hit_right", BLEND_SEC)
-		_spark(_darto.global_position + Vector3(0, DARTO_HEAD_Y, 0), UiTokens.RED_500)
-		DioramaMotion.squash(_darto.get_node("Rig") as Node3D, 0.1)
+		var hit_at := _darto.global_position + Vector3(0, DARTO_HEAD_Y, 0)
+		_spark(hit_at, UiTokens.RED_500)
+		if not _reduced():
+			_freeze(0.06)
+			DioramaMotion.squash(_darto.get_node("Rig") as Node3D, 0.24)
+			var side := -1.0 if direction == BoxingController.DIRECTION_LEFT else 1.0
+			_knock_darto(-_ring_forward * 0.20 + _ring_right * (0.10 * side) + Vector3(0.0, 0.07, 0.0), 0.34)
+			_burst_particles(hit_at, UiTokens.RED_500, 10, 2.3)
+			_burst_particles(hit_at + Vector3(0, 0.06, 0), UiTokens.BLUE_400, 7, 2.0)
+			_thump_mat(0.05)
 		return
 	# Dodged: Darto finishes the lean he was holding.
 	if _darto_player.current_animation.begins_with("box_dodge"):
 		_darto_player.play()
 	if outcome == BoxingController.OUTCOME_PERFECT:
 		_freeze(GameData.get_boxing_config().perfect_freeze_sec)
-		_spark(_darto.global_position + Vector3(0, DARTO_HEAD_Y + 0.08, 0), UiTokens.SUN_500)
+		var spark_at := _darto.global_position + Vector3(0, DARTO_HEAD_Y + 0.08, 0)
+		_spark(spark_at, UiTokens.SUN_500)
+		if not _reduced():
+			DioramaMotion.stretch(_darto.get_node("Rig") as Node3D, 0.16)
+			_burst_particles(spark_at, UiTokens.SUN_500, 12, 2.2)
+	elif not _reduced():
+		_burst_particles(_darto.global_position + Vector3(0, DARTO_HEAD_Y * 0.7, 0), UiTokens.CREAM_50, 5, 1.3)
 
 
 func show_dodge(direction: StringName, answering: bool) -> void:
 	_holding_dodge = answering
 	_darto_player.play(&"box_dodge_left" if direction == BoxingController.DIRECTION_LEFT else &"box_dodge_right", BLEND_SEC)
+	if not _reduced():
+		var side := -1.0 if direction == BoxingController.DIRECTION_LEFT else 1.0
+		_knock_darto(_ring_right * (0.10 * side), 0.26)
 
 
 func show_player_attack(attack_id: StringName) -> void:
-	_darto_player.play(&"box_jab" if attack_id == BoxingController.ATTACK_JAB else &"box_cross", BLEND_SEC)
+	var heavy := attack_id != BoxingController.ATTACK_JAB
+	_darto_player.play(&"box_cross" if heavy else &"box_jab", BLEND_SEC)
+	if not _reduced():
+		_knock_darto(_ring_forward * (0.16 if heavy else 0.09) + Vector3(0.0, 0.04 if heavy else 0.0, 0.0), 0.32 if heavy else 0.20)
 
 
 ## Darto's punch arrived. A blocked punch never interrupts a wind-up.
-func show_player_hit(blocked: bool) -> void:
-	_spark(_fish_anchor.global_position + Vector3(0, FISH_CHEST_Y, 0), UiTokens.CREAM_50 if blocked else UiTokens.SUN_500)
+func show_player_hit(blocked: bool, heavy: bool = false, counter: bool = false) -> void:
+	var hit_at := _fish_anchor.global_position + Vector3(0, FISH_CHEST_Y + 0.1, 0)
+	_spark(hit_at, UiTokens.CREAM_50 if blocked else (UiTokens.TERRACOTTA_500 if counter else UiTokens.SUN_500))
 	if _telegraphing or _finished:
+		if blocked and not _reduced():
+			_burst_particles(hit_at, UiTokens.CREAM_50, 6, 1.4)
 		return
 	_fish_player.play(&"box_block" if blocked else &"box_hit", BLEND_SEC)
-	if not blocked:
-		DioramaMotion.squash(_fish, 0.12)
+	if _reduced():
+		return
+	if blocked:
+		DioramaMotion.squash(_fish, 0.10)
+		_knock_fish(_ring_forward * 0.08, 0.20)
+		_burst_particles(hit_at, UiTokens.CREAM_50, 6, 1.4)
+	else:
+		var power := 1.35 if counter else (1.15 if heavy else 0.75)
+		_freeze(0.06 if (heavy or counter) else 0.03)
+		DioramaMotion.squash(_fish, 0.26 if (heavy or counter) else 0.18)
+		_knock_fish(_ring_forward * (0.24 * power) + Vector3(0.0, 0.12 * power, 0.0), 0.32)
+		_burst_particles(hit_at, UiTokens.SUN_500, 12 if (heavy or counter) else 7, 2.4 * power)
+		_burst_particles(hit_at + Vector3(0, 0.08, 0), UiTokens.BLUE_400, 8 if (heavy or counter) else 4, 2.0)
+		if heavy or counter:
+			_thump_mat(0.06)
 
 
-## The fight is over: the loser goes down, the winner barely celebrates.
+## The fight is over: cartoon KO with orbiting dizzy stars and joyful celebration!
 func show_finish(player_won: bool) -> void:
 	_finished = true
 	_telegraphing = false
@@ -166,10 +241,30 @@ func show_finish(player_won: bool) -> void:
 	if player_won:
 		_fish_player.play(&"box_ko", BLEND_SEC)
 		_darto_player.play(&"box_win", BLEND_SEC * 2.0)
-		DioramaMotion.stretch(_darto.get_node("Rig") as Node3D, 0.1)
+		DioramaMotion.stretch(_darto.get_node("Rig") as Node3D, 0.22)
+		if not _reduced():
+			_freeze(0.11)
+			var ko_at := _fish_anchor.global_position + Vector3(0, FISH_CHEST_Y + 0.15, 0)
+			_spark(ko_at, UiTokens.SUN_500)
+			_burst_particles(ko_at, UiTokens.SUN_500, 18, 3.0)
+			_burst_particles(ko_at, UiTokens.BLUE_400, 10, 2.4)
+			_thump_mat(0.08)
+			_spawn_dizzy_halo(_fish_anchor.global_position + _ring_forward * 0.22 + Vector3(0.0, 0.44, 0.0))
 	else:
 		_darto_player.play(&"box_ko", BLEND_SEC)
-		_fish_player.play(IDLE_CLIP, BLEND_SEC * 2.0)
+		if _fish_player.has_animation(&"dance_win"):
+			_fish_player.play(&"dance_win", BLEND_SEC * 2.0)
+		else:
+			_fish_player.play(IDLE_CLIP, BLEND_SEC * 2.0)
+		DioramaMotion.stretch(_fish, 0.22)
+		if not _reduced():
+			_freeze(0.11)
+			var ko_at := _darto.global_position + Vector3(0, DARTO_HEAD_Y, 0)
+			_spark(ko_at, UiTokens.RED_500)
+			_burst_particles(ko_at, UiTokens.RED_500, 16, 2.8)
+			_burst_particles(ko_at, UiTokens.SUN_500, 12, 2.4)
+			_thump_mat(0.08)
+			_spawn_dizzy_halo(_darto.global_position - _ring_forward * 0.18 + Vector3(0.0, 0.42, 0.0))
 
 
 # --- Read by tests and the debug overlay ------------------------------------
@@ -231,9 +326,9 @@ func _lean_peak() -> float:
 	return animation.get_marker_time(&"lean_peak") if animation != null and animation.has_marker(&"lean_peak") else 0.1
 
 
-## The short hold after a Perfect Dodge (GDD Section 47): both fighters stop.
+## The short hold after a Perfect Dodge or heavy blow: both fighters pause.
 func _freeze(seconds: float) -> void:
-	_freeze_left = seconds
+	_freeze_left = maxf(_freeze_left, seconds)
 	_set_speed(0.0)
 
 
@@ -241,6 +336,94 @@ func _set_speed(speed: float) -> void:
 	_darto_player.speed_scale = speed
 	if _fish_player != null:
 		_fish_player.speed_scale = speed
+
+
+func _knock_darto(impulse: Vector3, duration: float) -> void:
+	if _darto_offset_tween != null and _darto_offset_tween.is_valid():
+		_darto_offset_tween.kill()
+	_darto_offset_tween = create_tween()
+	_darto_offset_tween.tween_property(self, "_darto_offset", impulse, duration * 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_darto_offset_tween.tween_property(self, "_darto_offset", Vector3.ZERO, duration * 0.72).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _knock_fish(impulse: Vector3, duration: float) -> void:
+	if _fish_offset_tween != null and _fish_offset_tween.is_valid():
+		_fish_offset_tween.kill()
+	_fish_offset_tween = create_tween()
+	_fish_offset_tween.tween_property(self, "_fish_offset", impulse, duration * 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_fish_offset_tween.tween_property(self, "_fish_offset", Vector3.ZERO, duration * 0.72).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _thump_mat(amount: float) -> void:
+	if _mat == null:
+		return
+	if _mat_tween != null and _mat_tween.is_valid():
+		_mat_tween.kill()
+	_mat_tween = create_tween()
+	var squashed := Vector3(_mat_base_scale.x * (1.0 + amount * 0.35), _mat_base_scale.y * (1.0 - amount), _mat_base_scale.z * (1.0 + amount * 0.35))
+	_mat_tween.tween_property(_mat, "scale", squashed, 0.06).set_ease(Tween.EASE_OUT)
+	_mat_tween.tween_property(_mat, "scale", _mat_base_scale, 0.18).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Three cartoon golden stars orbiting above the knocked-out fighter's head!
+func _spawn_dizzy_halo(centre: Vector3) -> void:
+	_clear_dizzy_halo()
+	_dizzy_halo = Node3D.new()
+	_dizzy_halo.name = "DizzyHalo"
+	_fx_root.add_child(_dizzy_halo)
+	_dizzy_halo.global_position = centre
+	var star_mesh := BoxMesh.new()
+	star_mesh.size = Vector3(0.055, 0.055, 0.055)
+	var mat := DioramaStyle.unshaded_transparent(UiTokens.SUN_500, false)
+	for index: int in 3:
+		var angle := TAU * float(index) / 3.0
+		var star := MeshInstance3D.new()
+		star.mesh = star_mesh
+		star.material_override = mat
+		star.position = Vector3(cos(angle) * 0.20, sin(angle * 2.0) * 0.03, sin(angle) * 0.20)
+		star.rotation_degrees = Vector3(45.0, 45.0, 45.0)
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dizzy_halo.add_child(star)
+
+
+func _clear_dizzy_halo() -> void:
+	if _dizzy_halo != null and is_instance_valid(_dizzy_halo):
+		_dizzy_halo.queue_free()
+	_dizzy_halo = null
+
+
+func _burst_particles(at: Vector3, color: Color, amount: int, speed: float) -> void:
+	if GameState.get_setting(&"reduced_flash"):
+		return
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.022
+	mesh.height = 0.044
+	mesh.radial_segments = 6
+	mesh.rings = 3
+	var mat := DioramaStyle.unshaded_transparent(Color(color, 0.94), false)
+	var particles := CPUParticles3D.new()
+	particles.mesh = mesh
+	particles.material_override = mat
+	particles.amount = amount
+	particles.one_shot = true
+	particles.explosiveness = 0.95
+	particles.lifetime = 0.45
+	particles.direction = Vector3.UP
+	particles.spread = 80.0
+	particles.initial_velocity_min = speed * 0.55
+	particles.initial_velocity_max = speed
+	particles.gravity = Vector3(0.0, -7.2, 0.0)
+	particles.scale_amount_min = 0.65
+	particles.scale_amount_max = 1.4
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fx_root.add_child(particles)
+	particles.global_position = at
+	particles.emitting = true
+	var cleanup := create_tween()
+	cleanup.tween_interval(0.65)
+	cleanup.tween_callback(func() -> void:
+		if is_instance_valid(particles):
+			particles.queue_free())
 
 
 ## A small flat burst where a punch landed. It is a shape and a size change,
@@ -265,10 +448,13 @@ func _make_spark() -> MeshInstance3D:
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	material.no_depth_test = true
 	var spark := MeshInstance3D.new()
-	spark.mesh = burst_disc(0.11, 16)
+	spark.mesh = burst_disc(0.14, 16)
 	spark.material_override = material
 	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	spark.visible = false
 	add_child(spark)
 	return spark
 
+
+static func _reduced() -> bool:
+	return bool(GameState.get_setting(&"reduced_motion"))

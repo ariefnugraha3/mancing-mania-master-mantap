@@ -147,10 +147,11 @@ func _mix_chunk() -> void:
 		_cache[key] = note
 	var start := int(float(event["t"]) * RATE)
 	var gain: float = event["gain"]
-	var count := mini(note.size(), _samples.size() - start)
+	var samples := _samples
+	var count := mini(note.size(), samples.size() - start)
 	var stop := mini(_note_offset + CHUNK, count)
 	for index: int in range(_note_offset, stop):
-		_samples[start + index] += note[index] * gain
+		samples[start + index] += note[index] * gain
 	if stop >= count:
 		_next_event += 1
 		_note_offset = 0
@@ -161,28 +162,32 @@ func _mix_chunk() -> void:
 ## Notes that ring past the loop point continue at its start, so the loop
 ## is seamless.
 func _wrap_chunk() -> void:
+	var samples := _samples
 	var loop_end := maxi(int(float(_schedule["length_sec"]) * RATE), 1)
 	var from := loop_end + _cursor
-	var stop := mini(from + CHUNK, _samples.size())
+	var stop := mini(from + CHUNK, samples.size())
 	for index: int in range(from, stop):
-		_samples[index - loop_end] += _samples[index]
+		samples[index - loop_end] += samples[index]
 	_cursor = stop - loop_end
-	if stop >= _samples.size():
-		_samples.resize(loop_end)
+	if stop >= samples.size():
+		samples.resize(loop_end)
 		_cursor = 0
 		_phase = Phase.PEAK
 
 
 func _peak_chunk() -> void:
-	var stop := mini(_cursor + CHUNK, _samples.size())
+	var samples := _samples
+	var stop := mini(_cursor + CHUNK, samples.size())
 	var peak := _peak
 	for index: int in range(_cursor, stop):
-		peak = maxf(peak, absf(_samples[index]))
+		var v := absf(samples[index])
+		if v > peak:
+			peak = v
 	_peak = peak
 	_cursor = stop
-	if stop >= _samples.size():
+	if stop >= samples.size():
 		_gain = PEAK_TARGET / _peak if _peak > PEAK_TARGET else 1.0
-		_bytes.resize((_samples.size() + SfxRenderer.TAIL_PAD) * 2)
+		_bytes.resize((samples.size() + SfxRenderer.TAIL_PAD) * 2)
 		_cursor = 0
 		_phase = Phase.ENCODE
 
@@ -190,12 +195,15 @@ func _peak_chunk() -> void:
 ## Normalizes, soft-clips and writes 16-bit samples, then the tail pad that
 ## keeps Android's mixer inside the buffer (SfxRenderer.TAIL_PAD).
 func _encode_chunk() -> void:
-	var stop := mini(_cursor + CHUNK, _samples.size())
+	var samples := _samples
+	var bytes := _bytes
+	var gain := _gain
+	var stop := mini(_cursor + CHUNK, samples.size())
 	for index: int in range(_cursor, stop):
-		var value := SynthDsp.soft_clip(_samples[index] * _gain)
-		_samples[index] = value
-		_bytes.encode_s16(index * 2, int(clampf(value, -1.0, 1.0) * 32767.0))
+		var value := tanh(samples[index] * gain)
+		samples[index] = value
+		bytes.encode_s16(index * 2, int(clampf(value, -1.0, 1.0) * 32767.0))
 	_cursor = stop
-	if stop >= _samples.size():
-		SfxRenderer.write_tail_pad(_bytes, _samples.size(), _schedule.get("loop", false))
+	if stop >= samples.size():
+		SfxRenderer.write_tail_pad(bytes, samples.size(), _schedule.get("loop", false))
 		_phase = Phase.DONE

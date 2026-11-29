@@ -20,6 +20,8 @@ static func describe(upgrade_id: StringName, level: int) -> String:
 			return TextDb.tf(&"upgrade.effect.bait", {"percent": roundi(bait_wait_multiplier(level) * 100.0)})
 		&"rod":
 			return TextDb.tf(&"upgrade.effect.rod", {"width": Money.decimal(rod_half_width_bonus(level), 3)})
+		&"line":
+			return TextDb.tf(&"upgrade.effect.line", {"percent": roundi(line_stress_multiplier(level) * 100.0)})
 		&"tonic":
 			return TextDb.tf(&"upgrade.effect.tonic", {
 				"hp": roundi(tonic_max_hp(level)), "stamina": roundi(tonic_stamina_multiplier(level) * 100.0)})
@@ -44,6 +46,11 @@ static func bait_wait_multiplier(level: int) -> float:
 ## Extra green-zone half-width from the Carbon Fibre Rod: +0.035 x level.
 static func rod_half_width_bonus(level: int) -> float:
 	return GameData.get_fishing_balance().rod_half_width_per_level * float(_clamp(level))
+
+
+## Line stress build-up multiplier from Braided Fishing Line: 1 - 0.16 x level.
+static func line_stress_multiplier(level: int) -> float:
+	return 1.0 - GameData.get_fishing_balance().line_stress_reduction_per_level * float(_clamp(level))
 
 
 ## Boxing max HP with Herbal Tonic: 100 + 25 x level.

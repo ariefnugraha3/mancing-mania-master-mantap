@@ -120,7 +120,11 @@ func attempt_strike() -> void:
 			if _encounter["kind"] == EncounterRoller.KIND_TRASH:
 				_land_trash()
 			else:
-				_reel.setup(GameData.get_fish(_encounter["item_id"]), GameState.get_upgrade_level(&"rod"), int(_encounter["seed"]))
+				_reel.setup(
+					GameData.get_fish(_encounter["item_id"]),
+					GameState.get_upgrade_level(&"rod"),
+					int(_encounter["seed"]),
+					GameState.get_upgrade_level(&"line"))
 				_reel.setup_water(GameData.get_location(_encounter.get("location", ContentIds.START_LOCATION)))
 				_set_state(STATE_REELING)
 		STATE_WAITING, STATE_BITE_WARNING:

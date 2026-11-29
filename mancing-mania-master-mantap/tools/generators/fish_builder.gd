@@ -759,55 +759,63 @@ func _build_boxing_clips(skeleton: Skeleton3D, fish_id: StringName, length: floa
 	var bounce: float = style[1]
 	var sway: float = style[2]
 
-	# Two bounces per loop, swaying once to each side.
+	# Two lively bounces per loop, cockily bobbing its gloves like a miniature heavyweight.
 	var idle := RigBuilder.Clip.new(skeleton, &"box_idle", period * 2.0, true)
-	var lifts: Array[float] = [0.0, bounce, 0.0, bounce, 0.0]
-	var leans: Array[float] = [0.0, sway, 0.0, -sway, 0.0]
+	var lifts: Array[float] = [0.0, bounce * 1.8 + 0.025, 0.0, bounce * 1.8 + 0.025, 0.0]
+	var leans: Array[float] = [0.0, sway * 1.8 + 4.0, 0.0, -(sway * 1.8 + 4.0), 0.0]
 	for step: int in 5:
 		var up := lifts[step] > 0.0
-		_box_pose(idle, length, period * 0.5 * float(step), Vector3(leans[step], 0, STAND_PITCH), Vector3(0, lifts[step], 0), {
-			"fin_left": Vector3(0, -70 if up else -64, 0), "fin_right": Vector3(0, 70 if up else 64, 0),
-			"tail_base": Vector3(0, 0, -36 if up else -30)})
+		var side := 1.0 if step == 1 else -1.0 if step == 3 else 0.0
+		_box_pose(idle, length, period * 0.5 * float(step), Vector3(leans[step], 8.0 * side, STAND_PITCH + (4.0 if up else -2.0)), Vector3(0, lifts[step], 0), {
+			"fin_left": Vector3(-14 if side > 0.0 else 8, -82 if up else -58, 0),
+			"fin_right": Vector3(14 if side < 0.0 else -8, 82 if up else 58, 0),
+			"tail_base": Vector3(0, 0, -44 if up else -26),
+			"jaw_or_head": Vector3(0, 0, -6 if up else -14)})
 	clips.append(idle)
 
 	for variant: String in ["a", "b", "c"]:
 		clips.append(_attack_clip(skeleton, length, variant, 1.0))
 		clips.append(_attack_clip(skeleton, length, variant, -1.0))
 
-	# Both gloves in front of the face, a small lean away.
+	# Comedic turtle-cower behind its giant gloves.
 	var block := RigBuilder.Clip.new(skeleton, &"box_block", 0.3)
 	_box_pose(block, length, 0.0)
-	_box_pose(block, length, 0.08, Vector3(0, 0, 88), Vector3(-0.03, 0, 0), {
-		"fin_left": Vector3(-38, -76, 0), "fin_right": Vector3(38, 76, 0), "jaw_or_head": Vector3(0, 0, -16)})
-	_box_pose(block, length, 0.18, Vector3(0, 0, 88), Vector3(-0.03, 0, 0), {
-		"fin_left": Vector3(-38, -76, 0), "fin_right": Vector3(38, 76, 0), "jaw_or_head": Vector3(0, 0, -16)})
+	_box_pose(block, length, 0.08, Vector3(0, 0, 94), Vector3(-0.10, -0.04, 0), {
+		"fin_left": Vector3(-60, -86, 0), "fin_right": Vector3(60, 86, 0),
+		"jaw_or_head": Vector3(0, 0, -28), "tail_base": Vector3(0, 0, -48)})
+	_box_pose(block, length, 0.18, Vector3(6, 0, 92), Vector3(-0.08, -0.03, 0), {
+		"fin_left": Vector3(-56, -82, 0), "fin_right": Vector3(56, 82, 0), "jaw_or_head": Vector3(0, 0, -24)})
 	_box_pose(block, length, 0.3)
 	clips.append(block)
 
-	# Rocked back on its tail, head snapping away, gloves flung wide.
+	# Huge slapstick whiplash: snapped way back, gloves flung wide overhead, tail curled in shock!
 	var hit := RigBuilder.Clip.new(skeleton, &"box_hit", 0.4)
 	_box_pose(hit, length, 0.0)
-	_box_pose(hit, length, 0.08, Vector3(0, 0, 106), Vector3(-0.10, 0.01, 0), {
-		"fin_left": Vector3(22, -28, 0), "fin_right": Vector3(-22, 28, 0),
-		"jaw_or_head": Vector3(0, 0, 12), "body_back": Vector3(0, 0, -24)})
-	_box_pose(hit, length, 0.22, Vector3(0, 0, 96), Vector3(-0.06, 0, 0), {
-		"fin_left": Vector3(10, -46, 0), "fin_right": Vector3(-10, 46, 0), "jaw_or_head": Vector3(0, 0, 2)})
+	_box_pose(hit, length, 0.08, Vector3(18, 22, 126), Vector3(-0.22, 0.10, 0), {
+		"fin_left": Vector3(44, -18, 0), "fin_right": Vector3(-44, 18, 0),
+		"jaw_or_head": Vector3(0, 0, 28), "body_back": Vector3(0, 0, -34), "tail_base": Vector3(0, 0, -56)})
+	_box_pose(hit, length, 0.22, Vector3(-12, -14, 108), Vector3(-0.12, 0.02, 0), {
+		"fin_left": Vector3(18, -42, 0), "fin_right": Vector3(-18, 42, 0), "jaw_or_head": Vector3(0, 0, 12)})
 	_box_pose(hit, length, 0.4)
 	clips.append(hit)
 
-	# Down: one stagger, then flat on its back with the gloves limp.
+	# Pure comedy KO: launched airborne, dizzy mid-air wobble, SPLAT flat on its back with a rubber bounce!
 	var ko := RigBuilder.Clip.new(skeleton, &"box_ko", 1.2)
 	_box_pose(ko, length, 0.0)
-	_box_pose(ko, length, 0.22, Vector3(8, 0, 112), Vector3(-0.08, 0.04, 0), {
-		"fin_left": Vector3(18, -30, 0), "fin_right": Vector3(-18, 30, 0), "jaw_or_head": Vector3(0, 0, 14)})
-	_box_pose(ko, length, 0.5, Vector3(-6, 0, 96), Vector3(-0.04, 0.0, 0), {
-		"fin_left": Vector3(0, -40, 0), "fin_right": Vector3(0, 40, 0)})
+	_box_pose(ko, length, 0.18, Vector3(24, -30, 134), Vector3(-0.20, 0.24, 0), {
+		"fin_left": Vector3(48, -14, 0), "fin_right": Vector3(-48, 14, 0),
+		"jaw_or_head": Vector3(0, 0, 30), "tail_base": Vector3(0, 0, -60)})
+	_box_pose(ko, length, 0.46, Vector3(-28, 42, 118), Vector3(-0.28, 0.12, 0), {
+		"fin_left": Vector3(-20, -48, 0), "fin_right": Vector3(20, 48, 0), "jaw_or_head": Vector3(0, 0, 20)})
 	var down := {
-		"fin_left": Vector3(0, -12, 0), "fin_right": Vector3(0, 12, 0), "jaw_or_head": Vector3(0, 0, 6),
-		"body_back": Vector3(0, 0, 4), "tail_base": Vector3(0, 0, 14)}
-	_box_pose(ko, length, 0.85, Vector3(0, 0, 174), Vector3(-0.36, -0.34, 0), down)
-	_box_pose(ko, length, 0.95, Vector3(0, 0, 168), Vector3(-0.36, -0.31, 0), down)
-	_box_pose(ko, length, 1.2, Vector3(0, 0, 174), Vector3(-0.36, -0.35, 0), down)
+		"fin_left": Vector3(0, -10, 0), "fin_right": Vector3(0, 10, 0), "jaw_or_head": Vector3(0, 0, 14),
+		"body_back": Vector3(0, 0, 10), "tail_base": Vector3(0, 0, 24)}
+	var rebound := {
+		"fin_left": Vector3(-26, -34, 0), "fin_right": Vector3(26, 34, 0), "jaw_or_head": Vector3(0, 0, -6),
+		"body_back": Vector3(0, 0, -14), "tail_base": Vector3(0, 0, -20)}
+	_box_pose(ko, length, 0.78, Vector3(0, 0, 178), Vector3(-0.44, -0.35, 0), down)
+	_box_pose(ko, length, 0.94, Vector3(12, 0, 160), Vector3(-0.44, -0.25, 0), rebound)
+	_box_pose(ko, length, 1.2, Vector3(0, 0, 178), Vector3(-0.44, -0.36, 0), down)
 	clips.append(ko)
 	return clips
 
@@ -823,19 +831,19 @@ func _attack_clip(skeleton: Skeleton3D, length: float, variant: String, side: fl
 	var punching := "fin_left" if side > 0.0 else "fin_right"
 
 	# [root rotation, root offset, punching fin, head] for wind-up and strike,
-	# written for side +1.
+	# written for side +1. Big cartoonish wind-up + explosive lunge!
 	var wind_up: Array
 	var strike: Array
 	match variant:
-		"a":  # straight
-			wind_up = [Vector3(-14, 20, 88), Vector3(-0.06, 0.04, 0.02), Vector3(26, -82, 0), Vector3(0, 0, -4)]
-			strike = [Vector3(6, -25, 70), Vector3(0.30, -0.02, -0.08), Vector3(-85, -10, 0), Vector3(0, 0, -18)]
-		"b":  # hook
-			wind_up = [Vector3(-10, 38, 86), Vector3(-0.04, 0.02, 0.05), Vector3(10, -22, 0), Vector3(0, 0, -6)]
-			strike = [Vector3(10, -40, 76), Vector3(0.24, 0.0, -0.14), Vector3(-60, -32, 0), Vector3(0, 0, -16)]
-		_:  # overhead
-			wind_up = [Vector3(-12, 8, 98), Vector3(-0.05, 0.16, 0.02), Vector3(0, -112, 0), Vector3(0, 0, 4)]
-			strike = [Vector3(4, -10, 56), Vector3(0.28, -0.06, -0.08), Vector3(-70, -42, 0), Vector3(0, 0, -22)]
+		"a":  # spring-loaded straight
+			wind_up = [Vector3(-24, 34, 94), Vector3(-0.14, 0.10, 0.06), Vector3(44, -112, 0), Vector3(0, 0, 6)]
+			strike = [Vector3(14, -40, 64), Vector3(0.44, -0.02, -0.14), Vector3(-104, -4, 0), Vector3(0, 0, -24)]
+		"b":  # wild slapstick haymaker hook
+			wind_up = [Vector3(-22, 54, 92), Vector3(-0.10, 0.08, 0.10), Vector3(26, -12, 0), Vector3(0, 0, 4)]
+			strike = [Vector3(20, -62, 70), Vector3(0.36, 0.02, -0.22), Vector3(-86, -24, 0), Vector3(0, 0, -22)]
+		_:  # cartoon airborne jump-slam overhead
+			wind_up = [Vector3(-20, 14, 108), Vector3(-0.10, 0.28, 0.04), Vector3(-10, -142, 0), Vector3(0, 0, 14)]
+			strike = [Vector3(10, -18, 50), Vector3(0.40, -0.10, -0.12), Vector3(-92, -38, 0), Vector3(0, 0, -28)]
 
 	_box_pose(clip, length, 0.0)
 	for time: float in [0.25, 0.8]:
@@ -930,49 +938,79 @@ func _build_dance_clips(skeleton: Skeleton3D, fish_id: StringName, length: float
 	var style: Array = BOX_STYLE[fish_id]
 	var sway: float = style[2]
 
-	# One loop is two beats at 120 BPM; the scene scales it to the song.
+	# One loop is two beats at 120 BPM: wild Koplo wiggle, tail hops and flapping fins!
 	var idle := RigBuilder.Clip.new(skeleton, &"dance_idle", 1.0, true)
 	for step: int in 5:
 		var up := step % 2 == 1
-		_box_pose(idle, length, 0.25 * float(step), Vector3((sway + 6.0) * (1.0 if step == 1 else -1.0 if step == 3 else 0.0), 0, STAND_PITCH),
-			Vector3(0, 0.04 if up else 0.0, 0), {
-				"fin_left": Vector3(0, -40 if up else -20, 0), "fin_right": Vector3(0, 40 if up else 20, 0),
-				"tail_base": Vector3(0, 0, -38 if up else -30)})
+		var side := 1.0 if step == 1 else -1.0 if step == 3 else 0.0
+		_box_pose(idle, length, 0.25 * float(step),
+			Vector3((sway + 18.0) * side, 22.0 * side, STAND_PITCH + (6.0 if up else -4.0)),
+			Vector3(0, 0.09 if up else -0.01, 0), {
+				"fin_left": Vector3(-30 if up else 10, -85 if up else -25, 0),
+				"fin_right": Vector3(30 if up else -10, 85 if up else 25, 0),
+				"body_back": Vector3(0, 16 * side, -16 if up else -8),
+				"tail_base": Vector3(0, -22 * side, -48 if up else -22),
+				"jaw_or_head": Vector3(0, -12 * side, 12 if up else -6),
+			})
 	clips.append(idle)
 
-	var moves: Dictionary = {
-		&"dance_good": [Vector3(8, 0, STAND_PITCH), Vector3(0, 0.03, 0), {"fin_left": Vector3(-50, -70, 0), "fin_right": Vector3(0, 30, 0)}],
-		&"dance_great": [Vector3(-14, 40, STAND_PITCH), Vector3(0, 0.06, 0), {"fin_left": Vector3(0, -110, 0), "fin_right": Vector3(0, 110, 0), "jaw_or_head": Vector3(0, 0, 10)}],
-		&"dance_perfect": [Vector3(0, 0, STAND_PITCH + 20.0), Vector3(0, 0.22, 0), {"fin_left": Vector3(-40, -130, 0), "fin_right": Vector3(40, 130, 0), "tail_base": Vector3(0, 0, -60), "jaw_or_head": Vector3(0, 0, 16)}],
-	}
-	for clip_name: StringName in moves:
-		var move: Array = moves[clip_name]
-		var clip := RigBuilder.Clip.new(skeleton, clip_name, 0.4)
-		_box_pose(clip, length, 0.0)
-		_box_pose(clip, length, 0.12, move[0], move[1], move[2])
-		_box_pose(clip, length, 0.22, move[0], move[1], move[2])
-		_box_pose(clip, length, 0.4)
-		clips.append(clip)
+	var good := RigBuilder.Clip.new(skeleton, &"dance_good", 0.36)
+	_box_pose(good, length, 0.0)
+	_box_pose(good, length, 0.1, Vector3(22, -28, STAND_PITCH + 8.0), Vector3(0, 0.09, 0), {
+		"fin_left": Vector3(-60, -105, 0), "fin_right": Vector3(20, 72, 0),
+		"body_back": Vector3(0, -18, -16), "tail_base": Vector3(0, 24, -46), "jaw_or_head": Vector3(0, 0, 12)})
+	_box_pose(good, length, 0.22, Vector3(-16, 20, STAND_PITCH + 4.0), Vector3(0, 0.06, 0), {
+		"fin_left": Vector3(20, -68, 0), "fin_right": Vector3(-60, 105, 0), "jaw_or_head": Vector3(0, 0, 8)})
+	_box_pose(good, length, 0.36)
+	clips.append(good)
+
+	var great := RigBuilder.Clip.new(skeleton, &"dance_great", 0.4)
+	_box_pose(great, length, 0.0)
+	_box_pose(great, length, 0.12, Vector3(-24, 75, STAND_PITCH + 14.0), Vector3(0, 0.16, 0), {
+		"fin_left": Vector3(-40, -135, 0), "fin_right": Vector3(40, 135, 0),
+		"body_back": Vector3(0, 22, -22), "tail_base": Vector3(0, -28, -56), "jaw_or_head": Vector3(0, 0, 20)})
+	_box_pose(great, length, 0.26, Vector3(18, -45, STAND_PITCH + 8.0), Vector3(0, 0.10, 0), {
+		"fin_left": Vector3(30, -110, 0), "fin_right": Vector3(-30, 110, 0), "jaw_or_head": Vector3(0, 0, 14)})
+	_box_pose(great, length, 0.4)
+	clips.append(great)
+
+	# PERFECT: full 360-degree airborne spin-jump with frantic fin flaps!
+	var perfect := RigBuilder.Clip.new(skeleton, &"dance_perfect", 0.44)
+	_box_pose(perfect, length, 0.0, Vector3(0, 0, STAND_PITCH - 8.0), Vector3(0, -0.03, 0))
+	_box_pose(perfect, length, 0.14, Vector3(12, 135, STAND_PITCH + 26.0), Vector3(0, 0.30, 0), {
+		"fin_left": Vector3(-55, -150, 0), "fin_right": Vector3(55, 150, 0),
+		"tail_base": Vector3(0, 0, -74), "jaw_or_head": Vector3(0, 0, 22)})
+	_box_pose(perfect, length, 0.28, Vector3(-12, 270, STAND_PITCH + 20.0), Vector3(0, 0.34, 0), {
+		"fin_left": Vector3(55, -140, 0), "fin_right": Vector3(-55, 140, 0),
+		"tail_base": Vector3(0, 0, -68), "jaw_or_head": Vector3(0, 0, 20)})
+	_box_pose(perfect, length, 0.44, Vector3(0, 360, STAND_PITCH), Vector3.ZERO)
+	clips.append(perfect)
 
 	var miss := RigBuilder.Clip.new(skeleton, &"dance_miss", 0.5)
 	_box_pose(miss, length, 0.0)
-	_box_pose(miss, length, 0.15, Vector3(24, 0, STAND_PITCH - 14.0), Vector3(0, -0.02, 0), {"fin_left": Vector3(30, -10, 0), "fin_right": Vector3(-30, 10, 0), "jaw_or_head": Vector3(0, 0, 12)})
-	_box_pose(miss, length, 0.3, Vector3(-10, 0, STAND_PITCH - 6.0), Vector3.ZERO, {"fin_left": Vector3(10, -20, 0)})
+	_box_pose(miss, length, 0.14, Vector3(36, -24, STAND_PITCH - 28.0), Vector3(0, -0.04, 0), {
+		"fin_left": Vector3(45, -8, 0), "fin_right": Vector3(-45, 8, 0), "jaw_or_head": Vector3(0, 0, 28)})
+	_box_pose(miss, length, 0.32, Vector3(-22, 18, STAND_PITCH - 14.0), Vector3(0, -0.01, 0), {
+		"fin_left": Vector3(20, -35, 0), "fin_right": Vector3(-20, 35, 0)})
 	_box_pose(miss, length, 0.5)
 	clips.append(miss)
 
-	var win := RigBuilder.Clip.new(skeleton, &"dance_win", 1.2, true)
+	# Victory: turbo disco 360 spins with big joyous hops!
+	var win := RigBuilder.Clip.new(skeleton, &"dance_win", 0.9, true)
 	for step: int in 5:
 		var spin := 90.0 * float(step)
-		_box_pose(win, length, 0.3 * float(step), Vector3(0, spin, STAND_PITCH), Vector3(0, 0.08 if step % 2 == 1 else 0.0, 0),
-			{"fin_left": Vector3(0, -130, 0), "fin_right": Vector3(0, 130, 0)})
+		var up := step % 2 == 1
+		_box_pose(win, length, 0.225 * float(step), Vector3(14 if up else -14, spin, STAND_PITCH + (14.0 if up else 0.0)),
+			Vector3(0, 0.18 if up else 0.0, 0), {
+				"fin_left": Vector3(-45 if up else 25, -150, 0), "fin_right": Vector3(45 if up else -25, 150, 0),
+				"tail_base": Vector3(0, 0, -60 if up else -34), "jaw_or_head": Vector3(0, 0, 18)})
 	clips.append(win)
 
 	var lose := RigBuilder.Clip.new(skeleton, &"dance_lose", 1.0)
 	_box_pose(lose, length, 0.0)
-	var slump := {"fin_left": Vector3(10, -6, 0), "fin_right": Vector3(-10, 6, 0), "jaw_or_head": Vector3(0, 0, 20), "body_back": Vector3(0, 0, 8)}
-	_box_pose(lose, length, 0.5, Vector3(0, 0, STAND_PITCH - 30.0), Vector3(0, -0.05, 0), slump)
-	_box_pose(lose, length, 1.0, Vector3(0, 0, STAND_PITCH - 34.0), Vector3(0, -0.06, 0), slump)
+	var slump := {"fin_left": Vector3(18, -4, 0), "fin_right": Vector3(-18, 4, 0), "jaw_or_head": Vector3(0, 0, 32), "body_back": Vector3(0, 0, 16)}
+	_box_pose(lose, length, 0.5, Vector3(8, 0, STAND_PITCH - 44.0), Vector3(0, -0.08, 0), slump)
+	_box_pose(lose, length, 1.0, Vector3(10, 0, STAND_PITCH - 48.0), Vector3(0, -0.09, 0), slump)
 	clips.append(lose)
 	return clips
 

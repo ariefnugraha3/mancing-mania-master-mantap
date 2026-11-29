@@ -281,6 +281,7 @@ static func glyph_cache_bytes() -> int:
 ## Big friendly text over the 3D scene: a filled face, a thick cocoa outline
 ## and a soft drop shadow, like painted letters on a sign.
 static func sign_text(label: Label, font_size: int, fill: Color = UiTokens.CREAM_50, outline: int = 12) -> void:
+	label.set_meta(&"_base_font_size", font_size)
 	label.add_theme_font_override(&"font", heavy_font())
 	label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(font_size))
 	label.add_theme_color_override(&"font_color", fill)
@@ -290,3 +291,71 @@ static func sign_text(label: Label, font_size: int, fill: Color = UiTokens.CREAM
 	label.add_theme_constant_override(&"shadow_offset_x", 0)
 	label.add_theme_constant_override(&"shadow_offset_y", maxi(3, font_size / 10))
 	label.add_theme_constant_override(&"shadow_outline_size", outline)
+
+
+## Shrinks `label`'s font size from `base_size` (scaled by DisplaySettings)
+## down to `min_size` until `label.text` fits on one line inside `max_width`,
+## leaving room for thick sign outlines and any StyleBox padding.
+static func fit_single_line(label: Label, max_width: float, base_size: int, min_size: int = 12) -> int:
+	var target := DisplaySettings.text_size(base_size)
+	var font := label.get_theme_font(&"font")
+	if max_width <= 0.0 or label.text == "" or font == null:
+		label.add_theme_font_size_override(&"font_size", target)
+		return target
+	var room := _label_text_room(label, max_width)
+	var fitted := target
+	while fitted > min_size and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x > room:
+		fitted -= 1
+	label.add_theme_font_size_override(&"font_size", fitted)
+	return fitted
+
+
+## Shrinks a wrapping label's font size down to `min_size` until its longest
+## word fits inside `max_width` and, when `max_lines > 0`, the whole text fits
+## within `max_lines` lines.
+static func fit_wrapped(label: Label, max_width: float, base_size: int, min_size: int = 14, max_lines: int = 0) -> int:
+	var target := DisplaySettings.text_size(base_size)
+	var font := label.get_theme_font(&"font")
+	if max_width <= 0.0 or label.text == "" or font == null:
+		label.add_theme_font_size_override(&"font_size", target)
+		return target
+	var room := _label_text_room(label, max_width)
+	var fitted := target
+	while fitted > min_size:
+		var word_ok := OverlayPanel.longest_word_width(font, fitted, label.text) <= room
+		var lines_ok := true
+		if max_lines > 0:
+			var line_h := maxf(font.get_height(fitted), 1.0)
+			var total_h := font.get_multiline_string_size(label.text, label.horizontal_alignment, room, fitted).y
+			lines_ok = total_h / line_h <= float(max_lines) + 0.08
+		if word_ok and lines_ok:
+			break
+		fitted -= 1
+	label.add_theme_font_size_override(&"font_size", fitted)
+	return fitted
+
+
+## Fits a display headline onto one clean line down to `min_single_size`; if a
+## very long name still cannot fit (for example at 150% text scale), wraps it
+## cleanly across at most `max_lines` without breaking a word or clipping edges.
+static func fit_sign_line_or_wrap(label: Label, max_width: float, base_size: int, min_single_size: int, min_wrapped_size: int = 18, max_lines: int = 2) -> int:
+	var target := DisplaySettings.text_size(base_size)
+	var font := label.get_theme_font(&"font")
+	if max_width <= 0.0 or label.text == "" or font == null:
+		label.add_theme_font_size_override(&"font_size", target)
+		return target
+	var room := _label_text_room(label, max_width)
+	var fitted := target
+	while fitted >= min_single_size:
+		if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x <= room:
+			label.add_theme_font_size_override(&"font_size", fitted)
+			return fitted
+		fitted -= 1
+	return fit_wrapped(label, max_width, base_size, min_wrapped_size, max_lines)
+
+
+static func _label_text_room(label: Label, max_width: float) -> float:
+	var outline := maxi(label.get_theme_constant(&"outline_size"), 0)
+	var style := label.get_theme_stylebox(&"normal")
+	var pad := style.get_minimum_size().x if style != null else 0.0
+	return maxf(max_width - pad - float(outline) - 8.0, 1.0)

@@ -28,6 +28,7 @@ var stress: float = 0.0
 var _balance: FishingBalance
 var _move_speed: float = 0.36
 var _stress_rate: float = 32.0
+var _line_stress_scale: float = 1.0
 var _is_boss: bool = false
 var _rng := RandomNumberGenerator.new()
 var _zone_target: float = 0.4
@@ -41,10 +42,11 @@ var _location: LocationData
 var _clock: float = 0.0
 
 
-func setup(fish: FishData, rod_level: int, seed: int) -> void:
+func setup(fish: FishData, rod_level: int, seed: int, line_level: int = 0) -> void:
 	_balance = GameData.get_fishing_balance()
 	_move_speed = fish.reel_move_speed
 	_stress_rate = fish.line_stress_per_sec
+	_line_stress_scale = UpgradeEffects.line_stress_multiplier(line_level)
 	_is_boss = fish.tier >= 5
 	zone_half_width = half_width_for(fish, rod_level)
 	_rng.seed = seed
@@ -86,18 +88,19 @@ func step(delta: float, held: bool) -> StringName:
 	_step_zone(delta)
 
 	var inside := is_marker_in_zone()
+	# Line stress accumulates monotonically (never drops back down): it rises
+	# slowly even when the player releases so they cannot stall forever, and
+	# surges when holding outside the green zone or against waves.
+	var stress_gain := _balance.stress_passive_per_sec
 	if inside:
-		stress -= _balance.stress_recover_inside_per_sec * delta
 		if held:
 			landing += _balance.landing_gain_per_sec * delta
 	elif held:
-		stress += _stress_rate * delta
+		stress_gain += _stress_rate * _balance.stress_outside_scale
 		landing -= _balance.landing_loss_outside_per_sec * delta
-	else:
-		stress -= _balance.stress_recover_release_per_sec * delta
-	# Waves strain the line while it is held, whatever the zone says.
 	if held:
-		stress += get_wave_stress() * delta
+		stress_gain += get_wave_stress()
+	stress += stress_gain * _line_stress_scale * delta
 	stress = maxf(stress, 0.0)
 	landing = clampf(landing, 0.0, LANDING_GOAL)
 

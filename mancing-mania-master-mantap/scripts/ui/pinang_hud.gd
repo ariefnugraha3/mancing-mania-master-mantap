@@ -29,6 +29,7 @@ func _build() -> void:
 	_fish_gauge = ClimbGauge.new()
 	_fish_gauge.name = "FishGauge"
 	_fish_gauge.fill = UiTokens.TERRACOTTA_500
+	_fish_gauge.align_right = true
 	_safe_root.add_child(_fish_gauge)
 	_grease = ProgressBar.new()
 	_grease.name = "Grease"

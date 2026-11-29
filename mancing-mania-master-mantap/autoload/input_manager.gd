@@ -25,6 +25,7 @@ var _gameplay_enabled: bool = true
 var _tracked: Array[StringName] = []
 var _held: Dictionary[StringName, bool] = {}
 var _pressed_at_msec: Dictionary[StringName, int] = {}
+var _last_press_pointer: Dictionary[StringName, bool] = {}
 var _default_events: Dictionary[StringName, Array] = {}
 var _first_gesture_seen: bool = false
 ## The last thing the player used was a key, so prompts name keys instead of
@@ -59,11 +60,12 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
+	var from_pointer := event is InputEventMouseButton or event is InputEventScreenTouch
 	for action: StringName in _tracked:
 		if not event.is_action(action):
 			continue
 		if event.is_pressed():
-			_register_press(action)
+			_register_press(action, from_pointer)
 		else:
 			_held[action] = false
 
@@ -200,11 +202,18 @@ static func _cancel_event(pressed: bool) -> InputEventAction:
 	return event
 
 
-func _register_press(action: StringName) -> void:
+## True when the most recent press of `action` came from an unhandled screen
+## click or tap rather than a keyboard key or an on-screen UI button.
+func was_last_press_pointer(action: StringName) -> bool:
+	return _last_press_pointer.get(action, false)
+
+
+func _register_press(action: StringName, from_pointer: bool = false) -> void:
 	if InputActions.GAMEPLAY.has(action) and not _gameplay_enabled:
 		return
 	_held[action] = true
 	_pressed_at_msec[action] = Time.get_ticks_msec()
+	_last_press_pointer[action] = from_pointer
 
 
 func _is_available(action: StringName) -> bool:

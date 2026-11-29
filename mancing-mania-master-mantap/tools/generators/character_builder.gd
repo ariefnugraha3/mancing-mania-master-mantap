@@ -125,6 +125,7 @@ func build_darto() -> Node3D:
 	clips.append_array(_build_darto_arm_clips())
 	clips.append_array(_build_darto_dance_clips())
 	clips.append_array(_build_darto_suwit_clips())
+	clips.append_array(_build_darto_result_clips())
 	var root := _assemble(DARTO, clips)
 	var gloves := Kit.mesh_instance("BoxingGloves", _build_gloves(root.get_node("Skeleton3D")))
 	gloves.skeleton = NodePath("../../Skeleton3D")
@@ -890,106 +891,165 @@ const BOX_CROUCH := Vector3(0, -0.012, 0)
 func _build_darto_boxing_clips() -> Array:
 	var clips: Array = []
 
-	var idle := _clip(&"box_idle", 1.2, true)
+	# Eager, bouncy Muhammad-Ali-style guard with bobbing gloves and weaving shoulders.
+	var idle := _clip(&"box_idle", 1.0, true)
 	for step: int in 5:
 		var down := step % 2 == 1
-		_box_key(idle, 0.3 * float(step), {
-			"spine_upper": Vector3(-8 if down else -6, 0, 0),
-			"upper_arm_l": Vector3(71 if down else 68, 0, -16), "upper_arm_r": Vector3(65 if down else 62, 0, 18),
-		}, Vector3(0, -0.006 if down else 0.0, 0))
+		var side := 1.0 if step == 1 else -1.0 if step == 3 else 0.0
+		_box_key(idle, 0.25 * float(step), {
+			"pelvis": Vector3(0, 6 * side, -6 * side),
+			"spine_upper": Vector3(-12 if down else -4, -8 * side, 8 * side),
+			"head": Vector3(8 if down else 2, 4 * side, -6 * side),
+			"upper_arm_l": Vector3(78 if side > 0.0 else 60, 0, -20 if down else -14),
+			"upper_arm_r": Vector3(76 if side < 0.0 else 56, 0, 20 if down else 14),
+			"thigh_l": Vector3(30 if down else 16, 0, -6), "shin_l": Vector3(-44 if down else -22, 0, 0),
+			"thigh_r": Vector3(4 if down else -10, 0, 6), "shin_r": Vector3(-34 if down else -16, 0, 0),
+		}, Vector3(0.025 * side, -0.022 if down else 0.014, 0))
 	clips.append(idle)
 
-	# A lean from the hips with the head kept level. The lean is reached at
-	# `lean_peak`, where the scene can hold it until the punch has passed.
+	# Cartoon rubber-neck Matrix dodge: huge hip sway, cheeky head tilt and lifted outside foot!
+	# Keeps exact length 0.32 s and lean_peak at 0.10 s (GDD 172.2).
 	for side: float in [-1.0, 1.0]:
 		var dodge := _clip(&"box_dodge_left" if side < 0.0 else &"box_dodge_right", 0.32)
 		var lean := {
-			"spine_lower": Vector3(-6, 0, -16 * side), "spine_upper": Vector3(-6, 0, -12 * side),
-			"head": Vector3(4, 0, 14 * side), "pelvis": Vector3(0, 0, -6 * side),
-			"thigh_l": Vector3(22, 0, -4 + 9 * side), "thigh_r": Vector3(-6, 0, 5 + 9 * side),
+			"pelvis": Vector3(6, -18 * side, -18 * side),
+			"spine_lower": Vector3(-10, -10 * side, -28 * side),
+			"spine_upper": Vector3(-14, -14 * side, -24 * side),
+			"head": Vector3(12, 18 * side, 26 * side),
+			"upper_arm_l": Vector3(52 if side < 0.0 else 76, 0, -46 if side < 0.0 else -18),
+			"upper_arm_r": Vector3(52 if side > 0.0 else 76, 0, 46 if side > 0.0 else 18),
+			"thigh_l": Vector3(32 if side < 0.0 else -18, 0, -8 + 16 * side),
+			"shin_l": Vector3(-48 if side < 0.0 else -24, 0, 0),
+			"thigh_r": Vector3(32 if side > 0.0 else -18, 0, 8 + 16 * side),
+			"shin_r": Vector3(-48 if side > 0.0 else -24, 0, 0),
 		}
 		_box_key(dodge, 0.0)
-		_box_key(dodge, 0.10, lean, Vector3(0.12 * side, -0.012, 0))
-		_box_key(dodge, 0.20, lean, Vector3(0.12 * side, -0.012, 0))
+		_box_key(dodge, 0.10, lean, Vector3(0.24 * side, -0.04, 0.02))
+		_box_key(dodge, 0.21, lean, Vector3(0.24 * side, -0.04, 0.02))
 		_box_key(dodge, 0.32)
 		dodge.mark(&"lean_peak", 0.10)
 		clips.append(dodge)
 
-	# Jab: the lead (left) hand snaps out. Lands at 0.11 s, back by 0.36 s.
+	# Jab: snappy spring-loaded lunge forward! Lands at 0.11 s, back by 0.36 s.
 	var jab := _clip(&"box_jab", 0.36)
+	var jab_load := {
+		"upper_arm_l": Vector3(48, 0, -26), "forearm_l": Vector3(114, 0, 0),
+		"spine_upper": Vector3(-4, 14, 0)}
 	var jab_out := {
-		"upper_arm_l": Vector3(92, 0, -4), "forearm_l": Vector3(6, 0, 0),
-		"spine_upper": Vector3(-10, -14, 0), "spine_lower": Vector3(-7, -6, 0)}
+		"upper_arm_l": Vector3(98, 0, 4), "forearm_l": Vector3(4, 0, 0),
+		"upper_arm_r": Vector3(54, 0, 32), "forearm_r": Vector3(112, 0, 0),
+		"pelvis": Vector3(-6, -14, 0), "spine_lower": Vector3(-12, -12, 0),
+		"spine_upper": Vector3(-18, -28, -8), "head": Vector3(12, 22, 6),
+		"thigh_l": Vector3(34, 0, -4), "shin_l": Vector3(-44, 0, 0),
+		"thigh_r": Vector3(-24, 0, 8), "shin_r": Vector3(-16, 0, 0)}
 	_box_key(jab, 0.0)
-	_box_key(jab, 0.11, jab_out, Vector3(0, 0, -0.03))
-	_box_key(jab, 0.17, jab_out, Vector3(0, 0, -0.03))
+	_box_key(jab, 0.04, jab_load, Vector3(0, -0.01, 0.03))
+	_box_key(jab, 0.11, jab_out, Vector3(0.02, 0.018, -0.12))
+	_box_key(jab, 0.18, jab_out, Vector3(0.02, 0.01, -0.11))
 	_box_key(jab, 0.36)
 	jab.mark(&"hit_frame", 0.11)
 	clips.append(jab)
 
-	# Cross: the rear (right) hand with the whole body behind it. Lands at
-	# 0.20 s, back by 0.64 s.
+	# Cross: hilarious full-body cartoon haymaker! Big coil back, then airborne lunge!
+	# Lands at 0.20 s, back by 0.64 s.
 	var cross := _clip(&"box_cross", 0.64)
 	var cross_load := {
-		"upper_arm_r": Vector3(40, 0, 26), "forearm_r": Vector3(120, 0, 0),
-		"spine_upper": Vector3(-6, -16, 0)}
+		"pelvis": Vector3(4, -20, -8), "spine_lower": Vector3(2, -16, -6),
+		"spine_upper": Vector3(4, -34, -10), "head": Vector3(2, 26, 8),
+		"upper_arm_r": Vector3(24, 0, 56), "forearm_r": Vector3(118, 0, 0),
+		"upper_arm_l": Vector3(74, 0, -28), "forearm_l": Vector3(70, 0, 0),
+		"thigh_r": Vector3(24, 0, 8), "shin_r": Vector3(-42, 0, 0)}
 	var cross_out := {
-		"upper_arm_r": Vector3(94, 0, 2), "forearm_r": Vector3(4, 0, 0),
-		"upper_arm_l": Vector3(52, 0, -18), "spine_upper": Vector3(-14, 28, 0),
-		"spine_lower": Vector3(-9, 12, 0), "thigh_r": Vector3(4, 0, 5), "shin_r": Vector3(-30, 0, 0)}
+		"pelvis": Vector3(-10, 26, 10), "spine_lower": Vector3(-16, 22, 8),
+		"spine_upper": Vector3(-24, 46, 14), "head": Vector3(18, -32, -12),
+		"upper_arm_r": Vector3(102, 0, -6), "forearm_r": Vector3(2, 0, 0),
+		"upper_arm_l": Vector3(26, 0, -56), "forearm_l": Vector3(110, 0, 0),
+		"thigh_l": Vector3(38, 0, -6), "shin_l": Vector3(-52, 0, 0),
+		"thigh_r": Vector3(-34, 0, 14), "shin_r": Vector3(-42, 0, 0)}
 	_box_key(cross, 0.0)
-	_box_key(cross, 0.08, cross_load)
-	_box_key(cross, 0.20, cross_out, Vector3(0, -0.004, -0.06))
-	_box_key(cross, 0.30, cross_out, Vector3(0, -0.004, -0.06))
+	_box_key(cross, 0.09, cross_load, Vector3(0.05, -0.028, 0.08))
+	_box_key(cross, 0.20, cross_out, Vector3(-0.04, 0.05, -0.22))
+	_box_key(cross, 0.32, cross_out, Vector3(-0.04, 0.02, -0.20))
 	_box_key(cross, 0.64)
 	cross.mark(&"hit_frame", 0.20)
 	clips.append(cross)
 
-	# Knocked toward his left (a punch from the right) and the mirror of it.
+	# Cartoon slapstick whiplash: head snaps sideways, arms fly wide, one foot pops up!
+	# Exact length 0.45 s (BoxingController.HIT_STUN_SEC).
 	for side: float in [-1.0, 1.0]:
 		var hit := _clip(&"box_hit_left" if side < 0.0 else &"box_hit_right", 0.45)
 		var rocked := {
-			"spine_lower": Vector3(8, 10 * side, -10 * side), "spine_upper": Vector3(10, 16 * side, -8 * side),
-			"head": Vector3(-12, 22 * side, -10 * side),
-			"upper_arm_l": Vector3(40, 0, -34), "upper_arm_r": Vector3(36, 0, 34),
-			"forearm_l": Vector3(70, 0, 0), "forearm_r": Vector3(74, 0, 0)}
+			"pelvis": Vector3(14, 16 * side, -16 * side),
+			"spine_lower": Vector3(16, 18 * side, -18 * side),
+			"spine_upper": Vector3(24, 28 * side, -22 * side),
+			"head": Vector3(-28, 46 * side, -24 * side),
+			"upper_arm_l": Vector3(26, 0, -96), "upper_arm_r": Vector3(26, 0, 96),
+			"forearm_l": Vector3(28, 0, 0), "forearm_r": Vector3(28, 0, 0),
+			"thigh_l": Vector3(-30 if side < 0.0 else 20, 0, -14), "shin_l": Vector3(-38, 0, 0),
+			"thigh_r": Vector3(-30 if side > 0.0 else 20, 0, 14), "shin_r": Vector3(-38, 0, 0)}
 		_box_key(hit, 0.0)
-		_box_key(hit, 0.08, rocked, Vector3(0.05 * side, -0.006, 0.05))
-		_box_key(hit, 0.24, rocked, Vector3(0.06 * side, -0.006, 0.06))
+		_box_key(hit, 0.09, rocked, Vector3(0.14 * side, 0.04, 0.14))
+		_box_key(hit, 0.24, rocked, Vector3(0.16 * side, -0.01, 0.16))
 		_box_key(hit, 0.45)
 		clips.append(hit)
 
-	# Down on his back, arms out. The last pose is held.
+	# Cartoon KO: dizzy arm-windmilling teeter, TIMBERRR splat onto his back and rubber bounce!
+	# Exact length 1.2 s.
 	var ko := _clip(&"box_ko", 1.2)
-	var stagger := {
-		"spine_lower": Vector3(10, 0, 0), "spine_upper": Vector3(14, 0, 0), "head": Vector3(-16, 0, 0),
-		"upper_arm_l": Vector3(20, 0, -40), "upper_arm_r": Vector3(18, 0, 40),
-		"forearm_l": Vector3(40, 0, 0), "forearm_r": Vector3(44, 0, 0)}
+	var wobble_a := {
+		"pelvis": Vector3(14, -18, 16), "spine_lower": Vector3(18, 0, 14),
+		"spine_upper": Vector3(24, 18, 18), "head": Vector3(-30, -20, 22),
+		"upper_arm_l": Vector3(24, 0, -124), "upper_arm_r": Vector3(24, 0, 124),
+		"forearm_l": Vector3(18, 0, 0), "forearm_r": Vector3(18, 0, 0),
+		"thigh_l": Vector3(-24, 0, -14), "thigh_r": Vector3(18, 0, 14)}
+	var wobble_b := {
+		"pelvis": Vector3(12, 16, -16), "spine_lower": Vector3(16, 0, -14),
+		"spine_upper": Vector3(20, -16, -18), "head": Vector3(-24, 24, -22),
+		"upper_arm_l": Vector3(38, 0, -82), "upper_arm_r": Vector3(38, 0, 82),
+		"forearm_l": Vector3(44, 0, 0), "forearm_r": Vector3(44, 0, 0)}
 	var flat := {
-		"spine_lower": Vector3(0, 0, 0), "spine_upper": Vector3(0, 0, 0), "head": Vector3(-8, 0, 0),
-		"upper_arm_l": Vector3(0, 0, -70), "upper_arm_r": Vector3(0, 0, 70),
-		"forearm_l": Vector3(12, 0, 0), "forearm_r": Vector3(12, 0, 0),
-		"thigh_l": Vector3(4, 0, -10), "thigh_r": Vector3(-2, 0, 10),
-		"shin_l": Vector3(-6, 0, 0), "shin_r": Vector3(-4, 0, 0), "foot_l": Vector3(0, 0, 0), "foot_r": Vector3(0, 0, 0)}
+		"spine_lower": Vector3(0, 0, 0), "spine_upper": Vector3(0, 0, 0), "head": Vector3(-16, 14, 12),
+		"upper_arm_l": Vector3(0, 0, -96), "upper_arm_r": Vector3(0, 0, 96),
+		"forearm_l": Vector3(10, 0, 0), "forearm_r": Vector3(10, 0, 0),
+		"thigh_l": Vector3(16, 0, -18), "thigh_r": Vector3(8, 0, 18),
+		"shin_l": Vector3(-24, 0, 0), "shin_r": Vector3(-18, 0, 0), "foot_l": Vector3(0, 0, 0), "foot_r": Vector3(0, 0, 0)}
+	var bounce := flat.merged({
+		"upper_arm_l": Vector3(24, 0, -76), "upper_arm_r": Vector3(24, 0, 76),
+		"thigh_l": Vector3(38, 0, -22), "thigh_r": Vector3(32, 0, 22), "head": Vector3(10, -10, -8)}, true)
 	_box_key(ko, 0.0)
-	_box_key(ko, 0.3, stagger, Vector3(0, -0.006, 0.06), 14.0)
-	_box_key(ko, 0.75, flat, Vector3(0, 0.17, 0.12), 86.0)
-	_box_key(ko, 0.88, flat, Vector3(0, 0.19, 0.12), 82.0)
-	_box_key(ko, 1.2, flat, Vector3(0, 0.17, 0.12), 86.0)
+	_box_key(ko, 0.22, wobble_a, Vector3(0.08, 0.05, 0.10), 16.0)
+	_box_key(ko, 0.44, wobble_b, Vector3(-0.07, 0.01, 0.14), 26.0)
+	_box_key(ko, 0.74, flat, Vector3(0, 0.17, 0.22), 92.0)
+	_box_key(ko, 0.90, bounce, Vector3(0, 0.25, 0.22), 80.0)
+	_box_key(ko, 1.2, flat, Vector3(0, 0.17, 0.22), 88.0)
 	clips.append(ko)
 
-	# Understated: the guard comes down and one fist goes up, barely.
+	# Full-on Rocky champion double-fist victory jumps! Exact length 1.1 s.
 	var win := _clip(&"box_win", 1.1)
-	var relief := {
-		"spine_lower": Vector3(-2, 0, 0), "spine_upper": Vector3(-2, 0, 0), "head": Vector3(-6, 0, 0),
-		"upper_arm_l": Vector3(8, 0, -12), "forearm_l": Vector3(20, 0, 0),
-		"upper_arm_r": Vector3(70, 0, 12), "forearm_r": Vector3(96, 0, 0),
-		"thigh_l": Vector3(6, 0, -4), "shin_l": Vector3(-8, 0, 0), "foot_l": Vector3(2, 0, 0),
-		"thigh_r": Vector3(-2, 0, 5), "shin_r": Vector3(-6, 0, 0), "foot_r": Vector3(8, 0, 0)}
+	var crouch := {
+		"spine_lower": Vector3(-16, 0, 0), "spine_upper": Vector3(-14, 0, 0), "head": Vector3(-8, 0, 0),
+		"upper_arm_l": Vector3(44, 0, -44), "forearm_l": Vector3(92, 0, 0),
+		"upper_arm_r": Vector3(44, 0, 44), "forearm_r": Vector3(92, 0, 0),
+		"thigh_l": Vector3(34, 0, -8), "shin_l": Vector3(-56, 0, 0),
+		"thigh_r": Vector3(34, 0, 8), "shin_r": Vector3(-56, 0, 0)}
+	var jump_peak := {
+		"pelvis": Vector3(-10, 0, 0), "spine_lower": Vector3(-8, 0, 0), "spine_upper": Vector3(-16, 0, 0), "head": Vector3(-20, 0, 0),
+		"upper_arm_l": Vector3(16, 0, -172), "forearm_l": Vector3(14, 0, 0),
+		"upper_arm_r": Vector3(16, 0, 172), "forearm_r": Vector3(14, 0, 0),
+		"thigh_l": Vector3(-28, 0, -20), "shin_l": Vector3(-44, 0, 0),
+		"thigh_r": Vector3(-28, 0, 20), "shin_r": Vector3(-44, 0, 0)}
+	var pump_hold := {
+		"spine_lower": Vector3(-4, 0, 0), "spine_upper": Vector3(-10, 12, -8), "head": Vector3(-14, -8, 6),
+		"upper_arm_l": Vector3(18, 0, -162), "forearm_l": Vector3(24, 0, 0),
+		"upper_arm_r": Vector3(18, 0, 162), "forearm_r": Vector3(24, 0, 0),
+		"thigh_l": Vector3(12, 0, -6), "shin_l": Vector3(-18, 0, 0),
+		"thigh_r": Vector3(12, 0, 6), "shin_r": Vector3(-18, 0, 0)}
 	_box_key(win, 0.0)
-	_box_key(win, 0.45, relief, -BOX_CROUCH)
-	_box_key(win, 0.7, relief.merged({"upper_arm_r": Vector3(80, 0, 12), "head": Vector3(-9, 0, 0)}, true), -BOX_CROUCH + Vector3(0, 0.006, 0))
-	_box_key(win, 1.1, relief, -BOX_CROUCH)
+	_box_key(win, 0.18, crouch, Vector3(0, -0.04, 0))
+	_box_key(win, 0.42, jump_peak, -BOX_CROUCH + Vector3(0, 0.16, 0))
+	_box_key(win, 0.66, crouch, Vector3(0, -0.025, 0))
+	_box_key(win, 0.88, jump_peak.merged({"spine_upper": Vector3(-14, -14, 10)}, true), -BOX_CROUCH + Vector3(0, 0.11, 0))
+	_box_key(win, 1.1, pump_hold, -BOX_CROUCH)
 	clips.append(win)
 	return clips
 
@@ -1113,66 +1173,142 @@ const DANCE_POSE: Dictionary = {
 func _build_darto_dance_clips() -> Array:
 	var clips: Array = []
 
-	# Two beats at 120 BPM per loop; the scene scales it to the song tempo.
+	# Two beats at 120 BPM per loop: lively Koplo hip-sway, knee bounce and alternating arm pumps.
 	var idle := _clip(&"dance_idle_bounce", 1.0, true)
 	for step: int in 5:
 		var down := step % 2 == 1
-		var lean := 6.0 * (1.0 if step == 1 else -1.0 if step == 3 else 0.0)
+		var side := 1.0 if step == 1 else -1.0 if step == 3 else 0.0
 		_key(idle, DANCE_POSE, 0.25 * float(step), {
-			"spine_upper": Vector3(-4 if down else -2, 0, lean), "pelvis": Vector3(0, 0, -lean * 0.5),
-			"thigh_l": Vector3(14 if down else 6, 0, -4), "shin_l": Vector3(-22 if down else -10, 0, 0),
-			"thigh_r": Vector3(14 if down else 6, 0, 4), "shin_r": Vector3(-22 if down else -10, 0, 0),
-		}, Vector3(0, -0.01 if down else 0.0, 0))
+			"pelvis": Vector3(6 if down else -2, 14 * side, -16 * side),
+			"spine_lower": Vector3(6 if down else -4, -10 * side, 10 * side),
+			"spine_upper": Vector3(-8 if down else 2, -14 * side, 18 * side),
+			"head": Vector3(8 if down else -6, -10 * side, -12 * side),
+			"upper_arm_l": Vector3(28 if side > 0.0 else 10, 0, -125 if side > 0.0 else -42),
+			"forearm_l": Vector3(72 if side > 0.0 else 54, 0, 0),
+			"upper_arm_r": Vector3(28 if side < 0.0 else 10, 0, 125 if side < 0.0 else 42),
+			"forearm_r": Vector3(72 if side < 0.0 else 54, 0, 0),
+			"thigh_l": Vector3(28 if down else -6, 0, -12 if side < 0.0 else -4),
+			"shin_l": Vector3(-46 if down else -8, 0, 0),
+			"thigh_r": Vector3(28 if down else -6, 0, 12 if side > 0.0 else 4),
+			"shin_r": Vector3(-46 if down else -8, 0, 0),
+		}, Vector3(0.03 * side, -0.032 if down else 0.024, 0))
 	clips.append(idle)
 
+	# Each lane is an exaggerated full-body Koplo move with kicks, arm flings and hops.
 	var lanes: Array = [
-		{"upper_arm_l": Vector3(20, 0, -70), "forearm_l": Vector3(10, 0, 0), "spine_upper": Vector3(-2, 0, -8)},
-		{"upper_arm_l": Vector3(20, 0, -160), "forearm_l": Vector3(20, 0, 0), "spine_upper": Vector3(-2, 0, -4)},
-		{"upper_arm_r": Vector3(20, 0, 160), "forearm_r": Vector3(20, 0, 0), "spine_upper": Vector3(-2, 0, 4)},
-		{"upper_arm_r": Vector3(20, 0, 70), "forearm_r": Vector3(10, 0, 0), "spine_upper": Vector3(-2, 0, 8)},
+		# Lane 1: big lunge & kick left, left arm flung wide, right arm pumping across chest.
+		[
+			{
+				"pelvis": Vector3(-4, -22, -14), "spine_lower": Vector3(-4, -10, -12),
+				"spine_upper": Vector3(-10, -16, -24), "head": Vector3(-8, -14, -16),
+				"upper_arm_l": Vector3(26, 0, -135), "forearm_l": Vector3(16, 0, 0),
+				"upper_arm_r": Vector3(58, -32, 42), "forearm_r": Vector3(84, 0, 0),
+				"thigh_l": Vector3(-46, 0, -24), "shin_l": Vector3(-18, 0, 0),
+				"thigh_r": Vector3(22, 0, 10), "shin_r": Vector3(-36, 0, 0),
+			},
+			Vector3(-0.045, 0.055, 0),
+		],
+		# Lane 2: sky-high left fist pump, right knee popped high, joyful lean back.
+		[
+			{
+				"pelvis": Vector3(-8, -16, 12), "spine_lower": Vector3(-8, -8, -8),
+				"spine_upper": Vector3(-16, -18, -14), "head": Vector3(-14, -10, 12),
+				"upper_arm_l": Vector3(18, 0, -172), "forearm_l": Vector3(12, 0, 0),
+				"upper_arm_r": Vector3(28, 0, 62), "forearm_r": Vector3(92, 0, 0),
+				"thigh_l": Vector3(16, 0, -6), "shin_l": Vector3(-26, 0, 0),
+				"thigh_r": Vector3(-56, 0, 12), "shin_r": Vector3(-68, 0, 0),
+			},
+			Vector3(-0.02, 0.08, 0),
+		],
+		# Lane 3: sky-high right fist pump, left knee popped high, joyful lean back.
+		[
+			{
+				"pelvis": Vector3(-8, 16, -12), "spine_lower": Vector3(-8, 8, 8),
+				"spine_upper": Vector3(-16, 18, 14), "head": Vector3(-14, 10, -12),
+				"upper_arm_r": Vector3(18, 0, 172), "forearm_r": Vector3(12, 0, 0),
+				"upper_arm_l": Vector3(28, 0, -62), "forearm_l": Vector3(92, 0, 0),
+				"thigh_r": Vector3(16, 0, 6), "shin_r": Vector3(-26, 0, 0),
+				"thigh_l": Vector3(-56, 0, -12), "shin_l": Vector3(-68, 0, 0),
+			},
+			Vector3(0.02, 0.08, 0),
+		],
+		# Lane 4: big lunge & kick right, right arm flung wide, left arm pumping across chest.
+		[
+			{
+				"pelvis": Vector3(-4, 22, 14), "spine_lower": Vector3(-4, 10, 12),
+				"spine_upper": Vector3(-10, 16, 24), "head": Vector3(-8, 14, 16),
+				"upper_arm_r": Vector3(26, 0, 135), "forearm_r": Vector3(16, 0, 0),
+				"upper_arm_l": Vector3(58, 32, -42), "forearm_l": Vector3(84, 0, 0),
+				"thigh_r": Vector3(-46, 0, 24), "shin_r": Vector3(-18, 0, 0),
+				"thigh_l": Vector3(22, 0, -10), "shin_l": Vector3(-36, 0, 0),
+			},
+			Vector3(0.045, 0.055, 0),
+		],
 	]
 	for lane: int in lanes.size():
-		var clip := _clip(StringName("dance_hit_lane_%d" % (lane + 1)), 0.3)
-		_key(clip, DANCE_POSE, 0.0)
-		_key(clip, DANCE_POSE, 0.08, lanes[lane], Vector3(0, -0.006, 0))
-		_key(clip, DANCE_POSE, 0.16, lanes[lane], Vector3(0, -0.006, 0))
-		_key(clip, DANCE_POSE, 0.3)
+		var clip := _clip(StringName("dance_hit_lane_%d" % (lane + 1)), 0.34)
+		var pose: Dictionary = lanes[lane][0]
+		var shift: Vector3 = lanes[lane][1]
+		_key(clip, DANCE_POSE, 0.0, {"thigh_l": Vector3(18, 0, -4), "shin_l": Vector3(-30, 0, 0), "thigh_r": Vector3(18, 0, 4), "shin_r": Vector3(-30, 0, 0)}, Vector3(0, -0.02, 0))
+		_key(clip, DANCE_POSE, 0.08, pose, shift)
+		_key(clip, DANCE_POSE, 0.2, pose, shift * 0.85)
+		_key(clip, DANCE_POSE, 0.34)
 		clips.append(clip)
 
-	# High combo: both arms up, hips going.
+	# High combo fever: both arms waving sky-high, wild hip twists and high-stepping hops!
 	var combo := _clip(&"dance_combo_high", 1.0, true)
 	for step: int in 5:
 		var side := 1.0 if step % 2 == 1 else -1.0
+		var hop := step % 2 == 1
 		_key(combo, DANCE_POSE, 0.25 * float(step), {
-			"upper_arm_l": Vector3(10, 0, -150 - 10 * side), "upper_arm_r": Vector3(10, 0, 150 - 10 * side),
-			"forearm_l": Vector3(30, 0, 0), "forearm_r": Vector3(30, 0, 0),
-			"pelvis": Vector3(0, 0, 8 * side), "spine_upper": Vector3(-2, 0, -10 * side),
-		}, Vector3(0, -0.006 if step % 2 == 1 else 0.0, 0))
+			"upper_arm_l": Vector3(16, 0, -168 - 12 * side), "upper_arm_r": Vector3(16, 0, 168 - 12 * side),
+			"forearm_l": Vector3(24 if hop else 46, 0, 0), "forearm_r": Vector3(46 if hop else 24, 0, 0),
+			"pelvis": Vector3(-4, 24 * side, 16 * side), "spine_lower": Vector3(-4, -14 * side, -12 * side),
+			"spine_upper": Vector3(-10, -22 * side, -22 * side), "head": Vector3(-10, 14 * side, 18 * side),
+			"thigh_l": Vector3(-46 if side > 0.0 else 22, 0, -12), "shin_l": Vector3(-56 if side > 0.0 else -34, 0, 0),
+			"thigh_r": Vector3(-46 if side < 0.0 else 22, 0, 12), "shin_r": Vector3(-56 if side < 0.0 else -34, 0, 0),
+		}, Vector3(0.04 * side, 0.06 if hop else -0.02, 0))
 	clips.append(combo)
 
 	var miss := _clip(&"dance_miss", 0.5)
 	_key(miss, DANCE_POSE, 0.0)
-	var stumble := {"spine_upper": Vector3(10, 0, 10), "head": Vector3(10, 0, 8), "thigh_r": Vector3(-14, 0, 10),
-		"upper_arm_l": Vector3(30, 0, -44), "upper_arm_r": Vector3(30, 0, 44)}
-	_key(miss, DANCE_POSE, 0.15, stumble, Vector3(0.02, -0.008, 0))
+	var stumble := {
+		"pelvis": Vector3(12, -18, 16), "spine_upper": Vector3(24, 16, 22), "head": Vector3(22, -12, 20),
+		"thigh_r": Vector3(-38, 0, 22), "shin_r": Vector3(-28, 0, 0),
+		"thigh_l": Vector3(24, 0, -10), "shin_l": Vector3(-42, 0, 0),
+		"upper_arm_l": Vector3(40, 0, -112), "forearm_l": Vector3(14, 0, 0),
+		"upper_arm_r": Vector3(40, 0, 112), "forearm_r": Vector3(14, 0, 0),
+	}
+	_key(miss, DANCE_POSE, 0.14, stumble, Vector3(0.05, -0.036, 0))
+	_key(miss, DANCE_POSE, 0.3, {"spine_upper": Vector3(10, -10, -12), "head": Vector3(8, 8, -10), "upper_arm_l": Vector3(20, 0, -68), "upper_arm_r": Vector3(20, 0, 68)}, Vector3(-0.02, -0.012, 0))
 	_key(miss, DANCE_POSE, 0.5)
 	clips.append(miss)
 
-	var win := _clip(&"dance_win", 1.0, true)
+	# Victory: joyous star-jumps with both arms pumping high and legs kicking!
+	var win := _clip(&"dance_win", 0.8, true)
 	for step: int in 5:
 		var up := step % 2 == 1
-		_key(win, DANCE_POSE, 0.25 * float(step), {
-			"upper_arm_r": Vector3(20, 0, 170 if up else 150), "forearm_r": Vector3(10, 0, 0),
-			"upper_arm_l": Vector3(40, 0, -34), "forearm_l": Vector3(90, 0, 0),
-		}, Vector3(0, 0.015 if up else 0.0, 0))
+		var side := 1.0 if step == 1 else -1.0 if step == 3 else 0.0
+		_key(win, DANCE_POSE, 0.2 * float(step), {
+			"pelvis": Vector3(-8 if up else 6, 18 * side, 10 * side),
+			"spine_upper": Vector3(-14 if up else 4, -14 * side, -14 * side),
+			"head": Vector3(-16 if up else 2, 0, 12 * side),
+			"upper_arm_r": Vector3(16, 0, 174 if up else 115), "forearm_r": Vector3(10 if up else 55, 0, 0),
+			"upper_arm_l": Vector3(16, 0, -174 if up else -115), "forearm_l": Vector3(10 if up else 55, 0, 0),
+			"thigh_l": Vector3(-30 if up else 24, 0, -20 if up else -4), "shin_l": Vector3(-34 if up else -42, 0, 0),
+			"thigh_r": Vector3(-30 if up else 24, 0, 20 if up else 4), "shin_r": Vector3(-34 if up else -42, 0, 0),
+		}, Vector3(0.03 * side, 0.11 if up else -0.025, 0))
 	clips.append(win)
 
 	var lose := _clip(&"dance_lose", 1.0)
 	_key(lose, DANCE_POSE, 0.0)
-	var defeated := {"spine_upper": Vector3(16, 0, 0), "spine_lower": Vector3(8, 0, 0), "head": Vector3(18, 0, 0),
-		"upper_arm_l": Vector3(4, 0, -10), "upper_arm_r": Vector3(4, 0, 10), "forearm_l": Vector3(6, 0, 0), "forearm_r": Vector3(6, 0, 0)}
-	_key(lose, DANCE_POSE, 0.6, defeated, Vector3(0, -0.006, 0))
-	_key(lose, DANCE_POSE, 1.0, defeated, Vector3(0, -0.006, 0))
+	var defeated := {
+		"pelvis": Vector3(10, 0, 0), "spine_upper": Vector3(32, 0, 0), "spine_lower": Vector3(18, 0, 0), "head": Vector3(34, 0, 8),
+		"upper_arm_l": Vector3(18, 0, -14), "upper_arm_r": Vector3(18, 0, 14), "forearm_l": Vector3(10, 0, 0), "forearm_r": Vector3(10, 0, 0),
+		"thigh_l": Vector3(28, 0, -6), "shin_l": Vector3(-52, 0, 0), "thigh_r": Vector3(28, 0, 6), "shin_r": Vector3(-52, 0, 0),
+	}
+	_key(lose, DANCE_POSE, 0.55, defeated, Vector3(0, -0.05, 0))
+	_key(lose, DANCE_POSE, 1.0, defeated, Vector3(0, -0.05, 0))
 	clips.append(lose)
 	return clips
 
@@ -1221,4 +1357,103 @@ func _build_darto_suwit_clips() -> Array:
 	_key(draw, DANCE_POSE, 0.3, {"upper_arm_r": Vector3(30, 0, 44), "upper_arm_l": Vector3(30, 0, -44), "forearm_r": Vector3(60, 0, 0), "forearm_l": Vector3(60, 0, 0), "head": Vector3(0, 0, 10)})
 	_key(draw, DANCE_POSE, 0.7, ready_pose)
 	clips.append(draw)
+	return clips
+
+
+# --- Darto: Duel Result reactions ---------------------------------------------
+# Note on bone axes (character faces -Z, right is +X, up is +Y):
+# - Spine/head (+Y rest): NEGATIVE X pitches forward/down (menunduk); POSITIVE X pitches back/up.
+# - Hanging limbs (-Y rest): POSITIVE X swings forward; NEGATIVE X swings backward.
+
+func _build_darto_result_clips() -> Array:
+	var clips: Array = []
+
+	# Duel win: cheerful, relaxed celebratory hops with happy V-arms (not overly frantic).
+	var win_jump := _clip(&"result_win_jump", 1.45, true)
+	var crouch := {
+		"pelvis": Vector3(-2, 0, 0), "spine_lower": Vector3(-4, 0, 0), "spine_upper": Vector3(-5, 0, 0), "head": Vector3(4, 0, 0),
+		"upper_arm_l": Vector3(24, 0, -48), "forearm_l": Vector3(72, 0, 0),
+		"upper_arm_r": Vector3(24, 0, 48), "forearm_r": Vector3(72, 0, 0),
+		"thigh_l": Vector3(20, 0, -4), "shin_l": Vector3(-34, 0, 0),
+		"thigh_r": Vector3(20, 0, 4), "shin_r": Vector3(-34, 0, 0),
+	}
+	var peak_left := {
+		"pelvis": Vector3(3, 6, 4), "spine_lower": Vector3(3, -3, -3), "spine_upper": Vector3(5, -5, -4), "head": Vector3(8, -4, 4),
+		"upper_arm_l": Vector3(16, 0, -148), "forearm_l": Vector3(26, 0, 0),
+		"upper_arm_r": Vector3(16, 0, 148), "forearm_r": Vector3(26, 0, 0),
+		"thigh_l": Vector3(-12, 0, -12), "shin_l": Vector3(-26, 0, 0),
+		"thigh_r": Vector3(-12, 0, 12), "shin_r": Vector3(-26, 0, 0),
+	}
+	var bounce_land := {
+		"pelvis": Vector3(-2, 0, 0), "spine_lower": Vector3(-2, 0, 0), "spine_upper": Vector3(-2, 0, 0), "head": Vector3(4, 0, 0),
+		"upper_arm_l": Vector3(20, 0, -114), "forearm_l": Vector3(50, 0, 0),
+		"upper_arm_r": Vector3(20, 0, 114), "forearm_r": Vector3(50, 0, 0),
+		"thigh_l": Vector3(16, 0, -4), "shin_l": Vector3(-28, 0, 0),
+		"thigh_r": Vector3(16, 0, 4), "shin_r": Vector3(-28, 0, 0),
+	}
+	var peak_right := {
+		"pelvis": Vector3(3, -6, -4), "spine_lower": Vector3(3, 3, 3), "spine_upper": Vector3(5, 5, 4), "head": Vector3(7, 4, -4),
+		"upper_arm_l": Vector3(16, 0, -144), "forearm_l": Vector3(28, 0, 0),
+		"upper_arm_r": Vector3(16, 0, 144), "forearm_r": Vector3(28, 0, 0),
+		"thigh_l": Vector3(-10, 0, -10), "shin_l": Vector3(-24, 0, 0),
+		"thigh_r": Vector3(-10, 0, 10), "shin_r": Vector3(-24, 0, 0),
+	}
+	_key(win_jump, DANCE_POSE, 0.00, crouch, Vector3(0.0, -0.025, 0.0))
+	_key(win_jump, DANCE_POSE, 0.34, peak_left, Vector3(0.01, 0.14, 0.0))
+	_key(win_jump, DANCE_POSE, 0.68, bounce_land, Vector3(0.0, -0.018, 0.0))
+	_key(win_jump, DANCE_POSE, 1.02, peak_right, Vector3(-0.01, 0.11, 0.0))
+	_key(win_jump, DANCE_POSE, 1.45, crouch, Vector3(0.0, -0.025, 0.0))
+	clips.append(win_jump)
+
+	# Duel loss: startled disbelief collapsing forward into a sad bowed-head slump (menunduk).
+	var lose_sad := _clip(&"result_lose_sad", 1.25)
+	var shock := {
+		"pelvis": Vector3(0, 0, 0), "spine_lower": Vector3(2, 0, 0), "spine_upper": Vector3(4, 0, 0), "head": Vector3(6, 0, 0),
+		"upper_arm_l": Vector3(26, 0, -24), "forearm_l": Vector3(42, 0, 0),
+		"upper_arm_r": Vector3(26, 0, 24), "forearm_r": Vector3(42, 0, 0),
+	}
+	var reach_out := {
+		"pelvis": Vector3(-2, 0, 0), "spine_lower": Vector3(-6, 0, 0), "spine_upper": Vector3(-10, 0, 0), "head": Vector3(-4, 8, 0),
+		"upper_arm_l": Vector3(56, 0, -22), "forearm_l": Vector3(54, 0, 0),
+		"upper_arm_r": Vector3(56, 0, 22), "forearm_r": Vector3(54, 0, 0),
+		"thigh_l": Vector3(12, 0, -4), "shin_l": Vector3(-22, 0, 0),
+		"thigh_r": Vector3(12, 0, 4), "shin_r": Vector3(-22, 0, 0),
+	}
+	var slump := {
+		"pelvis": Vector3(-4, 0, 0), "spine_lower": Vector3(-12, 0, 0), "spine_upper": Vector3(-16, 0, 0), "head": Vector3(-24, 0, 5),
+		"upper_arm_l": Vector3(36, 0, -10), "forearm_l": Vector3(12, 0, 0),
+		"upper_arm_r": Vector3(36, 0, 10), "forearm_r": Vector3(12, 0, 0),
+		"thigh_l": Vector3(22, 0, -5), "shin_l": Vector3(-40, 0, 0),
+		"thigh_r": Vector3(22, 0, 5), "shin_r": Vector3(-40, 0, 0),
+	}
+	var slump_deep := slump.merged({
+		"spine_upper": Vector3(-19, 0, 0), "head": Vector3(-28, -10, 5),
+		"upper_arm_l": Vector3(40, 0, -9), "upper_arm_r": Vector3(40, 0, 9),
+	}, true)
+	_key(lose_sad, DANCE_POSE, 0.00, shock, Vector3.ZERO)
+	_key(lose_sad, DANCE_POSE, 0.28, reach_out, Vector3(0.0, -0.01, 0.0))
+	_key(lose_sad, DANCE_POSE, 0.78, slump, Vector3(0.0, -0.050, 0.0))
+	_key(lose_sad, DANCE_POSE, 1.25, slump_deep, Vector3(0.0, -0.058, 0.0))
+	clips.append(lose_sad)
+
+	# Ongoing disappointment loop: heavy sighing and slow sad head-shakes while bowed down.
+	var lose_loop := _clip(&"result_lose_loop", 2.60, true)
+	var sigh_in := slump.merged({
+		"spine_upper": Vector3(-13, 0, 0), "head": Vector3(-20, 16, -5),
+		"upper_arm_l": Vector3(32, 0, -12), "upper_arm_r": Vector3(32, 0, 12),
+	}, true)
+	var sigh_out := slump.merged({
+		"spine_upper": Vector3(-21, 0, 0), "head": Vector3(-30, -16, 6),
+		"upper_arm_l": Vector3(42, 0, -8), "upper_arm_r": Vector3(42, 0, 8),
+	}, true)
+	var shake_right := slump.merged({
+		"spine_upper": Vector3(-17, 0, 0), "head": Vector3(-26, 14, -5),
+		"upper_arm_l": Vector3(38, 0, -9), "upper_arm_r": Vector3(38, 0, 9),
+	}, true)
+	_key(lose_loop, DANCE_POSE, 0.00, slump_deep, Vector3(0.0, -0.058, 0.0))
+	_key(lose_loop, DANCE_POSE, 0.65, sigh_in, Vector3(0.0, -0.044, 0.0))
+	_key(lose_loop, DANCE_POSE, 1.45, sigh_out, Vector3(0.0, -0.064, 0.0))
+	_key(lose_loop, DANCE_POSE, 2.05, shake_right, Vector3(0.0, -0.055, 0.0))
+	_key(lose_loop, DANCE_POSE, 2.60, slump_deep, Vector3(0.0, -0.058, 0.0))
+	clips.append(lose_loop)
 	return clips

@@ -293,6 +293,8 @@ static func validate_balance(
 			errors.append("fishing: rod_half_width_max is out of range")
 		if fishing.bait_wait_reduction_per_level * ContentIds.UPGRADE_MAX_LEVEL >= 1.0:
 			errors.append("fishing: bait reduction would remove waiting entirely")
+		if fishing.line_stress_reduction_per_level * ContentIds.UPGRADE_MAX_LEVEL >= 1.0:
+			errors.append("fishing: line reduction would remove line stress entirely")
 
 	if boxing == null:
 		errors.append("balance: boxing_config.tres is missing")

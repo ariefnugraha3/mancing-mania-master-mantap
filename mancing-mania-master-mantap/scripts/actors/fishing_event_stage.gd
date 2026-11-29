@@ -368,11 +368,25 @@ func kites() -> float:
 			var kite := kites_flown[index]
 			var lag := float(index) * 0.9
 			var along := clampf((t - lag) / (duration - 1.0), 0.0, 1.0)
+			var moving := 1.0 if (along > 0.0 and along < 1.0) else 0.0
+			var stride := maxf(t - lag, 0.0) * 9.8 + float(index) * 1.4
+			var swing := sin(stride) * moving
 			var across := lerpf(walk_from, walk_to, along) + float(index) * 0.7 * side
 			var depth := MEADOW_IN - 0.8 - float(index) * 0.5
-			child.position = ground_point(across, depth) + Vector3(0.0, absf(sin(t * 7.0 + lag)) * 0.04, 0.0)
+			child.position = ground_point(across, depth) + Vector3(0.0, absf(cos(stride)) * 0.028 * moving, 0.0)
 			face_along(child, DioramaStyle.screen_right() * -side)
-			(child.get_node("Arm") as Node3D).rotation.z = sin(t * 2.0 + lag) * 0.15
+			child.rotate_object_local(Vector3.RIGHT, swing * 0.055)
+			child.rotate_object_local(Vector3.BACK, -0.07 * moving)
+			var leg_l := child.get_node_or_null("LegL") as Node3D
+			var leg_r := child.get_node_or_null("LegR") as Node3D
+			var arm_l := child.get_node_or_null("ArmL") as Node3D
+			if leg_l != null:
+				leg_l.rotation.z = swing * 0.65
+			if leg_r != null:
+				leg_r.rotation.z = -swing * 0.65
+			if arm_l != null:
+				arm_l.rotation.z = -swing * 0.52
+			(child.get_node("Arm") as Node3D).rotation.z = sin(t * 2.0 + lag) * 0.15 + swing * 0.08
 			var drift_x := sin(t * 0.8 + lag) * 0.5
 			kite.position = place(across + drift_x, depth + 3.2, 2.6 + float(index) * 0.5 + sin(t * 1.3 + lag) * 0.2)
 			face_along(kite, -DioramaStyle.screen_in())

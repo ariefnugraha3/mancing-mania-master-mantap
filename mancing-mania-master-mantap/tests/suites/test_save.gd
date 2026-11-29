@@ -83,7 +83,7 @@ func test_new_game_creates_schema_v6_file() -> bool:
 	check_eq(file.get("version"), 6, "version (revision 6.7)")
 	check_eq(file.get("cash"), 10000, "starting cash")
 	check_eq(file["debt"], {"original": 2000000.0, "paid": 0.0, "remaining": 2000000.0, "unpaid_sales": 0.0}, "debt block")
-	check_eq(file["upgrades"].size(), 6, "upgrade entries (Big Bucket joined in revision 6.12)")
+	check_eq(file["upgrades"].size(), 7, "upgrade entries (Big Bucket + Braided Fishing Line)")
 	check_eq(file["bucket"].size(), 29, "bucket entries (26 fish and 3 trash)")
 	check_eq(file["fish_book"].size(), 26, "fish book entries")
 	check_eq(file["stats"].size(), 24, "stat entries (revision 6.7 added five)")
@@ -326,7 +326,17 @@ func test_upgrade_levels_are_clamped() -> bool:
 	var data := _valid_save()
 	data["upgrades"] = {"bait": -2, "rod": 7, "tonic": 2, "coffee": "x", "jetpack": 3}
 	var fixed := SaveManager.validate_save(data)
-	check_eq(fixed["upgrades"], {"bucket": 0, "bait": 0, "rod": 3, "tonic": 2, "coffee": 0, "charm": 0}, "clamped upgrades")
+	check_eq(fixed["upgrades"], {"bucket": 0, "bait": 0, "rod": 3, "line": 0, "tonic": 2, "coffee": 0, "charm": 0}, "clamped upgrades")
+	return true
+
+
+func test_saves_from_before_line_upgrade_load_cleanly() -> bool:
+	var data := SaveSchema.make_default(42)
+	(data["upgrades"] as Dictionary).erase("line")
+	var normalized := SaveSchema.normalize(data)
+	check(not normalized.is_empty(), "old v6 save without line upgrade validates")
+	check_empty(SaveSchema.last_repairs, "missing line upgrade defaults cleanly without repair notice")
+	check_eq(int(normalized["upgrades"]["line"]), 0, "Braided Fishing Line starts at level 0")
 	return true
 
 

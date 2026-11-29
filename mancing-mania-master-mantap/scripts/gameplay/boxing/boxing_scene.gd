@@ -132,10 +132,13 @@ func _on_attack_resolved(outcome: StringName, direction: StringName) -> void:
 	match outcome:
 		BoxingController.OUTCOME_HIT:
 			AudioManager.play_sfx(&"box_hit_heavy")
+			_hud.show_comic_hit(&"player_hit")
 		BoxingController.OUTCOME_PERFECT:
 			AudioManager.play_sfx(&"box_perfect")
+			_hud.show_comic_hit(&"perfect_dodge")
 		BoxingController.OUTCOME_DODGED:
 			AudioManager.play_sfx(&"box_glove_swing")
+			_hud.show_comic_hit(&"dodge")
 
 
 func _on_counter_window_changed(open: bool, _perfect: bool) -> void:
@@ -153,12 +156,16 @@ func _on_player_attack_started(attack_id: StringName) -> void:
 	AudioManager.play_sfx(&"box_glove_swing", -4.0)
 
 
-func _on_player_attack_landed(attack_id: StringName, _damage: float, blocked: bool) -> void:
-	_world.show_player_hit(blocked)
+func _on_player_attack_landed(attack_id: StringName, damage: float, blocked: bool) -> void:
+	var heavy := attack_id != BoxingController.ATTACK_JAB
+	var counter := not blocked and damage >= 25.0
+	_world.show_player_hit(blocked, heavy, counter)
 	if blocked:
 		AudioManager.play_sfx(&"box_block")
+		_hud.show_comic_hit(&"blocked")
 	else:
-		AudioManager.play_sfx(&"box_hit_light" if attack_id == BoxingController.ATTACK_JAB else &"box_hit_heavy")
+		AudioManager.play_sfx(&"box_hit_light" if not heavy else &"box_hit_heavy")
+		_hud.show_comic_hit(&"counter" if counter else (&"cross" if heavy else &"jab"))
 
 
 func _on_sudden_death_started() -> void:
@@ -171,6 +178,7 @@ func _on_duel_finished(result: Dictionary) -> void:
 	_resolving = true
 	_hud.refresh(_controller.get_snapshot(), 0.0)
 	_hud.show_hint("")
+	_hud.show_comic_hit(&"ko")
 	_world.show_finish(result["player_won"])
 	AudioManager.play_sfx(&"box_ko")
 	await get_tree().create_timer(RESULT_DELAY_SEC).timeout

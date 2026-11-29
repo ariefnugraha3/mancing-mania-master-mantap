@@ -49,6 +49,7 @@ func _process(delta: float) -> void:
 
 func show_banner(title: String, body: String, seconds: float) -> void:
 	_banner.text = title
+	UiTokens.fit_banner_title(_banner, _safe_root.size.x)
 	_banner.visible = title != ""
 	_banner_body.text = body
 	_banner_body.visible = body != ""

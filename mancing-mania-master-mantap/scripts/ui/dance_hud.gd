@@ -29,12 +29,21 @@ var _field: NoteField
 var _buttons: Array[Button] = []
 var _player_score: Label
 var _fish_score: Label
+var _fish_name: Label
 var _pause_button: GameButton
 var _banner: Label
 var _banner_body: Label
 var _banner_left: float = 0.0
 var _hint: Label
 var _judgment_left: float = 0.0
+var _last_combo: int = 0
+var _shown_player_score: int = -1
+var _shown_fish_score: int = -1
+var _last_banner_title: String = ""
+var _last_banner_body: String = ""
+var _judgments_buf: Array = []
+var _judgment_tween: Tween
+var _combo_tween: Tween
 
 
 func _ready() -> void:
@@ -98,7 +107,8 @@ func _process(delta: float) -> void:
 # --- Called by the dance scene ----------------------------------------------
 
 func setup(fish: FishData, chart: Dictionary) -> void:
-	(_score.get_node("Row/Fish/Name") as Label).text = fish.get_display_name().to_upper()
+	_fish_name.text = fish.get_display_name().to_upper()
+	_fit_score_chip()
 	_field.beat_sec = float(chart["beat_sec"])
 	_field.beat_pulse = bool(GameState.get_setting(&"rhythm_beat_pulse"))
 	show_hint("")
@@ -108,37 +118,77 @@ func setup(fish: FishData, chart: Dictionary) -> void:
 ## calibration offset applied to the drawing only (GDD 189.10).
 func refresh(controller: DanceController, snapshot: Dictionary) -> void:
 	var notes := controller.get_notes()
-	var judgments: Array = []
-	for index: int in notes.size():
-		judgments.append(controller.get_player_judgment(index))
+	var count := notes.size()
+	if _judgments_buf.size() != count:
+		_judgments_buf.resize(count)
+	for index: int in count:
+		_judgments_buf[index] = controller.get_player_judgment(index)
 	_field.notes = notes
-	_field.judgments = judgments
+	_field.judgments = _judgments_buf
 	_field.song_time = float(snapshot["song_time"]) + float(GameState.get_setting(&"rhythm_visual_offset_ms")) / 1000.0
 	_field.approach_sec = float(snapshot["approach_sec"])
 	_field.queue_redraw()
-	_player_score.text = Money.group_thousands(int(snapshot["player_score"]))
-	_fish_score.text = Money.group_thousands(int(snapshot["fish_score"]))
+	var p_score := int(snapshot["player_score"])
+	if p_score != _shown_player_score:
+		_shown_player_score = p_score
+		_player_score.text = Money.group_thousands(p_score)
+	var f_score := int(snapshot["fish_score"])
+	if f_score != _shown_fish_score:
+		_shown_fish_score = f_score
+		_fish_score.text = Money.group_thousands(f_score)
 	var combo := int(snapshot["player_combo"])
-	_combo.text = TextDb.tf(&"dance.hud.combo", {"combo": combo}) if combo >= 2 else ""
+	if combo != _last_combo:
+		_combo.text = TextDb.tf(&"dance.hud.combo", {"combo": combo}) if combo >= 2 else ""
+		var grew := combo > _last_combo and combo >= 2
+		_last_combo = combo
+		var fever := combo >= DanceWorld.HIGH_COMBO
+		_combo.add_theme_color_override(&"font_color", DioramaStyle.BUTTER if fever else UiTokens.CREAM_50)
+		if grew and not GameState.get_setting(&"reduced_motion"):
+			_combo.pivot_offset = _combo.size * 0.5
+			_combo.scale = Vector2.ONE * (1.38 if fever else 1.24)
+			if _combo_tween != null and _combo_tween.is_valid():
+				_combo_tween.kill()
+			_combo_tween = create_tween()
+			_combo_tween.tween_property(_combo, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func show_judgment(judgment: StringName, lane: int) -> void:
 	_judgment.text = TextDb.t(StringName("dance.judgment.%s" % judgment))
 	_judgment.visible = true
 	_judgment_left = JUDGMENT_HOLD_SEC
+	var tint := DioramaStyle.BUTTER if judgment == DanceController.PERFECT else (UiTokens.RED_500.lightened(0.25) if judgment == DanceController.MISS else UiTokens.CREAM_50)
+	_judgment.add_theme_color_override(&"font_color", tint)
 	# A judgment grows in size rather than flashing (GDD 189.8).
-	var scale_from := 1.25 if judgment == DanceController.PERFECT and not GameState.get_setting(&"reduced_motion") else 1.0
+	var scale_from := 1.0
+	if not GameState.get_setting(&"reduced_motion"):
+		match judgment:
+			DanceController.PERFECT:
+				scale_from = 1.42
+			DanceController.GREAT:
+				scale_from = 1.24
+			DanceController.GOOD:
+				scale_from = 1.12
+			_:
+				scale_from = 0.88
 	_judgment.pivot_offset = _judgment.size * 0.5
 	_judgment.scale = Vector2.ONE * scale_from
-	create_tween().tween_property(_judgment, "scale", Vector2.ONE, 0.15)
+	if _judgment_tween != null and _judgment_tween.is_valid():
+		_judgment_tween.kill()
+	_judgment_tween = create_tween()
+	_judgment_tween.tween_property(_judgment, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if judgment != DanceController.MISS:
 		_field.lane_flash[lane] = 1.0
 
 
 func show_banner(title: String, body: String, seconds: float) -> void:
-	_banner.text = title
+	if title != _last_banner_title:
+		_last_banner_title = title
+		_banner.text = title
+		UiTokens.fit_banner_title(_banner, _safe_root.size.x)
 	_banner.visible = title != ""
-	_banner_body.text = body
+	if body != _last_banner_body:
+		_last_banner_body = body
+		_banner_body.text = body
 	_banner_body.visible = body != ""
 	_banner_left = seconds
 
@@ -171,6 +221,9 @@ func _build_scores() -> void:
 	_score.add_child(row)
 	_player_score = _score_column(row, "Player", TextDb.t(&"boxing.hud.player"))
 	_fish_score = _score_column(row, "Fish", "")
+	_fish_name = _score.get_node("Row/Fish/Name") as Label
+	_fish_name.clip_text = true
+	_fish_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
 func _score_column(row: HBoxContainer, node_name: String, title: String) -> Label:
@@ -222,8 +275,7 @@ func _layout() -> void:
 	var area := _safe_root.size
 	var row := float(UiTokens.TOUCH_TARGET_PREFERRED)
 	UiTokens.anchor_at(_pause_button, Control.PRESET_TOP_RIGHT)
-	_score.reset_size()
-	_place(_score, Rect2(0.0, 0.0, _score.get_combined_minimum_size().x, _score.get_combined_minimum_size().y))
+	_fit_score_chip()
 	var width := minf(area.x, LANES_MAX_WIDTH)
 	var top := maxf(roundf(area.y * LANES_TOP_PORTRAIT), row + float(UiTokens.SPACE_48))
 	var left := (area.x - width) * 0.5
@@ -245,6 +297,23 @@ func _layout() -> void:
 	UiTokens.place_banner(_banner, _banner_body, area.y * 0.1, area.x)
 	_place(_hint, Rect2(0.0, top - 68.0, area.x, 64.0))
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+
+
+func _fit_score_chip() -> void:
+	if _fish_name == null or _safe_root == null or _safe_root.size.x <= 0.0:
+		return
+	var max_chip := maxf(_safe_root.size.x - _pause_button.size.x - float(UiTokens.SPACE_12), 180.0)
+	var style := _score.get_theme_stylebox(&"panel")
+	var pad := style.get_minimum_size().x if style != null else 32.0
+	var row := _score.get_node("Row") as HBoxContainer
+	var player_col := row.get_node("Player") as Control
+	var fish_room := maxf(max_chip - pad - float(row.get_theme_constant(&"separation")) - player_col.get_combined_minimum_size().x, 72.0)
+	_fish_name.custom_minimum_size.x = 0.0
+	UiSkin.fit_single_line(_fish_name, fish_room, UiTokens.FONT_SMALL, 10)
+	_fish_name.custom_minimum_size.x = minf(_fish_name.get_theme_font(&"font").get_string_size(_fish_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _fish_name.get_theme_font_size(&"font_size")).x + 4.0, fish_room)
+	_score.reset_size()
+	var chip_size := _score.get_combined_minimum_size()
+	_place(_score, Rect2(0.0, 0.0, minf(chip_size.x, max_chip), chip_size.y))
 
 
 func _place(control: Control, rect: Rect2) -> void:

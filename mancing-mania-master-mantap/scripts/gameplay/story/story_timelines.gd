@@ -72,10 +72,18 @@ static func line_text(key: StringName) -> String:
 	return TextDb.tf(key, line_values())
 
 
-## The `{name}` values story lines may use: how often the catfish has won a
-## duel against Darto, quoted by the family in the epilogue.
+## The `{name}` values story lines may use: live debt remainder (digits and
+## spelled-out words) and how often the catfish has won a duel against Darto.
 static func line_values() -> Dictionary:
-	return {"catfish_losses": int(GameState.get_fish_book_entry(&"catfish_bruiser").get("losses", 0))}
+	var remaining := GameState.get_debt_remaining()
+	var remaining_words := Money.to_words(remaining)
+	if TextDb.get_language() != TextDb.INDONESIAN and not remaining_words.is_empty():
+		remaining_words = remaining_words[0].to_upper() + remaining_words.substr(1)
+	return {
+		"catfish_losses": int(GameState.get_fish_book_entry(&"catfish_bruiser").get("losses", 0)),
+		"debt_remaining": Money.format_rp(remaining),
+		"debt_remaining_words": remaining_words,
+	}
 
 
 static func speaker_name(who: StringName) -> String:

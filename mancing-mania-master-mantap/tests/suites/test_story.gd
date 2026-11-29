@@ -111,6 +111,31 @@ func test_the_epilogue_counts_the_catfish_wins() -> bool:
 	return true
 
 
+func test_first_payment_dialogue_quotes_actual_remaining_debt() -> bool:
+	GameState.new_game()
+	GameState.add_cash(200000)
+	GameState.pay_debt(50000)
+	var language := TextDb.get_language()
+	TextDb.set_language(TextDb.INDONESIAN)
+	check_eq(
+		StoryTimelines.line_text(&"story.story_first_market.09"),
+		"Tinggal satu juta sembilan ratus lima puluh ribu lagi.",
+		"Indonesian Bu Yati quotes exact Rp 1.950.000 remainder after paying Rp 50.000")
+	TextDb.set_language(TextDb.ENGLISH)
+	check_eq(
+		StoryTimelines.line_text(&"story.story_first_market.09"),
+		"One million nine hundred fifty thousand to go.",
+		"English Bu Yati quotes exact Rp 1,950,000 remainder after paying Rp 50,000")
+	GameState.pay_debt(40000)
+	TextDb.set_language(TextDb.INDONESIAN)
+	check_eq(
+		StoryTimelines.line_text(&"story.story_first_market.09"),
+		"Tinggal satu juta sembilan ratus sepuluh ribu lagi.",
+		"updates dynamically for any remaining amount")
+	TextDb.set_language(language)
+	return true
+
+
 func test_every_story_event_has_a_playable_timeline() -> bool:
 	var problems := PackedStringArray()
 	for event_id: StringName in ContentIds.STORY_EVENT_IDS:

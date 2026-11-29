@@ -423,13 +423,12 @@ func test_stress_shakes_the_hud_by_setting_and_never_the_camera() -> bool:
 	reel_hud.hide_reel()
 
 	var on: Array = peaks["on"]
-	check_eq(on[0], 0.0, "no shake while stress is under 40")
-	check(on[1] > 0.0 and on[1] < on[2] and on[2] < on[3], "shake grows through the three stress bands")
+	check(on[0] > 0.0 and on[0] < on[1] and on[1] < on[2] and on[2] < on[3], "shake starts subtly while reeling and escalates dramatically as stress nears break")
 	var reduced: Array = peaks["reduced"]
 	check(reduced[3] > 0.0 and reduced[3] <= on[3] * 0.45, "REDUCED is about 40% of the full shake")
 	var off: Array = peaks["off"]
 	check_eq(off[3], 0.0, "OFF removes the shake completely")
-	check(camera.global_transform.is_equal_approx(camera_before), "the camera never moves with line stress")
+	check(camera.global_transform.is_equal_approx(camera_before), "idle camera stays put when only ReelHud updates")
 	return true
 
 
@@ -851,6 +850,14 @@ func test_first_catch_is_boxed_and_a_win_fills_the_bucket() -> bool:
 		return true
 	check_eq((result_scene.get_node("ResultCanvas/SafeRoot/ResultTitle") as Label).text, TextDb.t(&"duel.result.win.title"), "YOU WIN")
 	check_eq(GameState.get_bucket_quantity(&"catfish_bruiser"), 1, "the catfish is in the Bucket")
+	var win_bucket := result_scene.get_node("World/Bucket") as Node3D
+	var win_fish := result_scene.get_node("World/FishResultPose") as Node3D
+	var win_darto_player := result_scene.get_node("World/DartoResultPose/Rig/AnimationPlayer") as AnimationPlayer
+	check_eq(win_darto_player.current_animation, &"result_win_jump", "Darto jumps with joy after winning a duel")
+	check(await wait_until(func() -> bool:
+		var dxz := Vector2(win_fish.global_position.x - win_bucket.global_position.x, win_fish.global_position.z - win_bucket.global_position.z)
+		return dxz.length() < 0.08, 3.0), "a beaten fish leaps across into the bucket")
+	check(win_fish.global_position.y >= win_bucket.global_position.y + 0.12, "the fish lands inside the bucket above the ground, never sinking into the dirt")
 	check(GameState.is_tutorial_seen(&"boxing_seen"), "the boxing lesson is done")
 	check_eq(GameState.get_stat(&"boxing_wins"), 1, "one boxing win")
 	check(GameState.is_fish_discovered(&"catfish_bruiser"), "the Fish Book entry opened")
@@ -1427,6 +1434,15 @@ func test_wheel_and_result_follow_their_blueprints() -> bool:
 		"ResultCanvas/SafeRoot/ResultTitle", "ResultCanvas/SafeRoot/DetailLabel", "ResultCanvas/SafeRoot/ContinueButton"]:
 		check(result_scene.has_node(path), "node %s exists (GDD 168.11)" % path)
 	check(not result_scene.has_node("ResultCanvas/SafeRoot/AutoContinueProgress"), "auto-continue progress bar is removed")
+	var fish_pose := result_scene.get_node("World/FishResultPose") as Node3D
+	var float_spot := result_scene.get_node("World/ResultStageAnchor/Markers/FloatSpot") as Node3D
+	var to_water := float_spot.global_position - fish_pose.global_position
+	to_water.y = 0.0
+	var jump_dir := fish_pose.global_transform.basis.x
+	jump_dir.y = 0.0
+	check(jump_dir.normalized().dot(to_water.normalized()) > 0.9, "an escaped fish faces and leaps toward the water, not onto land")
+	var loss_darto_player := result_scene.get_node("World/DartoResultPose/Rig/AnimationPlayer") as AnimationPlayer
+	check(loss_darto_player.current_animation == &"result_lose_sad" or loss_darto_player.current_animation == &"result_lose_loop", "Darto plays his sad disappointed reaction on a duel loss (%s)" % loss_darto_player.current_animation)
 	var box := result_scene.get_node("DialogueBox") as DialogueBox
 	check(box.is_playing(), "the fish has its say first")
 	check_eq(box.get_current_line()["speaker"], "GOLDEN CARP", "the carp speaks")

@@ -60,7 +60,13 @@ var _event_left: float = 0.0
 var _event_tap: GameButton
 var _gloom: ColorRect
 var _gloom_tween: Tween
+var _tension_frame: Panel
+var _tension_style: StyleBoxFlat
 var _info_popover: HudInfoPopover
+var _prompt_base_size: int = UiTokens.FONT_HEADER
+var _action_home: Vector2 = Vector2.ZERO
+var _has_action_home: bool = false
+var _reel_shake_clock: float = 0.0
 
 
 func _ready() -> void:
@@ -225,6 +231,7 @@ func set_state(state: StringName) -> void:
 		_reel_hud.show_reel()
 	else:
 		_reel_hud.hide_reel()
+		_reset_reel_shake()
 	if state != FishingController.STATE_LANDED and state != FishingController.STATE_ESCAPED:
 		_banner_left = 0.0
 	_hint_left = 0.0
@@ -303,6 +310,24 @@ func _build_event_widgets() -> void:
 	add_child(_gloom)
 	move_child(_gloom, 0)
 
+	_tension_frame = Panel.new()
+	_tension_frame.name = "TensionFrame"
+	_tension_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tension_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tension_frame.offset_left = -18.0
+	_tension_frame.offset_top = -18.0
+	_tension_frame.offset_right = 18.0
+	_tension_frame.offset_bottom = 18.0
+	_tension_style = StyleBoxFlat.new()
+	_tension_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	_tension_style.border_color = Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, 0.0)
+	_tension_style.border_blend = true
+	_tension_style.set_border_width_all(26)
+	_tension_frame.add_theme_stylebox_override(&"panel", _tension_style)
+	_tension_frame.visible = false
+	add_child(_tension_frame)
+	move_child(_tension_frame, 1)
+
 	_event_card = PanelContainer.new()
 	_event_card.name = "EventCaption"
 	_event_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,6 +368,7 @@ func _place_event_card(row_top: float) -> void:
 
 func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 	_reel_hud.update_reel(reel, held, delta)
+	_apply_reel_shake(reel, held, delta)
 	if GameState.is_tutorial_seen(&"reeling_seen") or _banner_left > 0.0:
 		return
 	# First reel: teach one thing at a time, in the order it matters.
@@ -352,6 +378,65 @@ func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 		_show(TextDb.t(_by_device(&"fishing.prompt.reel_keyboard", &"fishing.prompt.reel_touch")), "", false)
 	else:
 		_show(TextDb.t(&"fishing.prompt.zone"), "", false)
+
+
+func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
+	_reel_shake_clock += delta
+	var stress := clampf(reel.get_stress_ratio(), 0.0, 1.0)
+	var reduced_motion := bool(GameState.get_setting(&"reduced_motion"))
+	var shake_scale := 1.0
+	if reduced_motion:
+		shake_scale = 0.0
+	else:
+		match str(GameState.get_setting(&"hud_shake")):
+			"off":
+				shake_scale = 0.0
+			"reduced":
+				shake_scale = ReelHud.REDUCED_SHAKE_FACTOR
+
+	# Whole-screen HUD rattle synchronized with the 3D camera shake.
+	var screen_base := 2.8 if held else 0.9
+	var screen_amp := (screen_base + stress * 5.2 + pow(stress, 2.3) * 7.5) * shake_scale
+	var sf := lerpf(38.0, 80.0, stress)
+	var sx := sin(_reel_shake_clock * sf) * 0.62 + sin(_reel_shake_clock * (sf * 1.69) + 1.1) * 0.38
+	var sy := cos(_reel_shake_clock * (sf * 0.89) + 0.4) * 0.62 + sin(_reel_shake_clock * (sf * 2.07) + 2.5) * 0.38
+	offset = Vector2(sx, sy) * screen_amp
+
+	# Extra tactile shake & strain tilt on the REEL ("TARIK!") button itself.
+	if _has_action_home:
+		var btn_base := 3.2 if held else 0.8
+		var btn_amp := (btn_base + stress * 5.5 + pow(stress, 2.2) * 8.0) * shake_scale
+		var bf := lerpf(48.0, 96.0, stress)
+		var bx := sin(_reel_shake_clock * bf + 0.7) * 0.65 + sin(_reel_shake_clock * (bf * 1.83) + 2.0) * 0.35
+		var by := cos(_reel_shake_clock * (bf * 0.77) + 1.4) * 0.65 + sin(_reel_shake_clock * (bf * 2.17) + 0.3) * 0.35
+		_action_button.position = _action_home + Vector2(bx, by) * btn_amp
+		var tilt_deg := ((1.2 if held else 0.3) + stress * 1.6 + pow(stress, 2.4) * 2.2) * shake_scale
+		_action_button.pivot_offset = _action_button.size * 0.5
+		_action_button.rotation = deg_to_rad(sin(_reel_shake_clock * (bf * 0.63) + 0.5) * tilt_deg)
+	if stress >= 0.65 and not reduced_motion:
+		var heat := clampf((stress - 0.65) / 0.35, 0.0, 1.0)
+		var pulse := 0.5 + 0.5 * sin(_reel_shake_clock * lerpf(16.0, 34.0, heat))
+		_action_button.modulate = Color.WHITE.lerp(Color(1.22, 0.74, 0.66), pulse * (0.35 + 0.65 * heat))
+		if _tension_frame != null and _tension_style != null:
+			_tension_frame.visible = true
+			var border_w := int(round(lerpf(24.0, 42.0, heat)))
+			_tension_style.set_border_width_all(border_w)
+			_tension_style.border_color = Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, (0.24 + 0.46 * heat) * (0.55 + 0.45 * pulse))
+	else:
+		_action_button.modulate = Color.WHITE
+		if _tension_frame != null:
+			_tension_frame.visible = false
+
+
+func _reset_reel_shake() -> void:
+	offset = Vector2.ZERO
+	if _has_action_home and _action_button != null:
+		_action_button.position = _action_home
+	if _action_button != null:
+		_action_button.rotation = 0.0
+		_action_button.modulate = Color.WHITE
+	if _tension_frame != null:
+		_tension_frame.visible = false
 
 
 ## A headline that takes over the prompt for a few seconds (catch reveal,
@@ -400,9 +485,20 @@ func _refresh_prompt() -> void:
 func _show(title: String, subtitle: String, accent: bool) -> void:
 	_prompt_label.text = title
 	_prompt_label.visible = title != ""
-	_prompt_label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(34 if accent else UiTokens.FONT_HEADER))
+	_prompt_base_size = 34 if accent else UiTokens.FONT_HEADER
+	_fit_prompt()
 	_sub_label.text = subtitle
 	_sub_label.visible = subtitle != ""
+
+
+func _fit_prompt() -> void:
+	if _prompt_label == null or _safe_root == null:
+		return
+	var width := minf(_safe_root.size.x, 560.0)
+	if width <= 0.0:
+		_prompt_label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(_prompt_base_size))
+		return
+	UiSkin.fit_wrapped(_prompt_label, maxf(width - float(UiTokens.SPACE_24), 1.0), _prompt_base_size, 18, 2)
 
 
 func _by_device(keyboard_key: StringName, touch_key: StringName) -> StringName:
@@ -578,9 +674,13 @@ func _layout() -> void:
 	var left_handed := UiTokens.is_left_handed()
 	_place(_market_button, Rect2(row.position.x + (row.size.x - MARKET_WIDTH if left_handed else 0.0), row.position.y, MARKET_WIDTH, row.size.y))
 	_place(_action_button, Rect2(row.position.x + (0.0 if left_handed else MARKET_WIDTH + UiTokens.SPACE_12), row.position.y, action_width, row.size.y))
+	_action_home = _action_button.position
+	_has_action_home = true
+	_action_button.pivot_offset = _action_button.size * 0.5
 
 	# Prompt: a centred column under the top bar.
 	var prompt_width := minf(area.x, 560.0)
+	_fit_prompt()
 	_prompt.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_prompt.position = Vector2((area.x - prompt_width) * 0.5, _top_bar.size.y + UiTokens.SPACE_16)
 	_prompt.size = Vector2(prompt_width, 180.0)

@@ -27,11 +27,14 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(240.0, BAR_HEIGHT + 34.0)
 	_left_label = _make_label(HORIZONTAL_ALIGNMENT_LEFT)
 	_right_label = _make_label(HORIZONTAL_ALIGNMENT_RIGHT)
+	resized.connect(_fit_names)
+	_fit_names.call_deferred()
 
 
 func set_names(player_name: String, fish_name: String) -> void:
 	_left_label.text = player_name
 	_right_label.text = fish_name
+	_fit_names()
 
 
 ## Where the marker is drawn, 0 (Darto's end) to 1 (fish's end).
@@ -42,12 +45,28 @@ func get_marker_ratio() -> float:
 func _make_label(alignment: HorizontalAlignment) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = alignment
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	label.offset_bottom = 28.0
+	label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	UiTokens.outline_text(label, UiTokens.FONT_BUTTON, UiTokens.CREAM_50, 7)
 	add_child(label)
 	return label
+
+
+func _fit_names() -> void:
+	if _left_label == null or _right_label == null or size.x <= 0.0:
+		return
+	var gap := 12.0
+	var max_left := size.x * 0.36
+	var left_font := _left_label.get_theme_font(&"font")
+	var left_size := UiSkin.fit_single_line(_left_label, max_left, UiTokens.FONT_BUTTON, 11)
+	var left_width := minf(left_font.get_string_size(_left_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, left_size).x + 14.0, max_left) if left_font != null else max_left
+	var right_width := maxf(size.x - left_width - gap, size.x * 0.55)
+	UiTokens.place_at(_left_label, Rect2(0.0, 0.0, left_width, 28.0))
+	UiTokens.place_at(_right_label, Rect2(size.x - right_width, 0.0, right_width, 28.0))
+	UiSkin.fit_single_line(_right_label, right_width, UiTokens.FONT_BUTTON, 11)
 
 
 func _draw() -> void:

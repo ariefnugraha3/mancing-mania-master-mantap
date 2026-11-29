@@ -68,7 +68,10 @@ var _shadow_target: Vector3
 var _shadow_visible: bool = false
 var _catch: Node3D
 var _catch_tween: Tween
+var _escape_fish: Node3D
+var _escape_tween: Tween
 var _reel_was_held: bool = false
+var _reel_splash_cd: float = 0.0
 var _event_stage: FishingEventStage
 
 
@@ -112,6 +115,7 @@ func _process(delta: float) -> void:
 	_update_line()
 	_update_ripples(delta)
 	_update_shadow(delta)
+	_update_reel_camera_shake()
 	if _bite_marker.visible:
 		_bite_marker.scale = Vector3.ONE * (1.0 + 0.12 * sin(_clock * 18.0))
 
@@ -158,6 +162,8 @@ func show_idle() -> void:
 	_set_float_mode(FloatMode.HIDDEN)
 	_shadow_visible = false
 	_bite_marker.visible = false
+	_reel_stress = 0.0
+	_camera.set_shake(Vector2.ZERO)
 	var current := _animation.current_animation
 	if not _animation.is_playing() or current == &"reel_hold" or current == &"reel_release_relax":
 		_animation.play(&"idle_fishing", 0.25)
@@ -165,6 +171,8 @@ func show_idle() -> void:
 
 func show_cast() -> void:
 	_clear_catch()
+	_clear_escape_fish()
+	_camera.set_shake(Vector2.ZERO)
 	_animation.play(&"cast_prepare", 0.06)
 	_animation.queue(&"cast_forward")
 	_animation.queue(&"cast_settle")
@@ -223,6 +231,7 @@ func show_strike(is_trash: bool) -> void:
 	_reel_ratio = 0.0
 	_reel_stress = 0.0
 	_reel_was_held = false
+	_reel_splash_cd = 0.25
 	_set_float_mode(FloatMode.REELING)
 	_animation.play(&"reel_hold", 0.1)
 
@@ -244,6 +253,8 @@ func show_fish_landed(fish_id: StringName) -> void:
 	var origin := _reel_position()
 	_set_float_mode(FloatMode.HIDDEN)
 	_shadow_visible = false
+	_reel_stress = 0.0
+	_camera.set_shake(Vector2.ZERO)
 	_burst(_splash_large, origin)
 	_spawn_ripple(origin)
 	_animation.play(&"land_fish", 0.08)
@@ -278,6 +289,8 @@ func show_fish_landed(fish_id: StringName) -> void:
 func show_trash_landed(item_id: StringName) -> void:
 	var origin := _float_spot
 	_set_float_mode(FloatMode.HIDDEN)
+	_reel_stress = 0.0
+	_camera.set_shake(Vector2.ZERO)
 	_burst(_splash_small, origin)
 	_spawn_ripple(origin)
 	_animation.play(&"land_fish", 0.08)
@@ -318,16 +331,20 @@ func show_catch_to_bucket() -> void:
 	_catch_tween.tween_callback(DioramaMotion.squash.bind(_bucket, 0.14))
 
 
-func show_escape(_reason: StringName) -> void:
+func show_escape(reason: StringName, fish_id: StringName = &"") -> void:
 	var where := _float_root.global_position
 	_set_float_mode(FloatMode.HIDDEN)
 	_bite_marker.visible = false
+	_reel_stress = 0.0
+	_camera.set_shake(Vector2.ZERO)
 	_shadow_target = where + DioramaStyle.screen_in() * 2.6 + Vector3(0.0, 0.012, 0.0)
 	_shadow_visible = false
 	_spawn_ripple(where)
-	_burst(_splash_small, where)
+	_burst(_splash_large if reason == FishingController.REASON_LINE_BREAK else _splash_small, where)
 	_animation.play(&"fish_escape_react", 0.1)
 	_animation.queue(&"idle_fishing")
+	if reason == FishingController.REASON_LINE_BREAK and fish_id != &"":
+		_play_line_break_escape(fish_id, where)
 
 
 func get_camera() -> Camera3D:
@@ -341,7 +358,15 @@ func _update_rod() -> void:
 		return
 	var hand := _skeleton.global_transform * _skeleton.get_bone_global_pose(_hand_bone)
 	_rod_socket.global_transform = hand
-	_rod.global_transform = hand * ROD_GRIP
+	var grip := ROD_GRIP
+	if _float_mode == FloatMode.REELING and not bool(GameState.get_setting(&"reduced_motion")):
+		var stress := clampf(_reel_stress, 0.0, 1.0)
+		var base_jitter := 0.016 if _reel_was_held else 0.005
+		var tremor := base_jitter + stress * stress * 0.095
+		var freq := lerpf(32.0, 74.0, stress)
+		var jitter := Basis(Vector3(1, 0, 0), sin(_clock * freq) * tremor) * Basis(Vector3(0, 0, 1), cos(_clock * (freq * 0.83)) * tremor * 0.75)
+		grip = Transform3D(grip.basis * jitter, grip.origin)
+	_rod.global_transform = hand * grip
 
 
 func _set_float_mode(mode: FloatMode) -> void:
@@ -364,9 +389,85 @@ func _update_float(delta: float) -> void:
 		FloatMode.SUNK:
 			_float_root.global_position = _float_spot + Vector3(sin(_clock * 31.0) * 0.008, -0.06, 0.0)
 		FloatMode.REELING:
-			var tremble := _reel_stress * 0.022
-			_float_root.global_position = _reel_position() + Vector3(
-				sin(_clock * 23.0) * tremble, -0.035 + sin(_clock * 9.0) * 0.012, cos(_clock * 19.0) * tremble)
+			var stress := clampf(_reel_stress, 0.0, 1.0)
+			var tremble := (0.012 if _reel_was_held else 0.005) + stress * stress * 0.055
+			var freq := lerpf(23.0, 48.0, stress)
+			var pos := _reel_position()
+			_float_root.global_position = pos + Vector3(
+				sin(_clock * freq) * tremble, -0.035 + sin(_clock * 9.0) * (0.012 + stress * 0.018), cos(_clock * (freq * 0.83)) * tremble)
+			_reel_splash_cd -= delta
+			if _reel_splash_cd <= 0.0:
+				_reel_splash_cd = lerpf(0.95, 0.24, stress)
+				_spawn_ripple(pos)
+				if _reel_was_held or stress >= 0.65:
+					_burst(_splash_large if stress >= 0.78 else _splash_small, pos)
+
+
+func _update_reel_camera_shake() -> void:
+	if _float_mode != FloatMode.REELING:
+		_camera.set_shake(Vector2.ZERO)
+		return
+	var shake_mode := str(GameState.get_setting(&"hud_shake"))
+	if bool(GameState.get_setting(&"reduced_motion")) or shake_mode == "off":
+		_camera.set_shake(Vector2.ZERO)
+		return
+	var stress := clampf(_reel_stress, 0.0, 1.0)
+	# Scale by the visible camera width so the whole screen shakes visibly on
+	# both phones and tablets: crisp tug while pulling, escalating wildly near break.
+	var base_frac := 0.0055 if _reel_was_held else 0.0018
+	var mid_frac := 0.012 if _reel_was_held else 0.009
+	var surge_frac := 0.0205 if _reel_was_held else 0.0177
+	var amp := (base_frac + stress * mid_frac + pow(stress, 2.4) * surge_frac) * maxf(_camera.get_frame_width(), 4.0)
+	if shake_mode == "reduced":
+		amp *= ReelHud.REDUCED_SHAKE_FACTOR
+	var f := lerpf(36.0, 78.0, stress)
+	var jx := sin(_clock * f) * 0.62 + sin(_clock * (f * 1.73) + 1.3) * 0.38
+	var jy := cos(_clock * (f * 0.87) + 0.6) * 0.62 + sin(_clock * (f * 2.11) + 2.4) * 0.38
+	_camera.set_shake(Vector2(jx, jy) * amp)
+
+
+## Spawns the hooked fish leaping out of the water and diving deeper into the
+## pond with a splash when the line snaps.
+func _play_line_break_escape(fish_id: StringName, origin: Vector3) -> void:
+	var fish := GameData.get_fish(fish_id)
+	if fish == null or fish.model_scene == null:
+		return
+	_clear_escape_fish()
+	_escape_fish = fish.model_scene.instantiate()
+	_effects.add_child(_escape_fish)
+	var gloves := _escape_fish.get_node_or_null("AccessoryMeshes/Gloves") as Node3D
+	if gloves != null:
+		gloves.visible = false
+	var shadow := _escape_fish.get_node_or_null("ShadowBlob") as Node3D
+	if shadow != null:
+		shadow.visible = false
+	var away := DioramaStyle.screen_in().normalized()
+	_escape_fish.global_position = Vector3(origin.x, _float_spot.y + 0.02, origin.z)
+	_escape_fish.rotation.y = atan2(-away.z, away.x)
+	var player := _escape_fish.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if player != null and player.has_animation(&"fish_hooked_pull"):
+		player.play(&"fish_hooked_pull")
+	var start := _escape_fish.global_position
+	var dive_to := Vector3(origin.x + away.x * 1.35, _float_spot.y - 0.35, origin.z + away.z * 1.35)
+	var splash_pt := Vector3(dive_to.x, _float_spot.y, dive_to.z)
+	var leaving := _escape_fish
+	_escape_tween = create_tween()
+	_escape_tween.tween_method(_arc_node.bind(leaving, start, dive_to, 0.72), 0.0, 1.0, 0.72).set_ease(Tween.EASE_IN_OUT)
+	_escape_tween.parallel().tween_property(leaving, "rotation:z", -0.55, 0.72)
+	_escape_tween.tween_callback(func() -> void:
+		if is_inside_tree():
+			_burst(_splash_large, splash_pt)
+			_spawn_ripple(splash_pt)
+			AudioManager.play_sfx(&"sfx_large_splash", -5.0)
+		_clear_escape_fish())
+
+
+func _clear_escape_fish() -> void:
+	if _escape_tween != null and _escape_tween.is_valid():
+		_escape_tween.kill()
+	if is_instance_valid(_escape_fish):
+		_escape_fish.queue_free()
+	_escape_fish = null
 
 
 ## Where the hooked fish is right now: it comes in as landing progress grows.

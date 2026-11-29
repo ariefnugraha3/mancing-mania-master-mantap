@@ -305,6 +305,8 @@ func test_shop_shows_real_effects() -> bool:
 	check_eq(UpgradeEffects.describe(&"rod", 0), TextDb.t(&"upgrade.effect.none"), "Lv0 has no bonus")
 	check(UpgradeEffects.describe(&"rod", 1).contains("0.035"), "rod Lv1 shows +0.035")
 	check(UpgradeEffects.describe(&"rod", 2).contains("0.070"), "rod Lv2 shows +0.070")
+	check(UpgradeEffects.describe(&"line", 1).contains("84"), "line Lv1 shows 84%")
+	check(UpgradeEffects.describe(&"line", 3).contains("52"), "line Lv3 shows 52%")
 	check(UpgradeEffects.describe(&"bait", 1).contains("82"), "bait Lv1 shows 82%")
 	check(UpgradeEffects.describe(&"bait", 3).contains("46"), "bait Lv3 shows 46%")
 	check(UpgradeEffects.describe(&"tonic", 2).contains("150") and UpgradeEffects.describe(&"tonic", 2).contains("140"), "tonic Lv2 shows HP 150 and stamina 140%")
@@ -313,6 +315,7 @@ func test_shop_shows_real_effects() -> bool:
 
 	check_near(UpgradeEffects.bait_wait_multiplier(2), 0.64, 0.0001, "bait multiplier")
 	check_near(UpgradeEffects.rod_half_width_bonus(3), 0.105, 0.0001, "rod bonus")
+	check_near(UpgradeEffects.line_stress_multiplier(2), 0.68, 0.0001, "line stress multiplier")
 	check_eq(UpgradeEffects.tonic_max_hp(3), 175.0, "tonic HP")
 	check_near(UpgradeEffects.tonic_stamina_multiplier(3), 1.6, 0.0001, "tonic stamina")
 	check_near(UpgradeEffects.coffee_speed_multiplier(1), 0.88, 0.0001, "coffee speed")

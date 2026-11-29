@@ -70,6 +70,7 @@ const UPGRADE_IDS: Array[StringName] = [
 	&"bucket",
 	&"bait",
 	&"rod",
+	&"line",
 	&"tonic",
 	&"coffee",
 	&"charm",

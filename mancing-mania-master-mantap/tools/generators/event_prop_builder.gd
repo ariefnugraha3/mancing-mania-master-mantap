@@ -265,24 +265,18 @@ func _build_kite(main: Color, second: Color) -> Node3D:
 	return root
 
 
-## A child, 0.62 m, chibi like the grown-ups (guide 3) and facing +X. The
-## right Arm (on -Z) is raised to hold a kite string and can swing.
+## A child, 0.62 m, chibi like the grown-ups (guide 3) and facing +X. Both
+## legs (LegL, LegR) and the free left arm (ArmL) pivot at the hips/shoulder
+## for a walking/jogging stride, while the right Arm (on -Z) is raised to hold
+## a kite string.
 func _build_kid(shirt: Color, shorts: Color, skin: Color) -> Node3D:
 	var root := Node3D.new()
 	var body := SoftMesh.new()
-	body.color = skin
-	for z: float in [-0.045, 0.045]:
-		body.capsule(Vector3(0.0, 0.03, z), Vector3(0.0, 0.17, z), 0.03, 0.033, 8, 2)
-	body.color = DARK
-	for z: float in [-0.045, 0.045]:
-		body.sphere(Vector3(0.015, 0.025, z), Vector3(0.045, 0.026, 0.035), 8, 3)
 	body.color = shorts
 	body.sphere(Vector3(0.0, 0.2, 0.0), Vector3(0.085, 0.06, 0.1), 10, 5)
 	body.color = shirt
 	body.capsule(Vector3(0.0, 0.22, 0.0), Vector3(0.0, 0.33, 0.0), 0.09, 0.08, 10, 3)
-	body.capsule(Vector3(0.0, 0.31, 0.09), Vector3(0.02, 0.22, 0.12), 0.028, 0.026, 6, 2)
 	body.color = skin
-	body.sphere(Vector3(0.02, 0.2, 0.125), Vector3.ONE * 0.03, 6, 3)
 	body.sphere(Vector3(0.0, 0.47, 0.0), Vector3(0.13, 0.125, 0.125), 12, 6)
 	body.color = HAIR
 	body.sphere(Vector3(-0.02, 0.52, 0.0), Vector3(0.125, 0.09, 0.13), 12, 5)
@@ -293,6 +287,21 @@ func _build_kid(shirt: Color, shorts: Color, skin: Color) -> Node3D:
 	for z: float in [-0.07, 0.07]:
 		body.sphere(Vector3(0.105, 0.43, z), Vector3(0.008, 0.012, 0.02), 6, 3)
 	_part(root, "Body", body)
+	for side: Array in [["LegL", 0.045], ["LegR", -0.045]]:
+		var leg := SoftMesh.new()
+		leg.color = shorts
+		leg.sphere(Vector3.ZERO, Vector3(0.042, 0.036, 0.042), 8, 4)
+		leg.color = skin
+		leg.capsule(Vector3.ZERO, Vector3(0.0, -0.14, 0.0), 0.033, 0.03, 8, 2)
+		leg.color = DARK
+		leg.sphere(Vector3(0.015, -0.145, 0.0), Vector3(0.045, 0.026, 0.035), 8, 3)
+		_part(root, side[0], leg, Vector3(0.0, 0.17, float(side[1])))
+	var arm_l := SoftMesh.new()
+	arm_l.color = shirt
+	arm_l.capsule(Vector3.ZERO, Vector3(0.02, -0.09, 0.03), 0.028, 0.026, 6, 2)
+	arm_l.color = skin
+	arm_l.sphere(Vector3(0.02, -0.11, 0.035), Vector3.ONE * 0.03, 6, 3)
+	_part(root, "ArmL", arm_l, Vector3(0.0, 0.31, 0.09))
 	var arm := SoftMesh.new()
 	arm.color = shirt
 	arm.capsule(Vector3.ZERO, Vector3(0.03, 0.06, -0.03), 0.028, 0.026, 6, 2)

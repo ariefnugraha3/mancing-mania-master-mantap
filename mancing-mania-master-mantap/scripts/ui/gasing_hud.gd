@@ -17,8 +17,14 @@ var _button: GameButton
 func _build() -> void:
 	_player_label = _outlined(UiTokens.FONT_SMALL)
 	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_player_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_player_label.clip_text = true
+	_player_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_fish_label = _outlined(UiTokens.FONT_SMALL)
 	_fish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fish_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_fish_label.clip_text = true
+	_fish_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_player_bar = _spin_bar("PlayerSpin", UiTokens.GRASS_500)
 	_fish_bar = _spin_bar("FishSpin", UiTokens.TERRACOTTA_500)
 	_fish_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
@@ -42,6 +48,7 @@ func _build() -> void:
 
 func setup(fish: FishData) -> void:
 	_fish_label.text = fish.get_display_name().to_upper()
+	_fit_spin_labels()
 	_aim.caption = TextDb.t(&"gasing.aim")
 	_power.caption = TextDb.t(&"gasing.power")
 
@@ -65,6 +72,7 @@ func refresh(snapshot: Dictionary) -> void:
 	_player_bar.value = float(snapshot["player_spin"])
 	_fish_bar.value = float(snapshot["fish_spin"])
 	_player_label.text = "%s  %s" % [TextDb.t(&"boxing.hud.player"), TextDb.tf(&"gasing.spin", {"value": roundi(float(snapshot["player_spin"]))})]
+	_fit_spin_labels()
 	_ring.visible = bool(snapshot["ring_active"])
 	_ring.progress = float(snapshot["ring"])
 	_button.text = TextDb.t(&"gasing.button.hit" if spinning else &"gasing.button.throw")
@@ -110,13 +118,25 @@ func _arrange(area: Vector2, top: float) -> void:
 	# Spin bars along the top, Darto's on the left, the fish's on the right.
 	var half := (minf(area.x, 600.0) - UiTokens.SPACE_16) * 0.5
 	var left := (area.x - (half * 2.0 + UiTokens.SPACE_16)) * 0.5
-	_place(_player_label, Rect2(left, top, half, 24.0))
-	_place(_fish_label, Rect2(left + half + UiTokens.SPACE_16, top, half, 24.0))
-	_place(_player_bar, Rect2(left, top + 26.0, half, 22.0))
-	_place(_fish_bar, Rect2(left + half + UiTokens.SPACE_16, top + 26.0, half, 22.0))
+	_fit_spin_labels(half)
+	var label_h := maxf(24.0, ceilf(maxf(_player_label.get_combined_minimum_size().y, _fish_label.get_combined_minimum_size().y)))
+	_place(_player_label, Rect2(left, top, half, label_h))
+	_place(_fish_label, Rect2(left + half + UiTokens.SPACE_16, top, half, label_h))
+	_place(_player_bar, Rect2(left, top + label_h + 2.0, half, 22.0))
+	_place(_fish_bar, Rect2(left + half + UiTokens.SPACE_16, top + label_h + 2.0, half, 22.0))
 	var width := minf(area.x - UiTokens.SPACE_16 * 2.0, 480.0)
 	var meter_left := (area.x - width) * 0.5
 	_place(_power, Rect2(meter_left, button_top - 40.0 - 52.0, width, 52.0))
 	_place(_aim, Rect2(meter_left, button_top - 40.0 - 52.0 - 84.0, width, 52.0))
 	var ring_size := minf(220.0, area.x * 0.55)
 	_place(_ring, Rect2((area.x - ring_size) * 0.5, button_top - 40.0 - ring_size, ring_size, ring_size))
+
+
+func _fit_spin_labels(width: float = -1.0) -> void:
+	if _fish_label == null or _safe_root == null:
+		return
+	var half := width if width > 0.0 else (minf(_safe_root.size.x, 600.0) - float(UiTokens.SPACE_16)) * 0.5
+	if half <= 0.0:
+		return
+	UiSkin.fit_single_line(_player_label, half, UiTokens.FONT_SMALL, 10)
+	UiSkin.fit_single_line(_fish_label, half, UiTokens.FONT_SMALL, 10)

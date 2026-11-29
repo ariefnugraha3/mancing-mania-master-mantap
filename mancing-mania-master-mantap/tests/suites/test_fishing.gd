@@ -321,9 +321,9 @@ func test_first_catch_is_always_bruiser_catfish() -> bool:
 
 # --- Reel -------------------------------------------------------------------
 
-func _reel_for(fish_id: StringName, rod_level: int = 0) -> ReelSimulation:
+func _reel_for(fish_id: StringName, rod_level: int = 0, line_level: int = 0) -> ReelSimulation:
 	var reel := ReelSimulation.new()
-	reel.setup(GameData.get_fish(fish_id), rod_level, 777)
+	reel.setup(GameData.get_fish(fish_id), rod_level, 777, line_level)
 	return reel
 
 
@@ -347,18 +347,19 @@ func test_marker_speeds() -> bool:
 
 
 func test_landing_and_stress_rates() -> bool:
+	var balance := GameData.get_fishing_balance()
 	var reel := _reel_for(&"tilapia_gym_rat")
 
-	# Inside the zone and holding: landing +18/s, stress recovers 30/s.
+	# Inside the zone and holding: landing +18/s, stress NEVER drops and rises passively (+3.5/s).
 	reel.marker = reel.zone_center
 	reel.marker_velocity = 0.0
 	reel.stress = 50.0
 	reel.landing = 10.0
 	reel.step(0.1, true)
 	check_near(reel.landing, 11.8, 0.001, "landing gain inside the zone")
-	check_near(reel.stress, 47.0, 0.001, "stress recovery inside the zone")
+	check_near(reel.stress, 50.0 + balance.stress_passive_per_sec * 0.1, 0.001, "stress accumulates passively inside the zone and never decreases")
 
-	# Outside the zone and holding: landing -3/s, stress +35/s for Tilapia.
+	# Outside the zone and holding: landing -3/s, stress surges (passive + fish_stress * outside_scale).
 	reel = _reel_for(&"tilapia_gym_rat")
 	reel.zone_center = 0.2
 	reel.marker = 0.95
@@ -366,9 +367,9 @@ func test_landing_and_stress_rates() -> bool:
 	reel.landing = 10.0
 	reel.step(0.1, true)
 	check_near(reel.landing, 9.7, 0.001, "landing loss outside the zone")
-	check_near(reel.stress, 53.5, 0.001, "stress gain outside the zone")
+	check_near(reel.stress, 50.0 + (balance.stress_passive_per_sec + 35.0 * balance.stress_outside_scale) * 0.1, 0.001, "stress surges outside the zone")
 
-	# Outside the zone and released: landing holds, stress recovers 16/s.
+	# Outside the zone and released: landing holds, stress STILL builds passively so player cannot stall.
 	reel = _reel_for(&"tilapia_gym_rat")
 	reel.zone_center = 0.8
 	reel.marker = 0.05
@@ -376,13 +377,68 @@ func test_landing_and_stress_rates() -> bool:
 	reel.landing = 10.0
 	reel.step(0.1, false)
 	check_near(reel.landing, 10.0, 0.001, "landing unchanged while released")
-	check_near(reel.stress, 48.4, 0.001, "stress recovery while released")
+	check_near(reel.stress, 50.0 + balance.stress_passive_per_sec * 0.1, 0.001, "stress builds slowly even when not pulling")
+
+	# Stronger Braided Fishing Line slows down both passive and out-of-zone stress accumulation.
+	var lv0 := _reel_for(&"tilapia_gym_rat", 0, 0)
+	var lv3 := _reel_for(&"tilapia_gym_rat", 0, 3)
+	lv0.zone_center = 0.2
+	lv0.marker = 0.95
+	lv3.zone_center = 0.2
+	lv3.marker = 0.95
+	lv0.step(0.5, true)
+	lv3.step(0.5, true)
+	check_near(lv3.stress, lv0.stress * UpgradeEffects.line_stress_multiplier(3), 0.001, "Lv3 line cuts stress gain to 52%")
+	check(lv3.stress < lv0.stress, "upgraded line fills stress bar slower")
+
+	# Never pulling eventually fills stress and breaks the line.
+	var idle_reel := _reel_for(&"catfish_bruiser", 0, 0)
+	var outcome := ReelSimulation.RESULT_NONE
+	for _step: int in 400:
+		outcome = idle_reel.step(0.1, false)
+		if outcome != ReelSimulation.RESULT_NONE:
+			break
+	check_eq(outcome, ReelSimulation.RESULT_LINE_BREAK, "doing nothing eventually breaks the line")
 
 	reel.landing = 0.0
 	reel.zone_center = 0.2
 	reel.marker = 0.95
 	reel.step(0.1, true)
 	check_eq(reel.landing, 0.0, "landing never goes below zero")
+	return true
+
+
+func test_cast_requires_cast_button_not_screen_tap() -> bool:
+	var scene := (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(4)
+	var controller := scene.get_node("FishingController") as FishingController
+	var action_btn := scene.get_node("FishingCanvas/SafeRoot/ContextActionButton") as GameButton
+	check_eq(controller.get_state(), FishingController.STATE_IDLE, "starts idle")
+
+	# Tapping/clicking empty screen space must NOT cast.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(20.0, 200.0)
+	click.pressed = true
+	Input.parse_input_event(click)
+	await wait_frames(3)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.position = Vector2(20.0, 200.0)
+	release.pressed = false
+	Input.parse_input_event(release)
+	await wait_frames(3)
+	check_eq(controller.get_state(), FishingController.STATE_IDLE, "clicking empty screen does not start casting")
+
+	# Pressing the Cast button DOES start casting.
+	action_btn.button_down.emit()
+	await wait_frames(2)
+	action_btn.button_up.emit()
+	await wait_frames(2)
+	check_eq(controller.get_state(), FishingController.STATE_CASTING, "pressing Cast button starts casting")
+	scene.queue_free()
+	await wait_frames(2)
 	return true
 
 
@@ -722,5 +778,125 @@ func test_overdue_debt_slows_bites_and_increases_collector_visits() -> bool:
 	check(not popover.visible, "debt info hides once debt is cleared")
 	scene.queue_free()
 	tree.root.size = original_size
+	await wait_frames(2)
+	return true
+
+
+func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
+	var scene: Node = (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(4)
+	var hud := scene.get_node("FishingCanvas") as FishingHud
+	var world := scene.get_node("World") as FishingWorld
+	var camera := world.get_camera() as DioramaCamera
+	var button := scene.get_node("FishingCanvas/SafeRoot/ContextActionButton") as GameButton
+	var btn_home := button.position
+	var cam_home := camera.global_position
+
+	var reel := ReelSimulation.new()
+	reel.setup(GameData.get_fish(&"catfish_bruiser"), 0, 7)
+	GameState.set_setting(&"hud_shake", "on")
+	GameState.set_setting(&"reduced_motion", false)
+	hud.set_state(FishingController.STATE_REELING)
+	world.show_strike(false)
+
+	# Low stress while pulling: screen, button, and camera all shake visibly.
+	reel.stress = 10.0
+	var low_screen := 0.0
+	var low_btn := 0.0
+	var low_rot := 0.0
+	var low_cam := 0.0
+	for _i: int in 35:
+		world.update_reel(reel, true)
+		world._process(0.016)
+		hud.update_reel(reel, true, 0.016)
+		low_screen = maxf(low_screen, hud.offset.length())
+		low_btn = maxf(low_btn, (button.position - btn_home).length())
+		low_rot = maxf(low_rot, absf(button.rotation))
+		low_cam = maxf(low_cam, (camera.global_position - cam_home).length())
+
+	# High stress near line break: every shake escalates dramatically.
+	reel.stress = 94.0
+	var high_screen := 0.0
+	var high_btn := 0.0
+	var high_rot := 0.0
+	var high_cam := 0.0
+	for _i: int in 35:
+		world.update_reel(reel, true)
+		world._process(0.016)
+		hud.update_reel(reel, true, 0.016)
+		high_screen = maxf(high_screen, hud.offset.length())
+		high_btn = maxf(high_btn, (button.position - btn_home).length())
+		high_rot = maxf(high_rot, absf(button.rotation))
+		high_cam = maxf(high_cam, (camera.global_position - cam_home).length())
+
+	check(low_screen > 1.5 and high_screen > low_screen * 3.0, "whole HUD screen shakes and escalates (%.1f -> %.1f px)" % [low_screen, high_screen])
+	check(low_btn > 1.8 and high_btn > low_btn * 3.0, "REEL button shakes and escalates (%.1f -> %.1f px)" % [low_btn, high_btn])
+	check(low_rot > 0.005 and high_rot > low_rot * 2.0, "REEL button tilts harder near break")
+	check(low_cam > 0.02 and high_cam > low_cam * 3.5, "3D camera screen shakes noticeably and escalates (%.3f -> %.3f m)" % [low_cam, high_cam])
+
+	# OFF removes all shake cleanly.
+	GameState.set_setting(&"hud_shake", "off")
+	world.update_reel(reel, true)
+	world._process(0.016)
+	hud.update_reel(reel, true, 0.016)
+	check_eq(hud.offset.length(), 0.0, "OFF stops screen HUD shake")
+	check((button.position - btn_home).length() < 0.01 and absf(button.rotation) < 0.001, "OFF stops REEL button shake")
+	check((camera.global_position - cam_home).length() < 0.001, "OFF stops 3D camera shake")
+
+	# Leaving reeling resets every shake and visual state cleanly.
+	GameState.set_setting(&"hud_shake", "on")
+	hud.update_reel(reel, true, 0.016)
+	hud.set_state(FishingController.STATE_IDLE)
+	world.show_escape(FishingController.REASON_LINE_BREAK)
+	check_eq(hud.offset.length(), 0.0, "leaving reeling resets screen HUD offset")
+	check((button.position - btn_home).length() < 0.01 and absf(button.rotation) < 0.001, "leaving reeling resets REEL button transform")
+	check((camera.global_position - cam_home).length() < 0.001, "leaving reeling resets 3D camera")
+
+	scene.queue_free()
+	await wait_frames(2)
+	return true
+
+
+func test_kite_kids_step_their_legs_and_swing_arms() -> bool:
+	for prop_name: String in ["prop_event_kid_a", "prop_event_kid_b"]:
+		var kid := (load("res://generated/scenes/props/%s.tscn" % prop_name) as PackedScene).instantiate() as Node3D
+		check(kid.has_node("LegL") and kid.has_node("LegR"), "%s has separate pivoting LegL and LegR" % prop_name)
+		check(kid.has_node("ArmL") and kid.has_node("Arm"), "%s has pivoting ArmL and Arm" % prop_name)
+		kid.free()
+
+	var scene: Node = (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(4)
+	var director: FishingEventDirector = scene.get_event_director()
+	var stage := director.get_node_or_null("Stage") as FishingEventStage
+	if stage == null:
+		for child: Node in scene.get_node("World").get_children():
+			if child is FishingEventStage:
+				stage = child as FishingEventStage
+				break
+	check(stage != null, "FishingEventStage is mounted")
+	if stage != null:
+		stage.kites()
+		var kids: Array[Node3D] = []
+		for child: Node in stage.get_children():
+			if child is Node3D and child.has_node("LegL") and child.has_node("LegR"):
+				kids.append(child as Node3D)
+		check_eq(kids.size(), 2, "kites event spawns two stepping kids")
+		var min_leg := 0.0
+		var max_leg := 0.0
+		var opposite_ok := true
+		for _step: int in 45:
+			stage._process(0.05)
+			for kid: Node3D in kids:
+				var ll := (kid.get_node("LegL") as Node3D).rotation.z
+				var lr := (kid.get_node("LegR") as Node3D).rotation.z
+				min_leg = minf(min_leg, ll)
+				max_leg = maxf(max_leg, ll)
+				if absf(ll + lr) > 0.001:
+					opposite_ok = false
+		check(max_leg > 0.5 and min_leg < -0.5, "kids take full forward and backward leg strides (%.2f .. %.2f rad)" % [min_leg, max_leg])
+		check(opposite_ok, "left and right legs swing cleanly in opposite phase")
+	scene.queue_free()
 	await wait_frames(2)
 	return true

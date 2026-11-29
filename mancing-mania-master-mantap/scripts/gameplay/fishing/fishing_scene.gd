@@ -134,6 +134,9 @@ func _read_input() -> void:
 	if InputManager.consume_action_once(&"fish_cast"):
 		match _controller.get_state():
 			FishingController.STATE_IDLE:
+				# Casting requires pressing the Cast button (or Space), not tapping empty screen space.
+				if InputManager.was_last_press_pointer(&"fish_cast"):
+					return
 				if GameState.is_bucket_full():
 					_refuse_cast()
 				else:
@@ -346,15 +349,15 @@ func _on_trash_caught(item_id: StringName) -> void:
 
 
 func _on_fishing_failed(reason: StringName) -> void:
-	_world.show_escape(reason)
+	var encounter := _controller.get_encounter()
+	var fish_id: StringName = encounter["item_id"] if encounter.get("kind") == EncounterRoller.KIND_FISH else &""
+	_world.show_escape(reason, fish_id)
 	if reason == FishingController.REASON_LINE_BREAK:
 		AudioManager.play_sfx(&"sfx_line_break")
 		_hud.show_banner(TextDb.t(&"fishing.result.line_break.title"), TextDb.t(&"fishing.result.line_break.body"), FishingController.ESCAPE_HOLD_SEC)
-		# The fish's identity was known: it gets a parting shot (GDD 166).
-		var encounter := _controller.get_encounter()
-		if encounter.get("kind") == EncounterRoller.KIND_FISH:
+		# The fish's identity was known: it leaps back into the pond with a parting taunt (GDD 166).
+		if fish_id != &"":
 			var seed := int(encounter.get("seed", 0))
-			var fish_id: StringName = encounter["item_id"]
 			_dialogue.play([FishDialogue.pick(fish_id, FishDialogue.POOL_REEL_ESCAPE, seed),
 				FishDialogue.pick_darto(FishDialogue.DARTO_AFTER_REEL_ESCAPE, seed)] as Array[Dictionary])
 	else:

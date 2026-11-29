@@ -12,7 +12,7 @@
       "generator_version": 2,
       "output": "res://generated/scenes/characters/chr_darto.tscn",
       "seed": 0,
-      "sha256": "0e1c107a582df6c42aeade61fa6047d4ca1c5389b689a51b753c97d5f8bfbfe0"
+      "sha256": "e1cc852621c363f3fc456b653154bfb0f8f0ebe141b4dfe09f566c4d147b246e"
     },
     "chr_nisa": {
       "generator": "character_builder",
@@ -138,182 +138,182 @@
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_arowana_don.tscn",
       "seed": 0,
-      "sha256": "2a2b0cc8218a069253c2db502202ddc9f23ce993c6a33fd2fdd87f552f8b159c"
+      "sha256": "574e25a096d0710afa008b15ae8a99f726da8cebf41861373fd9e2d7b1403d5e"
     },
     "fish_bandeng_tanpa_duri": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_bandeng_tanpa_duri.tscn",
       "seed": 0,
-      "sha256": "7c6230f2b1b501005b77fc6fe63d9083115f9f9e84a053b6a244b6b58367ec8b"
+      "sha256": "7f194ead4d986cb8299e42341a18ff31aff3efb5e3d9c7af49f065e924fc1bc0"
     },
     "fish_barakuda_rentenir": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_barakuda_rentenir.tscn",
       "seed": 0,
-      "sha256": "07a550306394747367808f819cc534286797dfc1566b0fe0914b39ec687c181b"
+      "sha256": "844a45550f6a7256f47c664958994a56bdbfb2e0fcb24b247c13f982fe2e91b8"
     },
     "fish_baung_satpam": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_baung_satpam.tscn",
       "seed": 0,
-      "sha256": "9ed68883e650909901e2884437607f11b08ffed46bf18bc96c492c71de7c8cac"
+      "sha256": "eabaf469a9b4d36c0a452728da4be69777cba7bd01524be3c9bf5f0528cff25b"
     },
     "fish_belida_pendekar": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_belida_pendekar.tscn",
       "seed": 0,
-      "sha256": "784c6a8cf992d9192b449d1bd2b1067f84942339239fe53edf3094d0a200dc73"
+      "sha256": "d5bdd410ad805f2f124c304c4e4a9c5460c65d1a0392f9757705ed1d91690194"
     },
     "fish_belut_licin": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_belut_licin.tscn",
       "seed": 0,
-      "sha256": "cfcfc6f5b1c9cbe1b696a75f264c56bbd452fb2f4dcdde263ff8b689f7b0bacf"
+      "sha256": "3f6678c66738294d2622c6aae02ef062ba520898c1df61d41e624761b64ff50e"
     },
     "fish_betutu_mager": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_betutu_mager.tscn",
       "seed": 0,
-      "sha256": "084e3f891c57b23eac3c70f64bb1a976ced8d9c5fd055639f52af2f13f6bbf88"
+      "sha256": "588a9d71bfdf03589ca8be4083bda79a1836f4b1e5f38161d0d40f601e716f58"
     },
     "fish_buntal_pemarah": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_buntal_pemarah.tscn",
       "seed": 0,
-      "sha256": "ab65f3614da754842a3d5230206c29e30ec170dff765a31edf87f518adfa2b2b"
+      "sha256": "b8028813fb3c41cb406b6746c227d01c2f2657a3282111ecab42098add2a8588"
     },
     "fish_carp_golden": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_carp_golden.tscn",
       "seed": 0,
-      "sha256": "1479f72e29d1566b306fbc3a81f6fa644b66dca63f349ef0aca66d834bc6cf66"
+      "sha256": "7f903339966711e2074b30a540f6f3a9e717b48ade8b83f53453833e1e595d7d"
     },
     "fish_catfish_bruiser": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_catfish_bruiser.tscn",
       "seed": 0,
-      "sha256": "26a80704cf8a4058571a614f80dde9c94020f43fa0a96081d40e8d59f7df43dd"
+      "sha256": "5a9a6c78e1382425968a381a6346286f99c076752bca394e85222886fb16f751"
     },
     "fish_glodok_pelari": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_glodok_pelari.tscn",
       "seed": 0,
-      "sha256": "0f52e7c4f33d742d628529c67ec7c16a7bd2ff591ca74c9262a7042751aa5708"
+      "sha256": "f7d40cedd13a7f05eecdb08b01330bf343f0284606670e81eb3c9496f45e83f4"
     },
     "fish_gourami_shady": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_gourami_shady.tscn",
       "seed": 0,
-      "sha256": "7f1af690a0e582b44ab25b27c8fd9baba481fbcc547351e43b9317cad2695d7a"
+      "sha256": "a5ceb359b4b329845f8785a8ac76f57a1b291ba5a3602aae5a4c62667d466620"
     },
     "fish_hampala_pembalap": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_hampala_pembalap.tscn",
       "seed": 0,
-      "sha256": "6241e0c19e6d21b3f1ca2bc6e0c59f09038f66299783e34be61932e347f5c109"
+      "sha256": "121a90e7d77c524917e2bd2cd75fde1f15cab00cff08e50e03e7af790d19dec8"
     },
     "fish_jelawat_influencer": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_jelawat_influencer.tscn",
       "seed": 0,
-      "sha256": "f7bfccbac6f1fcc575073f2d44e56cc9a319a73dbae2275274c87010fd6edd14"
+      "sha256": "eef48ed0ffc18015e37acd359b5242861a63111262c91b4d51be4f1f20d21fbe"
     },
     "fish_kakap_sosialita": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_kakap_sosialita.tscn",
       "seed": 0,
-      "sha256": "9c7967f92b1a8af5c3a9e19f9dcddfd5adcb1325ac36bef73ae419e7131b4c93"
+      "sha256": "3feaf293fcf3aadbcad5a0f7bc5e85f46207fac5537822e608624eb5b55fcf18"
     },
     "fish_kerapu_juragan": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_kerapu_juragan.tscn",
       "seed": 0,
-      "sha256": "62daae08ee6bce9638e856b0bb607602b443acf116934bfa0757494325e664cd"
+      "sha256": "07abcaa23105bd9774fb877be3d4b0c48f71c9e88897da6d3daa34ac85814930"
     },
     "fish_layaran_kapten": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_layaran_kapten.tscn",
       "seed": 0,
-      "sha256": "8b3b34f8747355b34c7086d6da98aa7386aabf9c258b5e3e0a47caba0b1b3eb5"
+      "sha256": "648d1c7ba658bcfa10ae07f93c220c5ecdb73f3dda401c809f60131bf43bc1f0"
     },
     "fish_layur_penyair": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_layur_penyair.tscn",
       "seed": 0,
-      "sha256": "9d38f7d72b7ae9f78f2cd7a37ac8c68369ae2589a77215ade602188e61f4151f"
+      "sha256": "effb4b9da126a3bf6f8d8a659ce62fc5e39dbb5a7f4ae166411782711cd58d1e"
     },
     "fish_patin_stempel": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_patin_stempel.tscn",
       "seed": 0,
-      "sha256": "8b4fc93189b8adaac310d59277de6951ea651209efd18fd41f3a8d607669887c"
+      "sha256": "e8f104eec0a75bcd2dc2c4b9385c07be090ee4f234aa82c67cf5d387e0576f58"
     },
     "fish_red_devil_palak": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_red_devil_palak.tscn",
       "seed": 0,
-      "sha256": "24aa841a0d83a826165eea228b9a931171b0e27d5312b26a3b852722f8b5e14f"
+      "sha256": "048e1a704f5aa380ce307dee287e83b6c21afb4d41a140a5694f01b513b1f472"
     },
     "fish_sembilang_tua": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_sembilang_tua.tscn",
       "seed": 0,
-      "sha256": "b8c94045c963e3ed3d105f1b17bc9685488f741d6ea8b25adfc26045a3a7c9e2"
+      "sha256": "36969e75f9b33a1d36158170c80defee786629aa451d13f0f27e8999f78c8021"
     },
     "fish_snakehead_sergeant": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_snakehead_sergeant.tscn",
       "seed": 0,
-      "sha256": "ab9e2c0c2f333ab7bb833b0a4c67489e94f6dadcf33a0c95d759bc0a02071f41"
+      "sha256": "3f352a8489eff4f1614d30dabeba51659707a8802056a57cdbfdb42bf556956c"
     },
     "fish_tawes_gosip": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_tawes_gosip.tscn",
       "seed": 0,
-      "sha256": "e6e5724c000986d12a1810982725521064294f96ddf729a45f0eed33981fbc5f"
+      "sha256": "f2aefc7c345af9ac359522e33417cb453810670ddf07f436495069bd98bbf45c"
     },
     "fish_tilapia_gym_rat": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_tilapia_gym_rat.tscn",
       "seed": 0,
-      "sha256": "b82f61bcf1833a76587f2109176f2a7ab54b30a4b1127c9c7103c16bcef114fa"
+      "sha256": "a433295cdd799310acdb7c08660c28e9ebfae533b9d073bfe328b3457ce42132"
     },
     "fish_toman_jenderal": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_toman_jenderal.tscn",
       "seed": 0,
-      "sha256": "95606f83ff1d66c0b996ebf9d5fcf41b826eb5c374a07ddddd7c85ac459e0197"
+      "sha256": "ba1808d1ab1b7fbe4deb218dd7d40d5ed542eec6483d8f793409ef269a03edb0"
     },
     "fish_tongkol_ojol": {
       "generator": "fish_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/fish/fish_tongkol_ojol.tscn",
       "seed": 0,
-      "sha256": "740ccae745ae1e7f23f990c113adbbaf0bc6e3fb6cf3364d24a843a41fb74813"
+      "sha256": "c1a45fb41b30f68c4d43ab6827fefc5bfb0764b27300962fa189a93ea59397ee"
     },
     "mat_fake_shadow": {
       "generator": "material_builder",
@@ -516,14 +516,14 @@
       "generator_version": 1,
       "output": "res://generated/scenes/props/prop_event_kid_a.tscn",
       "seed": 0,
-      "sha256": "915b30f98710f68ab58cf80cf76bf064a852cdec1c8aeec8e36135396876eb88"
+      "sha256": "d25c3fdd78ca5fd0fdab96de61fd9b9e154f8ae555f4b54b958db2dade83486e"
     },
     "prop_event_kid_b": {
       "generator": "event_prop_builder",
       "generator_version": 1,
       "output": "res://generated/scenes/props/prop_event_kid_b.tscn",
       "seed": 0,
-      "sha256": "cbbe8e7ced094c93e2ae61c99fdc357897fc95834d324bacf3390037e94dbcfd"
+      "sha256": "b264db315445eb44e4d88b7caefcfb9fb6fa2073170c4645b2aa04ecda66c3c2"
     },
     "prop_event_kingfisher": {
       "generator": "event_prop_builder",

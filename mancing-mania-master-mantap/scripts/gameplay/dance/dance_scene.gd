@@ -30,6 +30,8 @@ var _seed: int = 0
 var _phase: StringName = PHASE_PREPARING
 var _leaving: bool = false
 var _music: MusicEngine
+var _last_loading_pct: int = -1
+var _ready_frames: int = 0
 
 
 func _ready() -> void:
@@ -73,15 +75,22 @@ func _process(delta: float) -> void:
 		return
 	match _phase:
 		PHASE_PREPARING:
-			_hud.show_banner(TextDb.t(&"dance.get_ready"), TextDb.tf(&"dance.loading", {"percent": roundi(_music.get_song_progress() * 100.0)}), 0.2)
-			# Audio must be heard before the duel starts (GDD 175.16).
-			if _music.is_song_ready() and AudioManager.is_audio_ready():
+			var pct := roundi(_music.get_song_progress() * 100.0)
+			if pct != _last_loading_pct:
+				_last_loading_pct = pct
+				_hud.show_banner(TextDb.t(&"dance.get_ready"), TextDb.tf(&"dance.loading", {"percent": pct}), 1.0)
+			if not SceneRouter.is_transitioning():
+				_ready_frames += 1
+			# Audio must be heard and initial scene/particle shaders settled before the duel starts (GDD 175.16).
+			if _music.is_song_ready() and AudioManager.is_audio_ready() and _ready_frames >= 2:
 				_start_song()
 		PHASE_PLAYING:
 			if DebugService.is_auto_duel_enabled():
 				_play_bot()
 			_controller.advance(delta)
-			_hud.refresh(_controller, _controller.get_snapshot())
+			var snapshot := _controller.get_snapshot()
+			_world.set_song_time(float(snapshot["song_time"]), float(_controller.get_chart()["beat_sec"]))
+			_hud.refresh(_controller, snapshot)
 
 
 ## Lane keys are read the moment they arrive, so they are timed when pressed.
@@ -106,6 +115,8 @@ func _notification(what: int) -> void:
 
 func _prepare() -> void:
 	_phase = PHASE_PREPARING
+	_last_loading_pct = -1
+	_ready_frames = 0
 	_controller.start_duel(_fish.id, _seed)
 	var chart := _controller.get_chart()
 	_world.setup(_fish.id, float(chart["bpm"]))
@@ -169,6 +180,7 @@ func _on_fish_note_judged(_index: int, judgment: StringName, _lane: int) -> void
 
 
 func _on_encore() -> void:
+	_world.show_encore()
 	_hud.show_banner(TextDb.t(&"dance.encore.title"), TextDb.t(&"dance.encore.body"), 2.0)
 
 

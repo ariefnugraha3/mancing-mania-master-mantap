@@ -51,4 +51,12 @@ extends Resource
 @export_group("Line Stress")
 @export var stress_recover_inside_per_sec: float = 30.0
 @export var stress_recover_release_per_sec: float = 16.0
+## Passive stress accumulated every second while reeling (even when not holding)
+## so the player cannot wait indefinitely without pulling.
+@export var stress_passive_per_sec: float = 3.5
+## Scale applied to each fish's line_stress_per_sec when holding outside the
+## green zone (tuned for cumulative non-decreasing line stress).
+@export var stress_outside_scale: float = 0.55
+## Fractional reduction to all line stress gain per Braided Fishing Line level.
+@export var line_stress_reduction_per_level: float = 0.16
 @export var stress_break_value: float = 100.0

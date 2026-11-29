@@ -43,6 +43,11 @@ var _banner_left: float = 0.0
 var _timer_urgent: bool = false
 var _hint: Label
 var _keys: Label
+var _comic_callout: Label
+var _callout_left: float = 0.0
+var _callout_tween: Tween
+var _player_shake_tween: Tween
+var _fish_shake_tween: Tween
 
 
 func _ready() -> void:
@@ -66,12 +71,17 @@ func _process(delta: float) -> void:
 		if _banner_left <= 0.0:
 			_banner_title.visible = false
 			_banner_body.visible = false
+	if _callout_left > 0.0:
+		_callout_left -= delta
+		if _callout_left <= 0.0:
+			_comic_callout.visible = false
 
 
 # --- Called by the boxing scene ---------------------------------------------
 
 func setup(fish: FishData, snapshot: Dictionary) -> void:
 	_fish_name.text = fish.get_display_name().to_upper()
+	_fit_fish_name()
 	_player_bar.max_value = float(snapshot["player_max_hp"])
 	_player_bar.value = float(snapshot["player_hp"])
 	_fish_bar.max_value = float(snapshot["fish_max_hp"])
@@ -113,6 +123,7 @@ func refresh(snapshot: Dictionary, delta: float) -> void:
 ## A headline over the fight for a few seconds (round start, sudden death).
 func show_banner(title: String, body: String, seconds: float) -> void:
 	_banner_title.text = title
+	UiTokens.fit_banner_title(_banner_title, _safe_root.size.x)
 	_banner_title.visible = title != ""
 	_banner_body.text = body
 	_banner_body.visible = body != ""
@@ -123,6 +134,100 @@ func show_banner(title: String, body: String, seconds: float) -> void:
 func show_hint(text: String) -> void:
 	_hint.text = text
 	_hint.visible = text != ""
+
+
+## Pops a slapstick comic-book sound word ("PLAK!", "BUAGH!", "WUSS!", "K.O.!!")
+## over the ring and shakes the hurt fighter's HP bar.
+func show_comic_hit(kind: StringName) -> void:
+	var id_lang := TextDb.get_language() == "id"
+	var text := ""
+	var tint := DioramaStyle.BUTTER
+	var size := 38
+	var tilt_deg := -7.0
+	match kind:
+		&"jab":
+			text = "PLAK!" if id_lang else "BAP!"
+			tint = UiTokens.CREAM_50
+			size = 34
+			tilt_deg = -6.0
+			_shake_box(_fish_hp, false)
+		&"cross":
+			text = "BUAGH!" if id_lang else "POW!"
+			tint = DioramaStyle.BUTTER
+			size = 44
+			tilt_deg = 7.0
+			_shake_box(_fish_hp, false)
+		&"counter":
+			text = "DUAR!!" if id_lang else "SMASH!!"
+			tint = UiTokens.SUN_500
+			size = 50
+			tilt_deg = -9.0
+			_shake_box(_fish_hp, false)
+		&"blocked":
+			text = "DUG!" if id_lang else "BONK!"
+			tint = UiTokens.CREAM_100
+			size = 30
+			tilt_deg = 4.0
+		&"dodge":
+			text = "WUSS!" if id_lang else "WHOOSH!"
+			tint = UiTokens.LAKE_500.lightened(0.45)
+			size = 32
+			tilt_deg = -8.0
+		&"perfect_dodge":
+			text = "MANTAP!!" if id_lang else "SLICK!!"
+			tint = DioramaStyle.BUTTER
+			size = 44
+			tilt_deg = 8.0
+		&"player_hit":
+			text = "ADUH!" if id_lang else "OUCH!"
+			tint = UiTokens.RED_500.lightened(0.28)
+			size = 42
+			tilt_deg = 9.0
+			_shake_box(_player_hp, true)
+		&"ko":
+			text = "K.O.!!"
+			tint = UiTokens.SUN_500
+			size = 62
+			tilt_deg = -6.0
+			_shake_box(_fish_hp, false)
+			_shake_box(_player_hp, true)
+	if text == "":
+		return
+	UiSkin.sign_text(_comic_callout, size, tint, 12)
+	_comic_callout.text = text
+	UiSkin.fit_single_line(_comic_callout, maxf(_safe_root.size.x - float(UiTokens.SPACE_24), 1.0), size, 18)
+	_comic_callout.visible = true
+	_callout_left = 0.9 if kind == &"ko" else 0.48
+	_comic_callout.pivot_offset = _comic_callout.size * 0.5
+	if GameState.get_setting(&"reduced_motion"):
+		_comic_callout.rotation_degrees = 0.0
+		_comic_callout.scale = Vector2.ONE
+		return
+	_comic_callout.rotation_degrees = tilt_deg
+	_comic_callout.scale = Vector2.ONE * (1.55 if kind == &"ko" or kind == &"counter" else 1.32)
+	if _callout_tween != null and _callout_tween.is_valid():
+		_callout_tween.kill()
+	_callout_tween = create_tween()
+	_callout_tween.tween_property(_comic_callout, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _shake_box(box: Control, is_player: bool) -> void:
+	var shake_mode := str(GameState.get_setting(&"hud_shake"))
+	if GameState.get_setting(&"reduced_motion") or shake_mode == "off":
+		return
+	var scale := 0.45 if shake_mode == "reduced" else 1.0
+	var current := _player_shake_tween if is_player else _fish_shake_tween
+	if current != null and current.is_valid():
+		current.kill()
+	box.pivot_offset = box.size * 0.5
+	var tween := create_tween()
+	tween.tween_property(box, "rotation_degrees", (-3.2 if is_player else 3.2) * scale, 0.04)
+	tween.tween_property(box, "rotation_degrees", (2.6 if is_player else -2.6) * scale, 0.05)
+	tween.tween_property(box, "rotation_degrees", 0.0, 0.06)
+	if is_player:
+		_player_shake_tween = tween
+	else:
+		_fish_shake_tween = tween
 
 
 func get_hint_text() -> String:
@@ -152,6 +257,7 @@ func _build_hp(box: VBoxContainer, title: String, fill: Color, alignment: Horizo
 	label.text = title
 	label.horizontal_alignment = alignment
 	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiTokens.outline_text(label, UiTokens.FONT_BUTTON, UiTokens.CREAM_50, 7)
 	box.add_child(label)
@@ -198,7 +304,10 @@ func _build_labels() -> void:
 	_hint.name = "Hint"
 	_keys = _outlined(UiTokens.FONT_SMALL)
 	_keys.name = "KeyHints"
-	for label: Label in [_banner_title, _banner_body, _hint]:
+	_comic_callout = _outlined(40)
+	UiSkin.sign_text(_comic_callout, 40, DioramaStyle.BUTTER, 12)
+	_comic_callout.name = "ComicCallout"
+	for label: Label in [_banner_title, _banner_body, _hint, _comic_callout]:
 		label.visible = false
 
 
@@ -278,6 +387,7 @@ func _layout() -> void:
 	var bar_block := BAR_HEIGHT + 30.0
 	_place(_player_hp, Rect2(0.0, bars_top, bar_width, bar_block))
 	_place(_fish_hp, Rect2(area.x - bar_width, bars_top, bar_width, bar_block))
+	_fit_fish_name(bar_width)
 
 	var under_bars := bars_top + bar_block + gap
 	var widget_width := minf(WIDGET_SIZE.x, area.x)
@@ -288,6 +398,8 @@ func _layout() -> void:
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_place(_widget, Rect2((area.x - widget_width) * 0.5, under_bars + hint_height + 2.0, widget_width, WIDGET_SIZE.y))
 	UiTokens.place_banner(_banner_title, _banner_body, area.y * 0.16, area.x)
+	_place(_comic_callout, Rect2(0.0, area.y * 0.34, area.x, 86.0))
+	_comic_callout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	# Bottom: the thumb buttons under the fight.
 	var top := roundf(area.y * FIGHT_SHARE_PORTRAIT) + gap
@@ -317,6 +429,14 @@ func _layout_controls() -> void:
 	for control: GameButton in [first[0], first[1], second[0], second[1]]:
 		_place(control, Rect2(x, top, button.x, button.y))
 		x += button.x + (middle if control == first[1] else gap)
+
+
+func _fit_fish_name(width: float = -1.0) -> void:
+	if _fish_name == null:
+		return
+	var bar_width := width if width > 0.0 else (_safe_root.size.x - float(UiTokens.SPACE_12)) * 0.5
+	if bar_width > 0.0:
+		UiSkin.fit_single_line(_fish_name, bar_width, UiTokens.FONT_BUTTON, 11)
 
 
 func _place(control: Control, rect: Rect2) -> void:

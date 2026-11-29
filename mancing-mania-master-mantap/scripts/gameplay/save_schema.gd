@@ -28,6 +28,9 @@ const LANGUAGE_MODES: Array[String] = ["auto", "en", "id"]
 ## without one simply gets the default: that is an update, not damage, so it
 ## is not a repair (no pre-repair backup, no warning).
 const LATER_SETTINGS: Array[String] = ["language"]
+## Upgrades added after saves of this version already existed: default cleanly
+## to level 0 without marking the save as damaged/repaired.
+const LATER_UPGRADES: Array[String] = ["line"]
 const PLATFORMS: Array[String] = ["web", "android", "ios", "other"]
 const RHYTHM_OFFSET_LIMIT_MS := 150
 ## Seeds stay inside 31 bits so they survive the JSON float round trip exactly.
@@ -416,6 +419,9 @@ static func _normalize_debt(source: Dictionary, stats_source: Dictionary) -> Dic
 static func _normalize_upgrades(source: Dictionary) -> Dictionary:
 	var upgrades := default_upgrades()
 	for key: String in upgrades.keys():
+		if not source.has(key) and LATER_UPGRADES.has(key):
+			upgrades[key] = 0
+			continue
 		upgrades[key] = _take_int(source, key, 0, 0, ContentIds.UPGRADE_MAX_LEVEL, "upgrades.%s" % key)
 	return upgrades
 

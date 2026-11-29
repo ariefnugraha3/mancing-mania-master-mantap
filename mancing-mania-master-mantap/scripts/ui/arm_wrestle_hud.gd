@@ -100,6 +100,7 @@ func refresh(snapshot: Dictionary) -> void:
 
 func show_banner(title: String, body: String, seconds: float) -> void:
 	_banner_title.text = title
+	UiTokens.fit_banner_title(_banner_title, _safe_root.size.x)
 	_banner_title.visible = title != ""
 	_banner_body.text = body
 	_banner_body.visible = body != ""

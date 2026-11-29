@@ -5,6 +5,7 @@ extends Control
 ## quarter, and the climber's name over it.
 
 const TUBE_WIDTH := 30.0
+const CAPTION_WIDTH := 132.0
 
 var value: float = 0.0:
 	set(next):
@@ -14,11 +15,16 @@ var fill: Color = UiTokens.GRASS_500:
 	set(next):
 		fill = next
 		queue_redraw()
+var align_right: bool = false:
+	set(next):
+		align_right = next
+		_place_label()
 var caption: String = "":
 	set(next):
 		caption = next
 		if _label != null:
 			_label.text = next
+			_fit_label()
 
 var _label: Label
 
@@ -28,15 +34,41 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(56.0, 160.0)
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_label.offset_top = 2.0
-	_label.offset_bottom = 48.0
-	_label.anchor_top = 1.0
 	UiTokens.outline_text(_label, 13, UiTokens.CREAM_50, 5)
 	_label.text = caption
 	add_child(_label)
+	resized.connect(_place_label)
+	_place_label()
+
+
+func _place_label() -> void:
+	if _label == null:
+		return
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if align_right else HORIZONTAL_ALIGNMENT_LEFT
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_label.anchor_top = 1.0
+	_label.anchor_bottom = 1.0
+	_label.offset_top = 2.0
+	_label.offset_bottom = 48.0
+	if align_right:
+		_label.anchor_left = 1.0
+		_label.anchor_right = 1.0
+		_label.offset_left = -CAPTION_WIDTH
+		_label.offset_right = 0.0
+	else:
+		_label.anchor_left = 0.0
+		_label.anchor_right = 0.0
+		_label.offset_left = 0.0
+		_label.offset_right = CAPTION_WIDTH
+	_fit_label()
+
+
+func _fit_label() -> void:
+	if _label == null:
+		return
+	UiSkin.fit_wrapped(_label, CAPTION_WIDTH, 13, 9, 2)
 
 
 func _draw() -> void:

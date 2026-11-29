@@ -33,11 +33,16 @@ func _ready() -> void:
 	_fish_anchor.add_child(model)
 	(model.get_node("AnimationPlayer") as AnimationPlayer).play(&"box_idle")
 	_stage_fish()
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_title.text = fish.get_display_name().to_upper()
 	UiSkin.sign_text(_title, UiTokens.FONT_SCREEN_TITLE + 6, UiTokens.CREAM_50, 12)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiSkin.sign_text(_result, 52, DioramaStyle.BUTTER, 14)
+	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_result.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	UiSkin.sign_text(_result, 52, DioramaStyle.BUTTER, 14)
 	_result.visible = false
 	_pointer.draw.connect(_draw_pointer)
 	_skip.show_percentage = false
@@ -78,6 +83,7 @@ func _process(delta: float) -> void:
 	if _controller.get_state() == WheelController.STATE_REVEAL and not _result.visible:
 		_wheel.highlight = _controller.get_segment()
 		_result.text = TextDb.tf(&"wheel.result", {"duel": TextDb.t(StringName("duel.%s.upper" % _controller.get_preselected_duel_id()))})
+		_fit_labels()
 		_result.visible = true
 		AudioManager.play_ui(&"ui_purchase")
 
@@ -121,15 +127,26 @@ func _draw_pointer() -> void:
 
 func _layout() -> void:
 	var area := _safe_root.size
+	if area.x <= 0.0 or area.y <= 0.0:
+		return
+	var margin := float(UiTokens.SPACE_12)
+	var text_width := maxf(area.x - margin * 2.0, 1.0)
 	# The fish stands in the upper part of the screen; the wheel fills the
 	# lower part, big and within thumb reach of the hold-to-skip.
 	var diameter := minf(minf(area.x * 0.94, area.y * 0.52), 560.0)
 	var centre := Vector2(area.x * 0.5, area.y - diameter * 0.5 - 48.0)
+	_fit_labels(text_width)
 	_place(_wheel, Rect2(centre - Vector2.ONE * diameter * 0.5, Vector2.ONE * diameter))
 	_place(_pointer, Rect2(centre.x - POINTER_SIZE * 0.5, centre.y - diameter * 0.5 - POINTER_SIZE * 0.45, POINTER_SIZE, POINTER_SIZE))
-	_place(_title, Rect2(0.0, 0.0, area.x, 48.0))
-	_place(_result, Rect2(0.0, centre.y - diameter * 0.5 - POINTER_SIZE - 64.0, area.x, 56.0))
+	_place(_title, Rect2(margin, 0.0, text_width, 96.0))
+	_place(_result, Rect2(margin, centre.y - diameter * 0.5 - POINTER_SIZE - 108.0, text_width, 100.0))
 	_place(_skip, Rect2(centre.x - 110.0, area.y - 20.0, 220.0, 14.0))
+
+
+func _fit_labels(width: float = -1.0) -> void:
+	var text_width := width if width > 0.0 else maxf(_safe_root.size.x - float(UiTokens.SPACE_12) * 2.0, 1.0)
+	UiSkin.fit_sign_line_or_wrap(_title, text_width, UiTokens.FONT_SCREEN_TITLE + 6, 22, 18, 2)
+	UiSkin.fit_sign_line_or_wrap(_result, text_width, 52, 26, 20, 2)
 
 
 ## The landed fish stands in the middle of the ring, turned three-quarters to
@@ -141,6 +158,4 @@ func _stage_fish() -> void:
 
 
 func _place(control: Control, rect: Rect2) -> void:
-	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	control.position = rect.position
-	control.size = rect.size
+	UiTokens.place_at(control, rect)
