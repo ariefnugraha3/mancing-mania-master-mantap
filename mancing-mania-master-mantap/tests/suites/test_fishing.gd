@@ -437,6 +437,31 @@ func test_cast_requires_cast_button_not_screen_tap() -> bool:
 	action_btn.button_up.emit()
 	await wait_frames(2)
 	check_eq(controller.get_state(), FishingController.STATE_CASTING, "pressing Cast button starts casting")
+
+	# Holding empty screen during reeling must NOT pull the line.
+	controller._set_state(FishingController.STATE_REELING)
+	controller._reel.setup(GameData.get_fish(&"catfish_bruiser"), 0, 5)
+	var pointer_hold := InputEventMouseButton.new()
+	pointer_hold.button_index = MOUSE_BUTTON_LEFT
+	pointer_hold.position = Vector2(20.0, 200.0)
+	pointer_hold.pressed = true
+	Input.parse_input_event(pointer_hold)
+	await wait_frames(2)
+	check_eq(InputManager.get_direct_action_strength(&"fish_reel"), 0.0, "holding empty screen does not engage fish_reel")
+	var pointer_up := InputEventMouseButton.new()
+	pointer_up.button_index = MOUSE_BUTTON_LEFT
+	pointer_up.position = Vector2(20.0, 200.0)
+	pointer_up.pressed = false
+	Input.parse_input_event(pointer_up)
+	await wait_frames(2)
+
+	# Holding the Reel button DOES engage fish_reel.
+	action_btn.button_down.emit()
+	await wait_frames(2)
+	check_eq(InputManager.get_direct_action_strength(&"fish_reel"), 1.0, "holding the Reel button engages fish_reel")
+	action_btn.button_up.emit()
+	await wait_frames(2)
+	check_eq(InputManager.get_direct_action_strength(&"fish_reel"), 0.0, "releasing the Reel button releases fish_reel")
 	scene.queue_free()
 	await wait_frames(2)
 	return true
@@ -790,7 +815,12 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	var world := scene.get_node("World") as FishingWorld
 	var camera := world.get_camera() as DioramaCamera
 	var button := scene.get_node("FishingCanvas/SafeRoot/ContextActionButton") as GameButton
+	var market_btn := scene.get_node("FishingCanvas/SafeRoot/MarketButton") as GameButton
+	var pause_btn := scene.get_node("FishingCanvas/SafeRoot/PauseButton") as GameButton
+	var cash_chip := scene.get_node("FishingCanvas/SafeRoot/TopBar/CashWidget") as Control
 	var btn_home := button.position
+	var market_home := market_btn.position
+	var pause_home := pause_btn.position
 	var cam_home := camera.global_position
 
 	var reel := ReelSimulation.new()
@@ -800,11 +830,14 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	hud.set_state(FishingController.STATE_REELING)
 	world.show_strike(false)
 
-	# Low stress while pulling: screen, button, and camera all shake visibly.
+	# Low stress while pulling: screen, every UI button/chip, and camera all shake visibly.
 	reel.stress = 10.0
 	var low_screen := 0.0
 	var low_btn := 0.0
 	var low_rot := 0.0
+	var low_mkt := 0.0
+	var low_pause := 0.0
+	var low_chip_rot := 0.0
 	var low_cam := 0.0
 	for _i: int in 35:
 		world.update_reel(reel, true)
@@ -813,6 +846,9 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 		low_screen = maxf(low_screen, hud.offset.length())
 		low_btn = maxf(low_btn, (button.position - btn_home).length())
 		low_rot = maxf(low_rot, absf(button.rotation))
+		low_mkt = maxf(low_mkt, (market_btn.position - market_home).length())
+		low_pause = maxf(low_pause, (pause_btn.position - pause_home).length())
+		low_chip_rot = maxf(low_chip_rot, absf(cash_chip.rotation))
 		low_cam = maxf(low_cam, (camera.global_position - cam_home).length())
 
 	# High stress near line break: every shake escalates dramatically.
@@ -820,6 +856,9 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	var high_screen := 0.0
 	var high_btn := 0.0
 	var high_rot := 0.0
+	var high_mkt := 0.0
+	var high_pause := 0.0
+	var high_chip_rot := 0.0
 	var high_cam := 0.0
 	for _i: int in 35:
 		world.update_reel(reel, true)
@@ -828,12 +867,20 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 		high_screen = maxf(high_screen, hud.offset.length())
 		high_btn = maxf(high_btn, (button.position - btn_home).length())
 		high_rot = maxf(high_rot, absf(button.rotation))
+		high_mkt = maxf(high_mkt, (market_btn.position - market_home).length())
+		high_pause = maxf(high_pause, (pause_btn.position - pause_home).length())
+		high_chip_rot = maxf(high_chip_rot, absf(cash_chip.rotation))
 		high_cam = maxf(high_cam, (camera.global_position - cam_home).length())
 
-	check(low_screen > 1.5 and high_screen > low_screen * 3.0, "whole HUD screen shakes and escalates (%.1f -> %.1f px)" % [low_screen, high_screen])
-	check(low_btn > 1.8 and high_btn > low_btn * 3.0, "REEL button shakes and escalates (%.1f -> %.1f px)" % [low_btn, high_btn])
-	check(low_rot > 0.005 and high_rot > low_rot * 2.0, "REEL button tilts harder near break")
-	check(low_cam > 0.02 and high_cam > low_cam * 3.5, "3D camera screen shakes noticeably and escalates (%.3f -> %.3f m)" % [low_cam, high_cam])
+	check(low_screen > 0.15 and high_screen > low_screen * 2.5 and high_screen < 2.2, "whole HUD screen vibrates gently and escalates (%.1f -> %.1f px)" % [low_screen, high_screen])
+	check(low_btn > 0.3 and high_btn > low_btn * 2.5 and high_btn < 3.5, "REEL button vibrates gently and escalates (%.1f -> %.1f px)" % [low_btn, high_btn])
+	check(low_rot > 0.001 and high_rot > low_rot * 2.0 and high_rot < 0.015, "REEL button micro-tilts gently near break")
+	check(low_mkt > 0.2 and high_mkt > low_mkt * 2.5 and high_mkt < 2.8, "Market button vibrates gently and escalates (%.1f -> %.1f px)" % [low_mkt, high_mkt])
+	check(low_pause > 0.2 and high_pause > low_pause * 2.5 and high_pause < 2.6, "Pause button vibrates gently and escalates (%.1f -> %.1f px)" % [low_pause, high_pause])
+	check(low_chip_rot > 0.001 and high_chip_rot > low_chip_rot * 2.0 and high_chip_rot < 0.015, "Top-bar UI chips vibrate gently near break")
+	check(low_cam > 0.0025 and high_cam > low_cam * 3.0 and high_cam < 0.065, "3D camera vibrates gently and escalates (%.3f -> %.3f m)" % [low_cam, high_cam])
+	check_eq(button.modulate, Color.WHITE, "REEL button stays natural color without red flashing")
+	check(hud.get_node_or_null("TensionFrame") == null, "no red flashing TensionFrame overlay")
 
 	# OFF removes all shake cleanly.
 	GameState.set_setting(&"hud_shake", "off")
@@ -842,6 +889,9 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	hud.update_reel(reel, true, 0.016)
 	check_eq(hud.offset.length(), 0.0, "OFF stops screen HUD shake")
 	check((button.position - btn_home).length() < 0.01 and absf(button.rotation) < 0.001, "OFF stops REEL button shake")
+	check((market_btn.position - market_home).length() < 0.01 and absf(market_btn.rotation) < 0.001, "OFF stops Market button shake")
+	check((pause_btn.position - pause_home).length() < 0.01 and absf(pause_btn.rotation) < 0.001, "OFF stops Pause button shake")
+	check(absf(cash_chip.rotation) < 0.001, "OFF stops top-bar chip wobble")
 	check((camera.global_position - cam_home).length() < 0.001, "OFF stops 3D camera shake")
 
 	# Leaving reeling resets every shake and visual state cleanly.
@@ -851,6 +901,9 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	world.show_escape(FishingController.REASON_LINE_BREAK)
 	check_eq(hud.offset.length(), 0.0, "leaving reeling resets screen HUD offset")
 	check((button.position - btn_home).length() < 0.01 and absf(button.rotation) < 0.001, "leaving reeling resets REEL button transform")
+	check((market_btn.position - market_home).length() < 0.01 and absf(market_btn.rotation) < 0.001, "leaving reeling resets Market button transform")
+	check((pause_btn.position - pause_home).length() < 0.01 and absf(pause_btn.rotation) < 0.001, "leaving reeling resets Pause button transform")
+	check(absf(cash_chip.rotation) < 0.001, "leaving reeling resets top-bar chip rotation")
 	check((camera.global_position - cam_home).length() < 0.001, "leaving reeling resets 3D camera")
 
 	scene.queue_free()
@@ -886,17 +939,31 @@ func test_kite_kids_step_their_legs_and_swing_arms() -> bool:
 		var min_leg := 0.0
 		var max_leg := 0.0
 		var opposite_ok := true
-		for _step: int in 45:
+		var upright_ok := true
+		for _step: int in 90:
 			stage._process(0.05)
 			for kid: Node3D in kids:
+				if kid.global_transform.basis.y.normalized().y < 0.98:
+					upright_ok = false
 				var ll := (kid.get_node("LegL") as Node3D).rotation.z
 				var lr := (kid.get_node("LegR") as Node3D).rotation.z
 				min_leg = minf(min_leg, ll)
 				max_leg = maxf(max_leg, ll)
 				if absf(ll + lr) > 0.001:
 					opposite_ok = false
+		check(upright_ok, "kids stay cleanly upright every frame (no accumulating tumble/spin)")
 		check(max_leg > 0.5 and min_leg < -0.5, "kids take full forward and backward leg strides (%.2f .. %.2f rad)" % [min_leg, max_leg])
 		check(opposite_ok, "left and right legs swing cleanly in opposite phase")
+		stage.clear()
+		stage.collector(4.0)
+		var nmax := stage.get_node_or_null("PropEventNmax") as Node3D
+		check(nmax != null, "collector rides the white NMAX maxi-scooter prop")
+		if nmax != null:
+			var has_label := false
+			for descendant: Node in nmax.get_children():
+				if descendant is Label3D:
+					has_label = true
+			check(not has_label, "collector's NMAX has no floating text label")
 	scene.queue_free()
 	await wait_frames(2)
 	return true

@@ -67,6 +67,9 @@ func _ready() -> void:
 	AudioManager.set_music_state(&"fishing")
 	_refresh_spot()
 	_greet_spot()
+	var queued_event := DebugService.consume_queued_fishing_event()
+	if queued_event != &"":
+		_play_queued_debug_event(queued_event)
 
 
 func _process(delta: float) -> void:
@@ -81,7 +84,8 @@ func _process(delta: float) -> void:
 		_hud.set_strike_ratio(_controller.get_strike_window_ratio())
 	elif state == FishingController.STATE_REELING:
 		var reel := _controller.get_reel()
-		var held := InputManager.get_action_strength_safe(&"fish_reel") > 0.0
+		# Reeling requires holding the Reel button (or Space), not holding empty screen space.
+		var held := InputManager.get_direct_action_strength(&"fish_reel") > 0.0
 		if DebugService.is_auto_reel_enabled():
 			held = reel.marker < reel.zone_center
 		_controller.set_reel_held(held)
@@ -119,6 +123,15 @@ func get_event_director() -> FishingEventDirector:
 	return _events
 
 
+func _play_queued_debug_event(event_id: StringName) -> void:
+	await get_tree().create_timer(0.45, false).timeout
+	if _leaving or not is_inside_tree():
+		return
+	if _dialogue.is_playing():
+		_dialogue.skip()
+	_events.force_start(event_id)
+
+
 # --- Input ------------------------------------------------------------------
 
 func _read_input() -> void:
@@ -132,11 +145,11 @@ func _read_input() -> void:
 		_go_to_market()
 		return
 	if InputManager.consume_action_once(&"fish_cast"):
+		# Casting and striking require pressing the action button (or Space), not tapping empty screen space.
+		if InputManager.was_last_press_pointer(&"fish_cast"):
+			return
 		match _controller.get_state():
 			FishingController.STATE_IDLE:
-				# Casting requires pressing the Cast button (or Space), not tapping empty screen space.
-				if InputManager.was_last_press_pointer(&"fish_cast"):
-					return
 				if GameState.is_bucket_full():
 					_refuse_cast()
 				else:

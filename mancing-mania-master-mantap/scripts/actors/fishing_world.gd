@@ -72,6 +72,7 @@ var _escape_fish: Node3D
 var _escape_tween: Tween
 var _reel_was_held: bool = false
 var _reel_splash_cd: float = 0.0
+var _cam_shake_phase: float = 0.0
 var _event_stage: FishingEventStage
 
 
@@ -115,7 +116,7 @@ func _process(delta: float) -> void:
 	_update_line()
 	_update_ripples(delta)
 	_update_shadow(delta)
-	_update_reel_camera_shake()
+	_update_reel_camera_shake(delta)
 	if _bite_marker.visible:
 		_bite_marker.scale = Vector3.ONE * (1.0 + 0.12 * sin(_clock * 18.0))
 
@@ -403,8 +404,9 @@ func _update_float(delta: float) -> void:
 					_burst(_splash_large if stress >= 0.78 else _splash_small, pos)
 
 
-func _update_reel_camera_shake() -> void:
+func _update_reel_camera_shake(delta: float) -> void:
 	if _float_mode != FloatMode.REELING:
+		_cam_shake_phase = 0.0
 		_camera.set_shake(Vector2.ZERO)
 		return
 	var shake_mode := str(GameState.get_setting(&"hud_shake"))
@@ -412,17 +414,16 @@ func _update_reel_camera_shake() -> void:
 		_camera.set_shake(Vector2.ZERO)
 		return
 	var stress := clampf(_reel_stress, 0.0, 1.0)
-	# Scale by the visible camera width so the whole screen shakes visibly on
-	# both phones and tablets: crisp tug while pulling, escalating wildly near break.
-	var base_frac := 0.0055 if _reel_was_held else 0.0018
-	var mid_frac := 0.012 if _reel_was_held else 0.009
-	var surge_frac := 0.0205 if _reel_was_held else 0.0177
-	var amp := (base_frac + stress * mid_frac + pow(stress, 2.4) * surge_frac) * maxf(_camera.get_frame_width(), 4.0)
+	_cam_shake_phase += delta * lerpf(38.0, 58.0, stress)
+	# Subtle tense camera vibration scaled to the visible frame width.
+	var base_frac := 0.0006 if _reel_was_held else 0.0002
+	var mid_frac := 0.0014 if _reel_was_held else 0.0010
+	var surge_frac := 0.0025 if _reel_was_held else 0.0020
+	var amp := (base_frac + stress * mid_frac + pow(stress, 2.2) * surge_frac) * maxf(_camera.get_frame_width(), 4.0)
 	if shake_mode == "reduced":
 		amp *= ReelHud.REDUCED_SHAKE_FACTOR
-	var f := lerpf(36.0, 78.0, stress)
-	var jx := sin(_clock * f) * 0.62 + sin(_clock * (f * 1.73) + 1.3) * 0.38
-	var jy := cos(_clock * (f * 0.87) + 0.6) * 0.62 + sin(_clock * (f * 2.11) + 2.4) * 0.38
+	var jx := sin(_cam_shake_phase) * 0.65 + sin(_cam_shake_phase * 1.37 + 1.3) * 0.35
+	var jy := cos(_cam_shake_phase * 0.89 + 0.6) * 0.65 + sin(_cam_shake_phase * 1.43 + 2.4) * 0.35
 	_camera.set_shake(Vector2(jx, jy) * amp)
 
 

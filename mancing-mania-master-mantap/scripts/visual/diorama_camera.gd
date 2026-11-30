@@ -26,6 +26,10 @@ var _width: float = DioramaStyle.WIDTH_DEFAULT
 ## HUD bars (top, bottom) in canvas points.
 var _insets: Vector2 = Vector2.ZERO
 var _shake: Vector2 = Vector2.ZERO
+var _zoom_scale: float = 1.0
+var _pitch_offset_deg: float = 0.0
+var _yaw_offset_deg: float = 0.0
+var _roll_deg: float = 0.0
 var _glide: Tween
 
 
@@ -95,6 +99,21 @@ func set_shake(offset: Vector2) -> void:
 	_apply()
 
 
+## Dramatic cinematic framing override for duels (close-up zoom below ZOOM_MIN,
+## low-angle pitch shift, yaw orbit, and subtle Dutch roll). Default values
+## preserve standard diorama framing identically.
+func set_cinematic_pose(zoom_scale: float = 1.0, pitch_offset_deg: float = 0.0, yaw_offset_deg: float = 0.0, roll_deg: float = 0.0) -> void:
+	_zoom_scale = clampf(zoom_scale, 0.3, 1.5)
+	_pitch_offset_deg = clampf(pitch_offset_deg, -24.0, 20.0)
+	_yaw_offset_deg = clampf(yaw_offset_deg, -35.0, 35.0)
+	_roll_deg = clampf(roll_deg, -12.0, 12.0)
+	_apply()
+
+
+func reset_cinematic_pose() -> void:
+	set_cinematic_pose(1.0, 0.0, 0.0, 0.0)
+
+
 ## A soft move to a closer (or wider) framing for an important moment. With
 ## Reduced Motion on it is a cut.
 func glide_to(focus: Vector3, width: float, seconds: float = GLIDE_SEC) -> void:
@@ -129,8 +148,16 @@ func floor_point(screen_position: Vector2) -> Variant:
 
 func _apply() -> void:
 	size = _current_width()
-	var offset := DioramaStyle.camera_offset()
+	var offset: Vector3
+	if is_zero_approx(_pitch_offset_deg) and is_zero_approx(_yaw_offset_deg):
+		offset = DioramaStyle.camera_offset()
+	else:
+		var yaw := deg_to_rad(DioramaStyle.CAMERA_YAW_DEG + _yaw_offset_deg)
+		var pitch := deg_to_rad(clampf(DioramaStyle.CAMERA_PITCH_DEG + _pitch_offset_deg, 8.0, 65.0))
+		offset = Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * DioramaStyle.CAMERA_DISTANCE
 	var basis := Basis.looking_at(-offset, Vector3.UP)
+	if not is_zero_approx(_roll_deg):
+		basis = basis * Basis(Vector3.FORWARD, deg_to_rad(_roll_deg))
 	if not is_inside_tree():
 		transform = Transform3D(basis, _focus + offset)
 		return
@@ -150,11 +177,10 @@ func _glide_step(progress: float, from_focus: Vector3, to_focus: Vector3, from_w
 	_apply()
 
 
-## The phone width, or the wider tablet slice.
+## The phone width, or the wider tablet slice, scaled by any active cinematic zoom.
 func _current_width() -> float:
-	if _is_tablet():
-		return DioramaStyle.clamp_width(_width * TABLET_WIDTH_SCALE)
-	return _width
+	var base := DioramaStyle.clamp_width(_width * TABLET_WIDTH_SCALE) if _is_tablet() else _width
+	return base * _zoom_scale
 
 
 func _is_tablet() -> bool:

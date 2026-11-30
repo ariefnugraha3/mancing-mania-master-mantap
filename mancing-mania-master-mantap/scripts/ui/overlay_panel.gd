@@ -238,8 +238,12 @@ func _fit_buttons(room: float) -> void:
 		var button := node as Button
 		var space := body_room if _scroll.is_ancestor_of(button) else room
 		var row := button.get_parent() as HBoxContainer
+		var grid := button.get_parent() as GridContainer
 		if row != null:
 			space -= row.get_combined_minimum_size().x - button.get_combined_minimum_size().x
+		elif grid != null and grid.columns > 1:
+			var sep := float(grid.get_theme_constant(&"h_separation"))
+			space = (space - sep * float(grid.columns - 1)) / float(grid.columns)
 		# Only between words: a word too long for the button stays whole, and
 		# the card shrinks to fit instead (_place_card).
 		var wrap := one_line_width(button) > space and one_line_width(button, true) <= space

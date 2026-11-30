@@ -894,37 +894,61 @@ func _build_arm_clips(skeleton: Skeleton3D, fish_id: StringName, length: float) 
 	var style: Array = BOX_STYLE[fish_id]
 	var sway: float = style[2]
 
-	var idle := RigBuilder.Clip.new(skeleton, &"arm_idle", 1.6, true)
+	# Active cocky tension: heaving forward, flaring free fin, tail braced and pumping.
+	var idle := RigBuilder.Clip.new(skeleton, &"arm_idle", 1.2, true)
 	for step: int in 5:
 		var strain := 1.0 if step % 2 == 1 else 0.0
-		_box_pose(idle, length, 0.4 * float(step), Vector3(sway * 0.5 * strain, 0, STAND_PITCH - 6.0), Vector3(0.02, 0, 0), {
-			"fin_left": ARM_GRIP_FIN + Vector3(0, 0, 3 * strain), "fin_right": Vector3(0, 40, 0),
-			"jaw_or_head": Vector3(0, 0, -14 - 3 * strain), "tail_base": Vector3(0, 0, -34)})
+		var side := 1.0 if step == 1 else (-1.0 if step == 3 else 0.0)
+		_box_pose(idle, length, 0.3 * float(step), Vector3(sway * 1.15 * side, 4.0 * side, STAND_PITCH - 7.0 - 5.0 * strain), Vector3(0.03 + 0.025 * strain, -0.01 * strain, 0), {
+			"fin_left": ARM_GRIP_FIN + Vector3(-4 * strain, 0, 6 * strain),
+			"fin_right": Vector3(-8 * strain, 38 + 24 * strain, 0),
+			"jaw_or_head": Vector3(0, 0, -13 - 8 * strain),
+			"body_back": Vector3(0, 0, -8 - 6 * strain),
+			"tail_base": Vector3(0, 6 * side, -30 - 12 * strain)})
 	clips.append(idle)
 
-	# The burst: it hunches over the grip, tail braced, and trembles.
-	var burst := RigBuilder.Clip.new(skeleton, &"arm_burst", 0.24, true)
-	for step: int in 4:
-		var shake := 1.5 if step % 2 == 1 else -1.5
-		_box_pose(burst, length, 0.08 * float(step), Vector3(shake, 0, STAND_PITCH - 22.0), Vector3(0.07, -0.03, 0), {
-			"fin_left": ARM_GRIP_FIN + Vector3(-10, 6, 0), "fin_right": Vector3(-20, 70, 0),
-			"jaw_or_head": Vector3(0, 0, -26), "body_back": Vector3(0, 0, -22), "tail_base": Vector3(0, 0, -46)})
+	# Ferocious power surge: hunches deep over the table, thrashes violently, tail slamming!
+	var burst := RigBuilder.Clip.new(skeleton, &"arm_burst", 0.22, true)
+	for step: int in 5:
+		var shake := 6.5 if step % 2 == 1 else -6.5
+		var thrust := 1.0 if step % 2 == 1 else 0.0
+		_box_pose(burst, length, 0.055 * float(step), Vector3(shake, shake * 0.55, STAND_PITCH - 26.0 - 4.0 * thrust), Vector3(0.085 + 0.02 * thrust, -0.04, 0), {
+			"fin_left": ARM_GRIP_FIN + Vector3(-14, 10, 4 * thrust),
+			"fin_right": Vector3(-32, 84 + 10 * thrust, 0),
+			"jaw_or_head": Vector3(0, 0, -32 - 4 * thrust),
+			"body_back": Vector3(0, 0, -26 - 4 * thrust),
+			"tail_base": Vector3(0, shake * 1.4, -54 - 6 * thrust)})
 	clips.append(burst)
 
-	# Won: it straightens, the gripping fin goes up.
-	var win := RigBuilder.Clip.new(skeleton, &"arm_win", 1.0)
-	_box_pose(win, length, 0.0, Vector3(0, 0, STAND_PITCH - 6.0), Vector3.ZERO, {"fin_left": ARM_GRIP_FIN})
-	var proud := {"fin_left": Vector3(0, -120, 0), "fin_right": Vector3(0, 50, 0), "jaw_or_head": Vector3(0, 0, 8)}
-	_box_pose(win, length, 0.4, Vector3(0, 0, STAND_PITCH + 6.0), Vector3(-0.02, 0.04, 0), proud)
-	_box_pose(win, length, 1.0, Vector3(0, 0, STAND_PITCH + 4.0), Vector3(-0.02, 0.03, 0), proud)
+	# Won: violent pin slam, then leaps off its tail flexing BOTH fins triumphantly!
+	var win := RigBuilder.Clip.new(skeleton, &"arm_win", 1.2)
+	_box_pose(win, length, 0.0, Vector3(0, 0, STAND_PITCH - 22.0), Vector3(0.07, -0.02, 0), {"fin_left": ARM_GRIP_FIN})
+	_box_pose(win, length, 0.22, Vector3(14, 10, STAND_PITCH - 30.0), Vector3(0.10, -0.04, 0), {
+		"fin_left": ARM_GRIP_FIN + Vector3(-16, 12, 0), "fin_right": Vector3(-28, 86, 0),
+		"jaw_or_head": Vector3(0, 0, -30), "tail_base": Vector3(0, 0, -52)})
+	var flex_a := {
+		"fin_left": Vector3(-22, -135, 0), "fin_right": Vector3(-22, 125, 0),
+		"jaw_or_head": Vector3(0, 0, 14), "body_back": Vector3(0, 0, 10), "tail_base": Vector3(0, 14, -14)}
+	var flex_b := {
+		"fin_left": Vector3(-14, -120, 0), "fin_right": Vector3(-14, 112, 0),
+		"jaw_or_head": Vector3(0, 0, 10), "body_back": Vector3(0, 0, 6), "tail_base": Vector3(0, -14, -18)}
+	_box_pose(win, length, 0.5, Vector3(0, 12, STAND_PITCH + 14.0), Vector3(-0.03, 0.14, 0), flex_a)
+	_box_pose(win, length, 0.82, Vector3(0, -10, STAND_PITCH + 10.0), Vector3(-0.02, 0.07, 0), flex_b)
+	_box_pose(win, length, 1.2, Vector3(0, 4, STAND_PITCH + 8.0), Vector3(-0.02, 0.04, 0), flex_a)
 	clips.append(win)
 
-	# Lost: pinned, it slumps over sideways onto the table.
-	var lose := RigBuilder.Clip.new(skeleton, &"arm_lose", 1.0)
-	_box_pose(lose, length, 0.0, Vector3(0, 0, STAND_PITCH - 6.0), Vector3.ZERO, {"fin_left": ARM_GRIP_FIN})
-	var slump := {"fin_left": Vector3(-30, -20, 0), "fin_right": Vector3(0, 20, 0), "jaw_or_head": Vector3(0, 0, 10), "tail_base": Vector3(0, 0, 10)}
-	_box_pose(lose, length, 0.5, Vector3(-60, 0, STAND_PITCH - 10.0), Vector3(0, -0.2, 0.1), slump)
-	_box_pose(lose, length, 1.0, Vector3(-82, 0, STAND_PITCH - 12.0), Vector3(0, -0.33, 0.12), slump)
+	# Lost: slammed sideways onto the table, then comically flops and twitches in defeat!
+	var lose := RigBuilder.Clip.new(skeleton, &"arm_lose", 1.2)
+	_box_pose(lose, length, 0.0, Vector3(-10, 0, STAND_PITCH - 8.0), Vector3.ZERO, {"fin_left": ARM_GRIP_FIN})
+	var slump_hit := {"fin_left": Vector3(-40, -35, 0), "fin_right": Vector3(-10, 55, 0), "jaw_or_head": Vector3(0, 0, 16), "tail_base": Vector3(0, 0, -24)}
+	var flop_up := {"fin_left": Vector3(-28, -22, 0), "fin_right": Vector3(-18, 35, 0), "jaw_or_head": Vector3(0, 0, 12), "tail_base": Vector3(0, 12, 26)}
+	var slump_flat := {"fin_left": Vector3(-34, -20, 0), "fin_right": Vector3(0, 20, 0), "jaw_or_head": Vector3(0, 0, 14), "tail_base": Vector3(0, 0, -14)}
+	var twitch := {"fin_left": Vector3(-30, -20, 0), "fin_right": Vector3(0, 24, 0), "jaw_or_head": Vector3(0, 0, 10), "tail_base": Vector3(0, -10, 18)}
+	_box_pose(lose, length, 0.24, Vector3(-78, 0, STAND_PITCH - 14.0), Vector3(0, -0.24, 0.12), slump_hit)
+	_box_pose(lose, length, 0.48, Vector3(-66, 0, STAND_PITCH - 10.0), Vector3(0, -0.18, 0.13), flop_up)
+	_box_pose(lose, length, 0.76, Vector3(-88, 0, STAND_PITCH - 12.0), Vector3(0, -0.34, 0.14), slump_flat)
+	_box_pose(lose, length, 1.0, Vector3(-84, 0, STAND_PITCH - 12.0), Vector3(0, -0.31, 0.14), twitch)
+	_box_pose(lose, length, 1.2, Vector3(-88, 0, STAND_PITCH - 12.0), Vector3(0, -0.34, 0.14), slump_flat)
 	clips.append(lose)
 	return clips
 

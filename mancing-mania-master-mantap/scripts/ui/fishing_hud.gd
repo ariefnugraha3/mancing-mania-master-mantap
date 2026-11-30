@@ -60,13 +60,16 @@ var _event_left: float = 0.0
 var _event_tap: GameButton
 var _gloom: ColorRect
 var _gloom_tween: Tween
-var _tension_frame: Panel
-var _tension_style: StyleBoxFlat
 var _info_popover: HudInfoPopover
 var _prompt_base_size: int = UiTokens.FONT_HEADER
 var _action_home: Vector2 = Vector2.ZERO
+var _market_home: Vector2 = Vector2.ZERO
+var _pause_home: Vector2 = Vector2.ZERO
+var _top_bar_home: Vector2 = Vector2.ZERO
+var _prompt_home: Vector2 = Vector2.ZERO
 var _has_action_home: bool = false
-var _reel_shake_clock: float = 0.0
+var _action_button_held: bool = false
+var _reel_shake_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -310,24 +313,6 @@ func _build_event_widgets() -> void:
 	add_child(_gloom)
 	move_child(_gloom, 0)
 
-	_tension_frame = Panel.new()
-	_tension_frame.name = "TensionFrame"
-	_tension_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tension_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tension_frame.offset_left = -18.0
-	_tension_frame.offset_top = -18.0
-	_tension_frame.offset_right = 18.0
-	_tension_frame.offset_bottom = 18.0
-	_tension_style = StyleBoxFlat.new()
-	_tension_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	_tension_style.border_color = Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, 0.0)
-	_tension_style.border_blend = true
-	_tension_style.set_border_width_all(26)
-	_tension_frame.add_theme_stylebox_override(&"panel", _tension_style)
-	_tension_frame.visible = false
-	add_child(_tension_frame)
-	move_child(_tension_frame, 1)
-
 	_event_card = PanelContainer.new()
 	_event_card.name = "EventCaption"
 	_event_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -381,8 +366,12 @@ func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 
 
 func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
-	_reel_shake_clock += delta
+	if not _has_action_home and _safe_root != null and _safe_root.size.x > 0.0:
+		_layout()
 	var stress := clampf(reel.get_stress_ratio(), 0.0, 1.0)
+	# Integrate phase smoothly at a crisp vibration rate (6-9.2 Hz) so UI
+	# elements visibly tremble in place without wild swinging or aliasing.
+	_reel_shake_phase += delta * lerpf(38.0, 58.0, stress)
 	var reduced_motion := bool(GameState.get_setting(&"reduced_motion"))
 	var shake_scale := 1.0
 	if reduced_motion:
@@ -394,49 +383,88 @@ func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
 			"reduced":
 				shake_scale = ReelHud.REDUCED_SHAKE_FACTOR
 
-	# Whole-screen HUD rattle synchronized with the 3D camera shake.
-	var screen_base := 2.8 if held else 0.9
-	var screen_amp := (screen_base + stress * 5.2 + pow(stress, 2.3) * 7.5) * shake_scale
-	var sf := lerpf(38.0, 80.0, stress)
-	var sx := sin(_reel_shake_clock * sf) * 0.62 + sin(_reel_shake_clock * (sf * 1.69) + 1.1) * 0.38
-	var sy := cos(_reel_shake_clock * (sf * 0.89) + 0.4) * 0.62 + sin(_reel_shake_clock * (sf * 2.07) + 2.5) * 0.38
+	# Subtle whole-screen HUD tremble synchronized with the 3D camera vibration.
+	var screen_base := 0.25 if held else 0.08
+	var screen_amp := (screen_base + stress * 0.45 + pow(stress, 2.0) * 0.6) * shake_scale
+	var sp := _reel_shake_phase * 0.94
+	var sx := sin(sp) * 0.65 + sin(sp * 1.37 + 1.1) * 0.35
+	var sy := cos(sp * 0.89 + 0.4) * 0.65 + sin(sp * 1.43 + 2.5) * 0.35
 	offset = Vector2(sx, sy) * screen_amp
 
-	# Extra tactile shake & strain tilt on the REEL ("TARIK!") button itself.
+	# Gentle tactile vibration on every fishing HUD button, prompt, and top-bar chip.
 	if _has_action_home:
-		var btn_base := 3.2 if held else 0.8
-		var btn_amp := (btn_base + stress * 5.5 + pow(stress, 2.2) * 8.0) * shake_scale
-		var bf := lerpf(48.0, 96.0, stress)
-		var bx := sin(_reel_shake_clock * bf + 0.7) * 0.65 + sin(_reel_shake_clock * (bf * 1.83) + 2.0) * 0.35
-		var by := cos(_reel_shake_clock * (bf * 0.77) + 1.4) * 0.65 + sin(_reel_shake_clock * (bf * 2.17) + 0.3) * 0.35
-		_action_button.position = _action_home + Vector2(bx, by) * btn_amp
-		var tilt_deg := ((1.2 if held else 0.3) + stress * 1.6 + pow(stress, 2.4) * 2.2) * shake_scale
-		_action_button.pivot_offset = _action_button.size * 0.5
-		_action_button.rotation = deg_to_rad(sin(_reel_shake_clock * (bf * 0.63) + 0.5) * tilt_deg)
-	if stress >= 0.65 and not reduced_motion:
-		var heat := clampf((stress - 0.65) / 0.35, 0.0, 1.0)
-		var pulse := 0.5 + 0.5 * sin(_reel_shake_clock * lerpf(16.0, 34.0, heat))
-		_action_button.modulate = Color.WHITE.lerp(Color(1.22, 0.74, 0.66), pulse * (0.35 + 0.65 * heat))
-		if _tension_frame != null and _tension_style != null:
-			_tension_frame.visible = true
-			var border_w := int(round(lerpf(24.0, 42.0, heat)))
-			_tension_style.set_border_width_all(border_w)
-			_tension_style.border_color = Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, (0.24 + 0.46 * heat) * (0.55 + 0.45 * pulse))
-	else:
-		_action_button.modulate = Color.WHITE
-		if _tension_frame != null:
-			_tension_frame.visible = false
+		# Main REEL ("TAHAN GULUNG") button — soft tight buzz under the thumb.
+		var act_amp := ((0.55 if held else 0.2) + stress * 0.75 + pow(stress, 2.0) * 0.95) * shake_scale
+		var act_tilt := ((0.12 if held else 0.04) + stress * 0.16 + pow(stress, 2.0) * 0.2) * shake_scale
+		_shake_control(_action_button, _action_home, 1.0, 0.7, act_amp, act_tilt)
+
+		# WARUNG button — gentle independent tremor.
+		var mkt_amp := ((0.4 if held else 0.15) + stress * 0.55 + pow(stress, 2.0) * 0.7) * shake_scale
+		var mkt_tilt := ((0.14 if held else 0.05) + stress * 0.18 + pow(stress, 2.0) * 0.22) * shake_scale
+		_shake_control(_market_button, _market_home, 0.93, 2.1, mkt_amp, mkt_tilt)
+
+		# PAUSE button — gentle independent tremor.
+		var pause_amp := ((0.38 if held else 0.14) + stress * 0.52 + pow(stress, 2.0) * 0.65) * shake_scale
+		var pause_tilt := ((0.16 if held else 0.06) + stress * 0.2 + pow(stress, 2.0) * 0.24) * shake_scale
+		_shake_control(_pause_button, _pause_home, 0.97, 3.8, pause_amp, pause_tilt)
+
+		# Prompt text column — gentle matching vibration.
+		var prompt_amp := ((0.3 if held else 0.12) + stress * 0.4 + pow(stress, 2.0) * 0.5) * shake_scale
+		var prompt_tilt := ((0.1 if held else 0.04) + stress * 0.12 + pow(stress, 2.0) * 0.14) * shake_scale
+		_shake_control(_prompt, _prompt_home, 0.88, 4.9, prompt_amp, prompt_tilt)
+
+		# Top bar & individual chips (cash, bucket, debt, map, tide) vibrate gently.
+		var top_amp := ((0.35 if held else 0.14) + stress * 0.5 + pow(stress, 2.0) * 0.6) * shake_scale
+		var tp := _reel_shake_phase * 0.91
+		var tx := sin(tp + 1.5) * 0.65 + sin(tp * 1.37 + 0.4) * 0.35
+		var ty := cos(tp * 0.85 + 2.6) * 0.65 + sin(tp * 1.43 + 1.9) * 0.35
+		_top_bar.position = _top_bar_home + Vector2(tx, ty) * top_amp
+		var chip_tilt := ((0.12 if held else 0.05) + stress * 0.16 + pow(stress, 2.0) * 0.2) * shake_scale
+		var chip_index := 0
+		for child: Node in _top_bar.get_children():
+			if child is Control and (child as Control).visible:
+				var chip := child as Control
+				chip.pivot_offset = chip.size * 0.5
+				var phase := 1.1 + float(chip_index) * 1.43
+				var wobble := sin(_reel_shake_phase * (0.78 + 0.06 * float(chip_index % 3)) + phase)
+				chip.rotation = deg_to_rad(wobble * chip_tilt)
+				chip_index += 1
+
+
+func _shake_control(ctrl: Control, home: Vector2, rate: float, phase: float, pos_amp: float, tilt_deg: float) -> void:
+	if ctrl == null:
+		return
+	var p := _reel_shake_phase * rate + phase
+	var bx := sin(p) * 0.65 + sin(p * 1.37 + 1.3) * 0.35
+	var by := cos(p * 0.89 + 0.7) * 0.65 + sin(p * 1.43 + 0.5) * 0.35
+	ctrl.position = home + Vector2(bx, by) * pos_amp
+	ctrl.pivot_offset = ctrl.size * 0.5
+	ctrl.rotation = deg_to_rad(sin(p * 0.76) * tilt_deg)
 
 
 func _reset_reel_shake() -> void:
+	_reel_shake_phase = 0.0
 	offset = Vector2.ZERO
-	if _has_action_home and _action_button != null:
-		_action_button.position = _action_home
+	if _has_action_home:
+		if _action_button != null:
+			_action_button.position = _action_home
+		if _market_button != null:
+			_market_button.position = _market_home
+		if _pause_button != null:
+			_pause_button.position = _pause_home
+		if _top_bar != null:
+			_top_bar.position = _top_bar_home
+		if _prompt != null:
+			_prompt.position = _prompt_home
+	for ctrl: Control in [_action_button, _market_button, _pause_button, _prompt]:
+		if ctrl != null:
+			ctrl.rotation = 0.0
+	if _top_bar != null:
+		for child: Node in _top_bar.get_children():
+			if child is Control:
+				(child as Control).rotation = 0.0
 	if _action_button != null:
-		_action_button.rotation = 0.0
 		_action_button.modulate = Color.WHITE
-	if _tension_frame != null:
-		_tension_frame.visible = false
 
 
 ## A headline that takes over the prompt for a few seconds (catch reveal,
@@ -531,14 +559,18 @@ func _refresh_buttons() -> void:
 func _set_action(text_key: StringName, disabled: bool) -> void:
 	_action_button.text = TextDb.t(text_key)
 	_action_button.disabled = disabled
+	if disabled and _action_button_held:
+		_on_action_up()
 
 
 func _on_action_down() -> void:
+	_action_button_held = true
 	InputManager.press_action(&"fish_cast")
 	InputManager.press_action(&"fish_reel")
 
 
 func _on_action_up() -> void:
+	_action_button_held = false
 	InputManager.release_action(&"fish_cast")
 	InputManager.release_action(&"fish_reel")
 
@@ -660,11 +692,14 @@ func _layout() -> void:
 
 	# Top: Pause on the right, the chips flowing in the space left of it.
 	UiTokens.anchor_at(_pause_button, Control.PRESET_TOP_RIGHT)
+	_pause_home = _pause_button.position
+	_pause_button.pivot_offset = _pause_button.size * 0.5
 	var chips_width := maxf(area.x - _pause_button.size.x - UiTokens.SPACE_8, 120.0)
 	_top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_top_bar.position = Vector2.ZERO
 	_top_bar.size = Vector2(chips_width, 0.0)
 	_top_bar.size = Vector2(chips_width, _top_bar.get_combined_minimum_size().y)
+	_top_bar_home = _top_bar.position
 
 	# Bottom: the thumb row. The Market button sits on the side away from the
 	# main thumb; Left-handed swaps it (GDD 189.12).
@@ -673,6 +708,8 @@ func _layout() -> void:
 	var action_width := row.size.x - MARKET_WIDTH - UiTokens.SPACE_12
 	var left_handed := UiTokens.is_left_handed()
 	_place(_market_button, Rect2(row.position.x + (row.size.x - MARKET_WIDTH if left_handed else 0.0), row.position.y, MARKET_WIDTH, row.size.y))
+	_market_home = _market_button.position
+	_market_button.pivot_offset = _market_button.size * 0.5
 	_place(_action_button, Rect2(row.position.x + (0.0 if left_handed else MARKET_WIDTH + UiTokens.SPACE_12), row.position.y, action_width, row.size.y))
 	_action_home = _action_button.position
 	_has_action_home = true
@@ -684,6 +721,8 @@ func _layout() -> void:
 	_prompt.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_prompt.position = Vector2((area.x - prompt_width) * 0.5, _top_bar.size.y + UiTokens.SPACE_16)
 	_prompt.size = Vector2(prompt_width, 180.0)
+	_prompt_home = _prompt.position
+	_prompt.pivot_offset = _prompt.size * 0.5
 
 	# Reel read-out: right edge, centred in the space above the thumb row.
 	_reel_hud.set_track_height(TRACK_HEIGHT_TABLET if tablet else TRACK_HEIGHT_PHONE)

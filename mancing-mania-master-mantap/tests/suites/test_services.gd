@@ -280,6 +280,64 @@ func test_debug_tools_are_inert_in_release() -> bool:
 	check(not DebugService.is_overlay_open(), "overlay cannot open")
 	check(not DebugService.is_dev_dirty(), "nothing is dirty")
 	check(not DebugService.save_debug_state(), "explicit debug save is refused")
+	DebugService.add_cash(1_000_000)
+	check_eq(GameState.get_cash(), cash, "add_cash ignored in release")
+	check(not DebugService.add_bucket_item(&"catfish_bruiser", 1), "add_bucket_item ignored in release")
+	check(not DebugService.launch_duel(&"boxing", &"catfish_bruiser"), "launch_duel ignored in release")
+	check(not DebugService.teleport_to_location(&"mawar"), "teleport ignored in release")
+	check(not DebugService.trigger_fishing_event(FishingEvents.KITES), "trigger_fishing_event ignored in release")
+	var pause := PauseOverlay.new()
+	tree.root.add_child(pause)
+	pause.open()
+	await wait_frames(2)
+	var debug_btn := pause.find_child("DebugModeButton", true, false) as BaseButton
+	check(debug_btn != null and not debug_btn.visible, "PauseOverlay hides Debug Mode in release")
+	pause.resume()
+	pause.queue_free()
+	await wait_frames(1)
+	return true
+
+
+func test_pause_debug_menu_controls_cash_spots_events_and_duels() -> bool:
+	var pause := PauseOverlay.new()
+	tree.root.add_child(pause)
+	pause.open()
+	await wait_frames(2)
+	var debug_btn := pause.find_child("DebugModeButton", true, false) as BaseButton
+	check(debug_btn != null and debug_btn.visible, "PauseOverlay shows Debug Mode in debug build")
+	debug_btn.pressed.emit()
+	await wait_frames(2)
+	var debug_menu := pause.find_child("PauseDebugMenu", true, false) as DebugMenuOverlay
+	check(debug_menu != null and debug_menu.is_open(), "pressing Debug Mode opens DebugMenuOverlay")
+
+	var start_cash := GameState.get_cash()
+	var add_million := debug_menu.find_child("DebugAddMillionButton", true, false) as BaseButton
+	check(add_million != null, "DebugMenuOverlay has +Rp 1,000,000 button")
+	add_million.pressed.emit()
+	check_eq(GameState.get_cash(), start_cash + 1_000_000, "+1,000,000 cash applied")
+	check(DebugService.is_dev_dirty(), "cash mutation marks DEV DIRTY")
+
+	var unlock_spots := debug_menu.find_child("DebugUnlockSpotsButton", true, false) as BaseButton
+	unlock_spots.pressed.emit()
+	for loc_id: StringName in ContentIds.LOCATION_IDS:
+		check(GameState.can_fish_at(loc_id), "unlock all spots opens %s with gear" % loc_id)
+
+	var max_up := debug_menu.find_child("DebugMaxUpgradesButton", true, false) as BaseButton
+	max_up.pressed.emit()
+	for up_id: StringName in ContentIds.UPGRADE_IDS:
+		check_eq(GameState.get_upgrade_level(up_id), ContentIds.UPGRADE_MAX_LEVEL, "max upgrades sets %s to max" % up_id)
+
+	for duel_id: StringName in ContentIds.DUEL_IDS:
+		check(debug_menu.find_child("DebugDuel_%s" % duel_id, true, false) != null, "duel button exists for %s" % duel_id)
+	for event_id: StringName in FishingEvents.EVENTS:
+		check(debug_menu.find_child("DebugEvent_%s" % event_id, true, false) != null, "event button exists for %s" % event_id)
+	for loc_id: StringName in ContentIds.LOCATION_IDS:
+		check(debug_menu.find_child("DebugSpot_%s" % loc_id, true, false) != null, "spot button exists for %s" % loc_id)
+
+	pause.resume()
+	check(not debug_menu.is_open(), "resuming pause closes DebugMenuOverlay")
+	pause.queue_free()
+	await wait_frames(1)
 	return true
 
 

@@ -1,8 +1,8 @@
 class_name ArmWrestleHud
 extends CanvasLayer
 ## Arm wrestling HUD (GDD 50-56, 95, 167.9, 168.8): the position bar, Darto's
-## stamina with its power bands, the round clock, the burst warning and the
-## big MASH button.
+## stamina with its power bands, the round clock, the burst warning, dramatic
+## anime speed-lines & impact flash, and the big MASH button.
 ##
 ## The portrait screen keeps Darto and the fish at the table in the upper
 ## part, the bars just above the thumbs, and one large MASH button across the
@@ -17,6 +17,7 @@ const MASH_HEIGHT_RANGE := Vector2(150.0, 240.0)
 const STAMINA_HEIGHT := 22.0
 const LOW_TIME_SEC := 8.0
 const WARNING_PULSE_HZ := 5.0
+const SPEED_LINE_COUNT := 26
 
 @onready var _safe_root: Control = $SafeRoot
 @onready var _position_bar: PositionBar = $SafeRoot/PositionBar
@@ -38,8 +39,22 @@ var _keys: Label
 var _clock: float = 0.0
 var _warning_on: bool = false
 
+## Cinematic anime speed-lines & pin-impact flash (respecting accessibility settings).
+var _speed_lines: Control
+var _impact_flash: ColorRect
+var _flash_tween: Tween
+var _drama_intensity: float = 0.0
+var _drama_target: float = 0.0
+var _drama_color: Color = UiTokens.SUN_500
+var _mash_heat: float = 0.0
+var _pos_bar_home: Vector2 = Vector2.ZERO
+var _has_pos_home: bool = false
+var _bar_shake_phase: float = 0.0
+var _bar_shake_amp: float = 0.0
+
 
 func _ready() -> void:
+	_build_cinematic_layers()
 	_build_position()
 	_build_stamina()
 	_build_timer()
@@ -52,19 +67,42 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_clock += delta
+	var dt := minf(delta, 0.1)
+	_clock += dt
+	_mash_heat = maxf(_mash_heat - dt * 2.2, 0.0)
 	if _banner_left > 0.0:
-		_banner_left -= delta
+		_banner_left -= dt
 		if _banner_left <= 0.0:
 			_banner_title.visible = false
 			_banner_body.visible = false
+	var reduced := bool(GameState.get_setting(&"reduced_motion"))
 	if _warning_on:
 		# The warning pulses in size, not just in colour (GDD 189.5).
-		var pulse := 1.0 + 0.08 * sin(_clock * TAU * WARNING_PULSE_HZ)
-		if GameState.get_setting(&"reduced_motion"):
+		var pulse := 1.0 + 0.11 * sin(_clock * TAU * WARNING_PULSE_HZ)
+		if reduced:
 			pulse = 1.0
 		_warning.pivot_offset = _warning.size * 0.5
 		_warning.scale = Vector2.ONE * pulse
+
+	# Smoothly blend anime speed-lines with match tension, burst, and pin drama.
+	var wanted := 0.0 if reduced else clampf(_drama_target + _mash_heat * 0.35, 0.0, 1.0)
+	_drama_intensity = lerpf(_drama_intensity, wanted, minf(dt * 9.0, 1.0))
+	if _speed_lines != null:
+		_speed_lines.visible = _drama_intensity > 0.03
+		if _speed_lines.visible:
+			_speed_lines.queue_redraw()
+
+	# Subtle tension tremble on PositionBar during bursts, sudden grip, or near-pin.
+	if _has_pos_home:
+		var shake_scale := 0.0 if reduced else (0.0 if str(GameState.get_setting(&"hud_shake")) == "off" else (ReelHud.REDUCED_SHAKE_FACTOR if str(GameState.get_setting(&"hud_shake")) == "reduced" else 1.0))
+		var amp := _bar_shake_amp * shake_scale
+		if amp > 0.05:
+			_bar_shake_phase += dt * 46.0
+			var bx := sin(_bar_shake_phase) * 0.65 + sin(_bar_shake_phase * 1.41 + 1.0) * 0.35
+			var by := cos(_bar_shake_phase * 0.89 + 0.5) * 0.65 + sin(_bar_shake_phase * 1.53 + 2.0) * 0.35
+			_position_bar.position = _pos_bar_home + Vector2(bx, by) * amp
+		elif _position_bar.position != _pos_bar_home:
+			_position_bar.position = _pos_bar_home
 
 
 # --- Called by the arm wrestling scene --------------------------------------
@@ -72,11 +110,15 @@ func _process(delta: float) -> void:
 func setup(fish: FishData) -> void:
 	_position_bar.set_names(TextDb.t(&"boxing.hud.player"), fish.get_display_name().to_upper())
 	_position_bar.grip_band = GameData.get_arm_wrestle_config().sudden_grip_threshold
+	_drama_target = 0.0
+	_drama_intensity = 0.0
+	_bar_shake_amp = 0.0
 	show_hint("")
 
 
 func refresh(snapshot: Dictionary) -> void:
-	_position_bar.position_value = float(snapshot["position"])
+	var pos := float(snapshot["position"])
+	_position_bar.position_value = pos
 	_stamina_bar.max_value = float(snapshot["max_stamina"])
 	_stamina_bar.value = float(snapshot["stamina"])
 	_power_label.text = TextDb.tf(&"arm.hud.power", {"percent": roundi(float(snapshot["power"]) * 100.0)})
@@ -96,6 +138,56 @@ func refresh(snapshot: Dictionary) -> void:
 	_warning.text = TextDb.t(&"arm.hud.burst" if snapshot["bursting"] else &"arm.hud.burst_warning")
 	if not warning:
 		_warning.scale = Vector2.ONE
+
+	# Drive dramatic speed-lines and bar tremble only during live battle (never intro).
+	var state: StringName = snapshot.get("state", ArmWrestleController.STATE_INTRO)
+	var live := state != ArmWrestleController.STATE_INTRO and state != ArmWrestleController.STATE_IDLE and state != ArmWrestleController.STATE_FINISHED
+	if not live:
+		if state != ArmWrestleController.STATE_FINISHED:
+			_drama_target = 0.0
+		_bar_shake_amp = 0.0
+		return
+	var edge := clampf((absf(pos) - 45.0) / 55.0, 0.0, 1.0)
+	var bursting := bool(snapshot["bursting"])
+	var sudden := bool(snapshot["sudden_grip"]) or bool(snapshot.get("rematch", false))
+	_drama_target = clampf(edge * 0.72 + (0.65 if bursting else (0.28 if warning else 0.0)) + (0.55 if sudden else 0.0), 0.0, 1.0)
+	if bursting:
+		_drama_color = UiTokens.RED_500
+	elif warning:
+		_drama_color = UiTokens.TERRACOTTA_500
+	elif sudden:
+		_drama_color = UiTokens.CREAM_50
+	elif pos >= 0.0:
+		_drama_color = UiTokens.SUN_500
+	else:
+		_drama_color = UiTokens.TERRACOTTA_500
+	_bar_shake_amp = (2.6 if bursting else (1.8 if sudden else 0.0)) + edge * 2.2
+
+
+func on_player_mash(power: float) -> void:
+	_mash_heat = minf(_mash_heat + 0.34 * clampf(power, 0.4, 1.0), 1.0)
+
+
+func on_burst_warning() -> void:
+	_drama_color = UiTokens.TERRACOTTA_500
+
+
+func on_burst_started() -> void:
+	_drama_color = UiTokens.RED_500
+	_trigger_flash(Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, 0.22), 0.2)
+
+
+func on_sudden_grip() -> void:
+	_drama_color = UiTokens.CREAM_50
+	_trigger_flash(Color(UiTokens.SUN_500.r, UiTokens.SUN_500.g, UiTokens.SUN_500.b, 0.28), 0.24)
+
+
+func show_finish(player_won: bool) -> void:
+	_bar_shake_amp = 0.0
+	_drama_color = UiTokens.SUN_500 if player_won else UiTokens.RED_500
+	_drama_target = 0.95
+	var flash_color := Color(1.0, 0.96, 0.82, 0.42) if player_won else Color(UiTokens.RED_500.r, UiTokens.RED_500.g, UiTokens.RED_500.b, 0.32)
+	_trigger_flash(flash_color, 0.32)
 
 
 func show_banner(title: String, body: String, seconds: float) -> void:
@@ -130,6 +222,67 @@ func uses_touch_layout() -> bool:
 
 
 # --- Construction -----------------------------------------------------------
+
+func _build_cinematic_layers() -> void:
+	_speed_lines = Control.new()
+	_speed_lines.name = "SpeedLines"
+	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_speed_lines.visible = false
+	_speed_lines.draw.connect(_draw_speed_lines)
+	add_child(_speed_lines)
+	move_child(_speed_lines, 0)
+
+	_impact_flash = ColorRect.new()
+	_impact_flash.name = "ImpactFlash"
+	_impact_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_impact_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_impact_flash.color = Color(1.0, 1.0, 1.0, 0.0)
+	_impact_flash.visible = false
+	add_child(_impact_flash)
+
+
+func _draw_speed_lines() -> void:
+	if _drama_intensity <= 0.03:
+		return
+	var area := _speed_lines.size
+	if area.x <= 1.0 or area.y <= 1.0:
+		return
+	# Focus bold manga action speed-lines radially around the showdown table!
+	var center := Vector2(area.x * 0.5, area.y * 0.34)
+	var outer_r := area.length() * 0.85
+	var inner_base := minf(area.x, area.y) * lerpf(0.42, 0.25, _drama_intensity)
+	var alpha := clampf(0.18 + _drama_intensity * 0.54, 0.0, 0.72)
+	var tick := floorf(_clock * 20.0)
+	for index: int in SPEED_LINE_COUNT:
+		var base_angle := TAU * float(index) / float(SPEED_LINE_COUNT)
+		var jitter := sin(float(index) * 3.17 + tick * 1.9) * 0.05
+		var angle := base_angle + jitter
+		var dir := Vector2(cos(angle), sin(angle))
+		var perp := Vector2(-dir.y, dir.x)
+		var inner_r := inner_base * (0.78 + 0.32 * absf(sin(float(index) * 2.31 + tick * 1.3)))
+		var half_w := lerpf(4.5, 13.0, _drama_intensity) * (0.7 + 0.55 * float(index % 2))
+		var tip := center + dir * inner_r
+		var edge_a := center + dir * outer_r + perp * half_w
+		var edge_b := center + dir * outer_r - perp * half_w
+		# Alternate punchy anime color spikes with dark cocoa-ink contrast spikes!
+		var base_col := UiTokens.INK_900 if index % 3 == 0 else (_drama_color if index % 3 == 1 else UiTokens.CREAM_50)
+		var spike_alpha := alpha * (0.55 if index % 3 == 0 else (0.95 if index % 3 == 1 else 0.75))
+		var line_color := Color(base_col.r, base_col.g, base_col.b, spike_alpha)
+		_speed_lines.draw_colored_polygon(PackedVector2Array([tip, edge_a, edge_b]), line_color)
+
+
+func _trigger_flash(color: Color, duration: float) -> void:
+	if _impact_flash == null or bool(GameState.get_setting(&"reduced_flash")) or bool(GameState.get_setting(&"reduced_motion")):
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_impact_flash.visible = true
+	_impact_flash.color = color
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_impact_flash, ^"color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
+	_flash_tween.tween_callback(func() -> void: _impact_flash.visible = false)
+
 
 func _build_position() -> void:
 	_position_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,6 +394,8 @@ func _layout() -> void:
 	var stamina_top := mash_top - gap - 46.0
 	var bars_top := stamina_top - UiTokens.SPACE_8 - 60.0
 	_place(_position_bar, Rect2(bar_left, bars_top, bar_width, 60.0))
+	_pos_bar_home = _position_bar.position
+	_has_pos_home = true
 	_place(_stamina_box, Rect2(bar_left, stamina_top, bar_width * 0.66, 46.0))
 	_place(_warning, Rect2(0.0, bars_top - 100.0, area.x, 48.0))
 	_keys.visible = InputManager.is_keyboard_active()

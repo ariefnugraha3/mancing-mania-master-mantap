@@ -294,6 +294,7 @@ func _popups() -> Array[Dictionary]:
 		{"make": CalibrationOverlay.new, "open": func(o: CalibrationOverlay) -> void: o.open()},
 		{"make": HowToOverlay.new, "open": func(o: HowToOverlay) -> void: o.open()},
 		{"make": PauseOverlay.new, "open": func(o: PauseOverlay) -> void: o.open()},
+		{"make": DebugMenuOverlay.new, "open": func(o: DebugMenuOverlay) -> void: o.open()},
 		{"make": TravelOverlay.new, "open": func(o: TravelOverlay) -> void: o.open()},
 		{"make": BucketPeekOverlay.new, "open": func(o: BucketPeekOverlay) -> void: o.open()},
 		{"make": ReceiptOverlay.new, "open": func(o: ReceiptOverlay) -> void: o.open({"lines": [], "total": 125000, "cash_after": 300000})},

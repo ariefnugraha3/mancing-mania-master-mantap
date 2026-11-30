@@ -527,6 +527,26 @@ func debug_open_location(location_id: StringName) -> void:
 	locations_changed.emit()
 
 
+## Opens every spot and grants its access gear without moving Darto (debug tools).
+func debug_unlock_all_locations() -> void:
+	if not OS.is_debug_build():
+		return
+	var locations: Dictionary = _data["locations"]
+	for location_id: StringName in ContentIds.LOCATION_IDS:
+		for key: String in ["unlocked", "gear"]:
+			if not (locations[key] as Array).has(String(location_id)):
+				(locations[key] as Array).append(String(location_id))
+	locations_changed.emit()
+
+
+func debug_set_unpaid_sales(count: int) -> void:
+	if not OS.is_debug_build():
+		return
+	var debt: Dictionary = _data["debt"]
+	debt["unpaid_sales"] = 0 if get_debt_remaining() <= 0 else maxi(count, 0)
+	debt_changed.emit(get_debt_paid(), get_debt_remaining())
+
+
 func debug_set_upgrade_level(upgrade_id: StringName, level: int) -> void:
 	if not OS.is_debug_build() or not ContentIds.UPGRADE_IDS.has(upgrade_id):
 		return

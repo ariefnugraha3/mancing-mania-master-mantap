@@ -34,6 +34,7 @@ const LOW_TIME_SEC := 10.0
 
 var _player_bar: ProgressBar
 var _fish_bar: ProgressBar
+var _player_name: Label
 var _fish_name: Label
 var _timer_label: Label
 var _pause_button: GameButton
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_player_bar = _build_hp(_player_hp, TextDb.t(&"boxing.hud.player"), UiTokens.GRASS_500, HORIZONTAL_ALIGNMENT_LEFT)
 	_fish_bar = _build_hp(_fish_hp, "", UiTokens.TERRACOTTA_500, HORIZONTAL_ALIGNMENT_RIGHT)
 	_fish_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
+	_player_name = _player_hp.get_child(0)
 	_fish_name = _fish_hp.get_child(0)
 	_build_timer()
 	_build_labels()
@@ -251,11 +253,14 @@ func uses_touch_layout() -> bool:
 
 func _build_hp(box: VBoxContainer, title: String, fill: Color, alignment: HorizontalAlignment) -> ProgressBar:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_END
 	box.add_theme_constant_override(&"separation", UiTokens.SPACE_4)
 	var label := Label.new()
 	label.name = "Name"
 	label.text = title
 	label.horizontal_alignment = alignment
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -384,10 +389,14 @@ func _layout() -> void:
 	_place(_timer, Rect2((area.x - 88.0) * 0.5, 0.0, 88.0, row))
 	var bars_top := row + UiTokens.SPACE_8
 	var bar_width := (area.x - gap) * 0.5
-	var bar_block := BAR_HEIGHT + 30.0
+	_fit_fish_name(bar_width)
+	var name_height := _hp_name_height()
+	_player_name.custom_minimum_size.y = name_height
+	_fish_name.custom_minimum_size.y = name_height
+	var bar_height := maxf(BAR_HEIGHT, _player_bar.get_combined_minimum_size().y)
+	var bar_block := name_height + float(UiTokens.SPACE_4) + bar_height
 	_place(_player_hp, Rect2(0.0, bars_top, bar_width, bar_block))
 	_place(_fish_hp, Rect2(area.x - bar_width, bars_top, bar_width, bar_block))
-	_fit_fish_name(bar_width)
 
 	var under_bars := bars_top + bar_block + gap
 	var widget_width := minf(WIDGET_SIZE.x, area.x)
@@ -431,11 +440,19 @@ func _layout_controls() -> void:
 		x += button.x + (middle if control == first[1] else gap)
 
 
+func _hp_name_height() -> float:
+	var font := _player_name.get_theme_font(&"font")
+	var font_height := ceilf(font.get_height(DisplaySettings.text_size(UiTokens.FONT_BUTTON))) if font != null else 28.0
+	return maxf(font_height, 28.0)
+
+
 func _fit_fish_name(width: float = -1.0) -> void:
 	if _fish_name == null:
 		return
 	var bar_width := width if width > 0.0 else (_safe_root.size.x - float(UiTokens.SPACE_12)) * 0.5
 	if bar_width > 0.0:
+		if _player_name != null:
+			UiSkin.fit_single_line(_player_name, bar_width, UiTokens.FONT_BUTTON, 11)
 		UiSkin.fit_single_line(_fish_name, bar_width, UiTokens.FONT_BUTTON, 11)
 
 

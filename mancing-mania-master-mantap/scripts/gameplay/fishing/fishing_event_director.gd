@@ -58,6 +58,7 @@ var _bottle_taken: bool = false
 ## holds read there, like a fish's lines. A bite closes it.
 var _dialogue: DialogueBox
 var _dialogue_ours: bool = false
+var _run_serial: int = 0
 
 
 func setup(world: FishingWorld, hud: FishingHud, dialogue: DialogueBox, location_id: StringName) -> void:
@@ -106,104 +107,133 @@ func start(event_id: StringName) -> void:
 		_run(event_id)
 
 
+## Interrupts any active happening and starts `event_id` immediately (debug menu).
+func force_start(event_id: StringName) -> void:
+	if not FishingEvents.EVENTS.has(event_id):
+		return
+	_run_serial += 1
+	interrupt()
+	_stage.clear()
+	_hud.set_gloom(0.0, 0.2)
+	_events.force(event_id)
+	_run(event_id, _run_serial)
+
+
 # --- Happenings ----------------------------------------------------------------
 
-func _run(event_id: StringName) -> void:
+func _run(event_id: StringName, serial: int = -1) -> void:
+	if serial < 0:
+		_run_serial += 1
+		serial = _run_serial
 	_interrupted = false
 	GameLog.info(&"EVENT", "happening", {"id": String(event_id), "spot": String(_location)})
 	match event_id:
 		FishingEvents.FISH_JUMP:
-			await _fish_jump()
+			await _fish_jump(serial)
 		FishingEvents.BIRD:
-			await _bird()
+			await _bird(serial)
 		FishingEvents.FROG:
-			await _frog()
+			await _frog(serial)
 		FishingEvents.DRAGONFLY:
-			await _dragonfly()
+			await _dragonfly(serial)
 		FishingEvents.SANDAL:
-			await _sandal()
+			await _sandal(serial)
 		FishingEvents.BOTTLE:
-			await _bottle_drift()
+			await _bottle_drift(serial)
 		FishingEvents.FAMILY:
-			await _family()
+			await _family(serial)
 		FishingEvents.DRIZZLE:
-			await _drizzle()
+			await _drizzle(serial)
 		FishingEvents.MOTOR:
-			await _exchange(_stage.motor_pass(), 2.0, &"motor", &"neighbour")
+			await _exchange(_stage.motor_pass(), 2.0, &"motor", &"neighbour", serial)
 		FishingEvents.KITES:
-			await _exchange(_stage.kites(), 3.0, &"kites", &"kids")
+			await _exchange(_stage.kites(), 3.0, &"kites", &"kids", serial)
 		FishingEvents.HECKLE:
-			await _heckle()
+			await _heckle(serial)
 		FishingEvents.COLLECTOR:
-			await _collector()
+			await _collector(serial)
 		FishingEvents.DUCKS:
-			await _ducks()
+			await _ducks(serial)
 		FishingEvents.CAT:
-			await _cat()
-	if is_inside_tree():
+			await _cat(serial)
+	if is_inside_tree() and serial == _run_serial:
 		_events.finish()
 
 
-func _fish_jump() -> void:
+func _fish_jump(serial: int) -> void:
 	var pool := GameData.get_location_fish(_location)
 	var fish: FishData = pool[_random.randi() % pool.size()] if not pool.is_empty() else null
 	var length := _stage.fish_jump(fish)
 	await _wait(0.7)
+	if serial != _run_serial:
+		return
 	if _random.randf() < 0.6:
-		await _darto(FishingEvents.FISH_JUMP)
+		await _darto(FishingEvents.FISH_JUMP, serial)
 	await _wait(maxf(length - 0.7, 0.0))
 
 
-func _bird() -> void:
+func _bird(serial: int) -> void:
 	var sea := FishingEvents.is_sea(_location)
 	var length := _stage.bird_dive(sea)
 	await _wait(1.3)
-	await _darto(&"gull" if sea else &"bird")
+	if serial != _run_serial:
+		return
+	await _darto(&"gull" if sea else &"bird", serial)
 	await _wait(maxf(length - 1.3 - LINE_SEC, 0.0))
 
 
-func _frog() -> void:
+func _frog(serial: int) -> void:
 	var length := _stage.frog()
 	await _wait(0.6)
-	_say(TextDb.t(&"speaker.frog"), TextDb.t(&"fishing.event.frog.croak"), 1.3)
+	if serial != _run_serial:
+		return
+	_say(TextDb.t(&"speaker.frog"), TextDb.t(&"fishing.event.frog.croak"), 1.3, serial)
 	await _wait(1.4)
-	await _darto(FishingEvents.FROG)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.FROG, serial)
 	await _wait(maxf(length - 2.0 - LINE_SEC, 0.0))
 
 
-func _dragonfly() -> void:
+func _dragonfly(serial: int) -> void:
 	var length := _stage.dragonfly()
 	await _wait(1.3)
-	await _darto(FishingEvents.DRAGONFLY)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.DRAGONFLY, serial)
 	await _wait(maxf(length - 1.3 - LINE_SEC, 0.0))
 
 
-func _sandal() -> void:
+func _sandal(serial: int) -> void:
 	_stage.drift(FishingEvents.SANDAL)
 	await _wait(3.0)
-	await _darto(FishingEvents.SANDAL)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.SANDAL, serial)
 	await _wait(11.0 - 3.0 - LINE_SEC)
 
 
 ## A bottle drifts past within reach: GRAB IT follows it until it is tapped
 ## or gone.
-func _bottle_drift() -> void:
+func _bottle_drift(serial: int) -> void:
 	_bottle = _stage.drift(FishingEvents.BOTTLE)
 	_bottle_open = true
 	_bottle_taken = false
-	_say(_darto_name(), TextDb.t(&"fishing.event.bottle.spotted"), LINE_SEC)
+	_say(_darto_name(), TextDb.t(&"fishing.event.bottle.spotted"), LINE_SEC, serial)
 	var left := BOTTLE_SEC
-	while left > 0.0 and _bottle_open and is_inside_tree():
+	while left > 0.0 and _bottle_open and serial == _run_serial and is_inside_tree():
 		await get_tree().process_frame
 		if is_inside_tree() and not get_tree().paused:
 			left -= get_process_delta_time()
+	if serial != _run_serial:
+		return
 	if _bottle_taken:
 		await _wait(0.2)
 		await _until_read()
 		return
 	_close_bottle()
-	if not _interrupted:
-		await _say_and_wait(_darto_name(), TextDb.t(&"fishing.event.bottle.missed"))
+	if not _interrupted and serial == _run_serial:
+		await _say_and_wait(_darto_name(), TextDb.t(&"fishing.event.bottle.missed"), serial)
 
 
 func _on_tapped() -> void:
@@ -240,14 +270,14 @@ func _close_bottle() -> void:
 
 
 ## A text from Rini or Nisa, like the CepatCash notices, that follows the story.
-func _family() -> void:
+func _family(serial: int) -> void:
 	var stage := family_stage()
 	var senders: Array = FAMILY[stage]
 	var index := _random.randi() % senders.size()
 	var sender: StringName = senders[index]
 	var title := TextDb.tf(&"fishing.event.family.title", {"name": TextDb.t(StringName("speaker.%s" % sender))})
 	AudioManager.play_ui(&"ui_click")
-	_read(title, TextDb.t(StringName("fishing.event.family.%s.%d" % [stage, index + 1])))
+	_read(title, TextDb.t(StringName("fishing.event.family.%s.%d" % [stage, index + 1])), serial)
 	await _until_read()
 
 
@@ -270,22 +300,30 @@ static func _milestone(event_id: StringName, fallback: int) -> int:
 	return int(event.trigger_value) if event != null else fallback
 
 
-func _drizzle() -> void:
+func _drizzle(serial: int) -> void:
 	_stage.drizzle(DRIZZLE_SEC)
 	_hud.set_gloom(0.16, 1.6)
 	await _wait(2.5)
-	await _darto(FishingEvents.DRIZZLE)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.DRIZZLE, serial)
 	await _wait(DRIZZLE_SEC - 2.5 - LINE_SEC - 1.5)
+	if serial != _run_serial:
+		return
 	_hud.set_gloom(0.0, 1.5)
 	await _wait(1.5)
 
 
 ## The neighbour or the children call out, and Darto answers.
-func _exchange(length: float, delay: float, event_key: StringName, speaker: StringName) -> void:
+func _exchange(length: float, delay: float, event_key: StringName, speaker: StringName, serial: int) -> void:
 	var line := 1 + _random.randi() % EXCHANGES
 	await _wait(delay)
-	await _say_and_wait(TextDb.t(StringName("speaker.%s" % speaker)), TextDb.t(StringName("fishing.event.%s.%d.them" % [event_key, line])))
-	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.%s.%d.darto" % [event_key, line])))
+	if serial != _run_serial:
+		return
+	await _say_and_wait(TextDb.t(StringName("speaker.%s" % speaker)), TextDb.t(StringName("fishing.event.%s.%d.them" % [event_key, line])), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.%s.%d.darto" % [event_key, line])), serial)
 	await _wait(maxf(length - delay - LINE_SEC * 2.0, 0.0))
 
 
@@ -293,7 +331,7 @@ func _exchange(length: float, delay: float, event_key: StringName, speaker: Stri
 
 ## A fish of this spot pops up to mock the bait; Darto answers; it gloats and
 ## dives.
-func _heckle() -> void:
+func _heckle(serial: int) -> void:
 	var pool := GameData.get_location_fish(_location)
 	if pool.is_empty():
 		return
@@ -301,14 +339,18 @@ func _heckle() -> void:
 	var line := 1 + _random.randi() % HECKLES
 	var length := _stage.heckle(fish, 0.5 + LINE_SEC * 2.0 - 0.4)
 	await _wait(0.5)
-	await _say_and_wait(FishDialogue.speaker_name(fish.id), TextDb.t(StringName("fishing.event.heckle.%d.them" % line)))
-	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.heckle.%d.darto" % line)))
+	if serial != _run_serial:
+		return
+	await _say_and_wait(FishDialogue.speaker_name(fish.id), TextDb.t(StringName("fishing.event.heckle.%d.them" % line)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.heckle.%d.darto" % line)), serial)
 	await _wait(maxf(length - 0.5 - LINE_SEC * 2.0, 0.0))
 
 
 ## CepatCash's collector stops behind Darto. Once the debt is gone he offers
 ## a new loan instead; while Darto is overdue he blasts his megaphone louder.
-func _collector() -> void:
+func _collector(serial: int) -> void:
 	var visit := "free"
 	if GameState.get_debt_remaining() > 0:
 		if GameState.is_debt_overdue():
@@ -318,39 +360,55 @@ func _collector() -> void:
 	var length := _stage.collector(LINE_SEC * 3.0 + 0.4)
 	var collector := TextDb.t(&"speaker.collector")
 	await _wait(2.2)
-	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.collector.%s.them" % visit)))
-	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.collector.%s.darto" % visit)))
-	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.collector.%s.them2" % visit)))
+	if serial != _run_serial:
+		return
+	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.collector.%s.them" % visit)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.collector.%s.darto" % visit)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.collector.%s.them2" % visit)), serial)
 	await _wait(maxf(length - 2.2 - LINE_SEC * 3.0, 0.0))
 
 
 ## The ducks parade past; the last duckling panics.
-func _ducks() -> void:
+func _ducks(serial: int) -> void:
 	var length := _stage.ducks()
 	var duck := TextDb.t(&"speaker.duck")
 	await _wait(2.0)
-	await _say_and_wait(duck, TextDb.t(&"fishing.event.ducks.quack"))
-	await _darto(FishingEvents.DUCKS)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(duck, TextDb.t(&"fishing.event.ducks.quack"), serial)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.DUCKS, serial)
 	await _wait(0.6)
-	await _say_and_wait(duck, TextDb.t(&"fishing.event.ducks.late"))
+	if serial != _run_serial:
+		return
+	await _say_and_wait(duck, TextDb.t(&"fishing.event.ducks.late"), serial)
 	await _wait(maxf(length - 2.6 - LINE_SEC * 3.0, 0.0))
 
 
 ## The cat looks into the bucket, then at Darto.
-func _cat() -> void:
+func _cat(serial: int) -> void:
 	var length := _stage.cat(_location == &"mawar")
 	await _wait(4.3)
+	if serial != _run_serial:
+		return
 	var kind := "full" if GameState.get_bucket_total_count() > 0 else "empty"
-	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.cat.%s.%d" % [kind, 1 + _random.randi() % CAT_LINES])))
-	_say(TextDb.t(&"speaker.cat"), TextDb.t(&"fishing.event.cat.meow"), LINE_SEC)
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.cat.%s.%d" % [kind, 1 + _random.randi() % CAT_LINES])), serial)
+	if serial != _run_serial:
+		return
+	_say(TextDb.t(&"speaker.cat"), TextDb.t(&"fishing.event.cat.meow"), LINE_SEC, serial)
 	await _wait(maxf(length - 4.3 - LINE_SEC, 0.0))
 
 
 # --- Words -------------------------------------------------------------------
 
 ## A text-only happening in the dialogue box, with TAP TO CONTINUE.
-func _read(title: String, text: String) -> void:
-	if _interrupted or _dialogue.is_playing():
+func _read(title: String, text: String, serial: int = -1) -> void:
+	if _interrupted or _dialogue.is_playing() or (serial >= 0 and serial != _run_serial):
 		return
 	_dialogue_ours = true
 	_dialogue.play([{"speaker": title, "text": text}] as Array[Dictionary])
@@ -363,21 +421,23 @@ func _until_read() -> void:
 	_dialogue_ours = false
 
 
-func _darto(pool: StringName) -> void:
+func _darto(pool: StringName, serial: int = -1) -> void:
 	var count := int(DARTO_LINES.get(pool, 0))
 	if count <= 0:
 		return
 	var key := StringName("fishing.event.%s.%d" % [pool, 1 + _random.randi() % count])
-	await _say_and_wait(_darto_name(), TextDb.t(key))
+	await _say_and_wait(_darto_name(), TextDb.t(key), serial)
 
 
-func _say(speaker: String, text: String, seconds: float) -> void:
-	if not _interrupted:
+func _say(speaker: String, text: String, seconds: float, serial: int = -1) -> void:
+	if not _interrupted and (serial < 0 or serial == _run_serial):
 		_hud.show_event_caption(speaker, text, seconds)
 
 
-func _say_and_wait(speaker: String, text: String) -> void:
-	_say(speaker, text, LINE_SEC)
+func _say_and_wait(speaker: String, text: String, serial: int = -1) -> void:
+	if serial >= 0 and serial != _run_serial:
+		return
+	_say(speaker, text, LINE_SEC, serial)
 	await _wait(LINE_SEC)
 
 

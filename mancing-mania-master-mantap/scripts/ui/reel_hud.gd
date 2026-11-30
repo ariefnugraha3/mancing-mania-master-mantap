@@ -14,9 +14,9 @@ const TRACK_WIDTH := 56.0
 const GAUGE_WIDTH := 14.0
 const GAP := 10.0
 const LANDING_HEIGHT := 22.0
-## Shake amplitude in pixels for stress bands 0-3 (band 0 still gets a light
-## dramatic pull tremor while reeling, escalating heavily as stress nears break).
-const SHAKE_PIXELS: Array[float] = [2.0, 4.8, 9.2, 16.0]
+## Shake amplitude in pixels for stress bands 0-3 (crisp pull tremor that
+## escalates cleanly as stress nears break without swinging wildly).
+const SHAKE_PIXELS: Array[float] = [0.4, 0.9, 1.6, 2.5]
 const REDUCED_SHAKE_FACTOR := 0.4
 
 @onready var _track: Panel = $TensionBar
@@ -32,6 +32,7 @@ var _marker_value: float = 0.4
 var _held: bool = false
 var _home: Vector2 = Vector2.ZERO
 var _clock: float = 0.0
+var _shake_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -114,7 +115,9 @@ func show_reel() -> void:
 
 func hide_reel() -> void:
 	visible = false
+	_shake_phase = 0.0
 	position = _home
+	rotation = 0.0
 	_stress_gauge.modulate = Color.WHITE
 	_warning.scale = Vector2.ONE
 
@@ -145,34 +148,35 @@ func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 		_warning.modulate.a = 0.6 + 0.4 * pulse
 		_warning.pivot_offset = _warning.size * 0.5
 		_warning.scale = Vector2.ONE if reduced_motion else Vector2.ONE * (1.0 + (0.14 if band >= 3 else 0.06) * pulse)
-	if stress_ratio >= 0.72 and not reduced_motion:
-		var danger := (stress_ratio - 0.72) / 0.28
-		var flash := 0.5 + 0.5 * sin(_clock * (18.0 + 18.0 * danger))
-		_stress_gauge.modulate = Color.WHITE.lerp(Color(1.25, 0.75, 0.7), flash * (0.4 + 0.6 * danger))
-	else:
-		_stress_gauge.modulate = Color.WHITE
-	_apply_shake(band, stress_ratio, held)
+	_stress_gauge.modulate = Color.WHITE
+	_apply_shake(band, stress_ratio, held, delta)
 
 
-func _apply_shake(band: int, stress_ratio: float, held: bool) -> void:
+func _apply_shake(band: int, stress_ratio: float, held: bool, delta: float) -> void:
+	_shake_phase += delta * lerpf(38.0, 58.0, stress_ratio)
 	var amplitude := SHAKE_PIXELS[clampi(band, 0, 3)]
 	if band == 0 and not held:
-		amplitude *= 0.35
+		amplitude *= 0.45
 	elif stress_ratio >= 0.78:
-		# Extra frantic surge as the stress bar approaches full!
+		# Extra tight tremor as the stress bar approaches full.
 		var surge := clampf((stress_ratio - 0.78) / 0.22, 0.0, 1.0)
-		amplitude += surge * surge * 6.0
+		amplitude += surge * surge * 0.9
+	var tilt_deg := ((0.09 if held else 0.03) + stress_ratio * 0.14 + pow(stress_ratio, 2.2) * 0.19)
 	if bool(GameState.get_setting(&"reduced_motion")):
 		amplitude = 0.0
+		tilt_deg = 0.0
 	match str(GameState.get_setting(&"hud_shake")):
 		"off":
 			amplitude = 0.0
+			tilt_deg = 0.0
 		"reduced":
 			amplitude *= REDUCED_SHAKE_FACTOR
-	var freq := lerpf(44.0, 86.0, stress_ratio)
-	var jx := sin(_clock * freq) * 0.65 + sin(_clock * (freq * 1.71) + 0.9) * 0.35
-	var jy := cos(_clock * (freq * 0.83) + 0.5) * 0.65 + sin(_clock * (freq * 2.09) + 2.1) * 0.35
+			tilt_deg *= REDUCED_SHAKE_FACTOR
+	var jx := sin(_shake_phase) * 0.65 + sin(_shake_phase * 1.37 + 0.9) * 0.35
+	var jy := cos(_shake_phase * 0.89 + 0.5) * 0.65 + sin(_shake_phase * 1.43 + 2.1) * 0.35
 	position = _home + Vector2(jx, jy) * amplitude
+	pivot_offset = custom_minimum_size * 0.5
+	rotation = deg_to_rad(sin(_shake_phase * 0.74 + 0.4) * tilt_deg)
 
 
 ## A bar across the track with arrowheads on both sides: readable by position

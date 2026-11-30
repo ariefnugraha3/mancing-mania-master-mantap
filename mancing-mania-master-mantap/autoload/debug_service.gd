@@ -22,6 +22,7 @@ var _forced_fish: StringName = &""
 var _forced_duel: StringName = &""
 var _forced_result: StringName = &""
 var _forced_attack_direction: StringName = &""
+var _queued_fishing_event: StringName = &""
 var _dev_dirty: bool = false
 var _fast_wait: bool = false
 var _auto_reel: bool = false
@@ -100,10 +101,35 @@ func set_cash(value: int) -> void:
 	_mark_dirty()
 
 
+func add_cash(amount: int) -> void:
+	if not is_debug_tools_allowed() or amount == 0:
+		return
+	set_cash(GameState.get_cash() + amount)
+
+
+func add_bucket_item(item_id: StringName, count: int = 1) -> bool:
+	if not is_debug_tools_allowed() or count <= 0 or not GameData.is_bucket_item(item_id):
+		return false
+	if GameState.get_bucket_total_count() + count > GameState.get_bucket_capacity():
+		return false
+	GameState.add_bucket_item(item_id, count)
+	_mark_dirty()
+	return true
+
+
 func set_debt_remaining(value: int) -> void:
 	if not is_debug_tools_allowed():
 		return
 	GameState.debug_set_debt_remaining(value)
+	_mark_dirty()
+
+
+func set_debt_overdue(overdue: bool) -> void:
+	if not is_debug_tools_allowed():
+		return
+	if overdue and GameState.get_debt_remaining() <= 0:
+		GameState.debug_set_debt_remaining(500_000)
+	GameState.debug_set_unpaid_sales(ContentIds.DEBT_FEE_AFTER_SALES if overdue else 0)
 	_mark_dirty()
 
 
@@ -112,6 +138,128 @@ func set_upgrade_level(upgrade_id: StringName, level: int) -> void:
 		return
 	GameState.debug_set_upgrade_level(upgrade_id, level)
 	_mark_dirty()
+
+
+func max_all_upgrades() -> void:
+	if not is_debug_tools_allowed():
+		return
+	for upgrade_id: StringName in ContentIds.UPGRADE_IDS:
+		GameState.debug_set_upgrade_level(upgrade_id, ContentIds.UPGRADE_MAX_LEVEL)
+	_mark_dirty()
+
+
+func unlock_all_locations() -> void:
+	if not is_debug_tools_allowed():
+		return
+	GameState.debug_unlock_all_locations()
+	_mark_dirty()
+
+
+func teleport_to_location(location_id: StringName) -> bool:
+	if not is_debug_tools_allowed() or not ContentIds.LOCATION_IDS.has(location_id):
+		return false
+	if not GameState.has_active_game():
+		GameState.new_game()
+	GameState.debug_open_location(location_id)
+	_mark_dirty()
+	SceneRouter.goto_fishing()
+	return true
+
+
+func launch_duel(duel_id: StringName, fish_id: StringName = &"") -> bool:
+	if not is_debug_tools_allowed() or not ContentIds.DUEL_IDS.has(duel_id):
+		return false
+	if not GameState.has_active_game():
+		GameState.new_game()
+	var fish := _resolve_debug_fish(fish_id)
+	if fish == null:
+		return false
+	_mark_dirty()
+	GameState.record_encounter(fish.id)
+	GameState.current_fish = fish.id
+	GameState.current_duel = duel_id
+	GameState.current_catch = {
+		"fish_id": fish.id,
+		"weight_kg": snappedf(fish.weight_max_kg * 0.72, 0.01),
+		"is_big_one": false,
+		"seed": RNGService.next_duel_seed(),
+	}
+	SceneRouter.goto_duel(duel_id, fish.id)
+	return true
+
+
+func launch_wheel(fish_id: StringName = &"") -> bool:
+	if not is_debug_tools_allowed():
+		return false
+	if not GameState.has_active_game():
+		GameState.new_game()
+	var fish := _resolve_debug_fish(fish_id)
+	if fish == null:
+		return false
+	_mark_dirty()
+	GameState.record_encounter(fish.id)
+	GameState.current_fish = fish.id
+	GameState.current_duel = &""
+	GameState.current_catch = {
+		"fish_id": fish.id,
+		"weight_kg": snappedf(fish.weight_max_kg * 0.72, 0.01),
+		"is_big_one": false,
+		"seed": RNGService.next_duel_seed(),
+	}
+	SceneRouter.goto_wheel(fish.id)
+	return true
+
+
+## Triggers a fishing random happening immediately when at a fishing spot, or
+## queues it and routes back to the current spot when called from elsewhere.
+func trigger_fishing_event(event_id: StringName = &"") -> bool:
+	if not is_debug_tools_allowed():
+		return false
+	var chosen := event_id
+	if chosen == &"":
+		var location_id := GameState.get_current_location()
+		var pool: Array[StringName] = []
+		for candidate: StringName in FishingEvents.EVENTS:
+			var spots: Array = FishingEvents.EVENTS[candidate]["spots"]
+			if spots.is_empty() or spots.has(location_id):
+				pool.append(candidate)
+		if pool.is_empty():
+			for candidate: StringName in FishingEvents.EVENTS:
+				pool.append(candidate)
+		chosen = pool[RNGService.cosmetic.randi() % pool.size()]
+	if not FishingEvents.EVENTS.has(chosen):
+		return false
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method(&"get_event_director"):
+		var director := scene.call(&"get_event_director") as FishingEventDirector
+		if director != null:
+			director.call_deferred(&"force_start", chosen)
+			return true
+	_queued_fishing_event = chosen
+	if not GameState.has_active_game():
+		GameState.new_game()
+	SceneRouter.goto_fishing()
+	return true
+
+
+func consume_queued_fishing_event() -> StringName:
+	if not is_debug_tools_allowed():
+		return &""
+	var queued := _queued_fishing_event
+	_queued_fishing_event = &""
+	return queued
+
+
+func _resolve_debug_fish(fish_id: StringName) -> FishData:
+	var fish := GameData.get_fish(fish_id)
+	if fish != null:
+		return fish
+	var spot_fish := ContentIds.fish_of_location(GameState.get_current_location())
+	if not spot_fish.is_empty():
+		fish = GameData.get_fish(spot_fish[0])
+		if fish != null:
+			return fish
+	return GameData.get_fish(&"catfish_bruiser")
 
 
 func trigger_story_event(event_id: StringName) -> void:
@@ -131,6 +279,7 @@ func clear_forces() -> void:
 	_forced_duel = &""
 	_forced_result = &""
 	_forced_attack_direction = &""
+	_queued_fishing_event = &""
 	_fast_wait = false
 	_auto_reel = false
 	_auto_duel = false

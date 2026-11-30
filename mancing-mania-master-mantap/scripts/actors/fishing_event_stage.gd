@@ -227,12 +227,13 @@ func dragonfly() -> float:
 	fly.scale = Vector3.ONE * SCALE_DRAGONFLY
 	var wings := fly.get_node("Wings") as Node3D
 	var side := 1.0 if _random.randf() < 0.5 else -1.0
-	var start := _world.get_float_position() + DioramaStyle.screen_right() * 2.8 * side + Vector3(0.0, 1.4, 0.0)
-	var away := _world.get_float_position() - DioramaStyle.screen_right() * 3.0 * side + Vector3(0.0, 2.0, 0.0)
+	var base := _world.get_float_position() if _world.is_float_in_water() else _float_spot
+	var start := base + DioramaStyle.screen_right() * 2.8 * side + Vector3(0.0, 1.4, 0.0)
+	var away := base - DioramaStyle.screen_right() * 3.0 * side + Vector3(0.0, 2.0, 0.0)
 	fly.position = start
 	return _add(FishingEvents.DRAGONFLY, [fly], 5.0, func(actor: Dictionary, delta: float) -> void:
 		var t := float(actor["t"])
-		var perch := _world.get_float_position() + Vector3(0.0, 0.13, 0.0)
+		var perch := (_world.get_float_position() if _world.is_float_in_water() else _float_spot) + Vector3(0.0, 0.13, 0.0)
 		if actor.get("leaving", false) and not actor.has("left_at"):
 			actor["left_at"] = t
 			actor["left_from"] = fly.position
@@ -374,9 +375,10 @@ func kites() -> float:
 			var across := lerpf(walk_from, walk_to, along) + float(index) * 0.7 * side
 			var depth := MEADOW_IN - 0.8 - float(index) * 0.5
 			child.position = ground_point(across, depth) + Vector3(0.0, absf(cos(stride)) * 0.028 * moving, 0.0)
-			face_along(child, DioramaStyle.screen_right() * -side)
-			child.rotate_object_local(Vector3.RIGHT, swing * 0.055)
-			child.rotate_object_local(Vector3.BACK, -0.07 * moving)
+			var walk_dir := DioramaStyle.screen_right() * -side
+			var yaw := atan2(-walk_dir.z, walk_dir.x)
+			# Set exact upright rotation every frame (YXZ: slight forward lean Z, gentle waddle X, travel yaw Y).
+			child.rotation = Vector3(swing * 0.05, yaw, -0.06 * moving)
 			var leg_l := child.get_node_or_null("LegL") as Node3D
 			var leg_r := child.get_node_or_null("LegR") as Node3D
 			var arm_l := child.get_node_or_null("ArmL") as Node3D
@@ -456,25 +458,15 @@ func heckle(fish: FishData, gloat_at: float) -> float:
 		model.visible = sink < 1.0)
 
 
-## CepatCash's debt collector rides up behind Darto with a megaphone and a
-## company sign, stops for a word (`hold` seconds), and rides off.
+## CepatCash's debt collector rides up behind Darto on a white maxi-scooter
+## (NMAX style) in a green jacket with a megaphone, stops for a word (`hold`
+## seconds), and rides off.
 func collector(hold: float) -> float:
-	var bike := _prop("prop_motorcycle_darto")
+	var bike := _prop("prop_event_nmax")
 	var rider := _prop("prop_event_collector")
 	remove_child(rider)
 	bike.add_child(rider)
-	rider.position = Vector3(-0.15, 0.42, 0.0)
-	var sign := Label3D.new()
-	sign.text = "CEPATCASH"
-	sign.font = load(UiTokens.FONT_DISPLAY_FILE) as FontFile
-	sign.font_size = 44
-	sign.outline_size = 12
-	sign.modulate = Color("e9fff4")
-	sign.outline_modulate = Color("2f7d61")
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.pixel_size = 0.006
-	sign.position = Vector3(-0.42, 0.95, 0.0)
-	bike.add_child(sign)
+	rider.position = Vector3(-0.14, 0.43, 0.0)
 	var side := 1.0 if _random.randf() < 0.5 else -1.0
 	# It stops on the path to Darto's left, clear of his own parked motorbike.
 	var from := ground_point(6.5 * side, MEADOW_IN + 0.9)

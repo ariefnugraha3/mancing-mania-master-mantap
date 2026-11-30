@@ -545,3 +545,46 @@ func test_beating_don_arowana_is_recorded() -> bool:
 	check(StoryDirector.get_pending_events().has(&"story_arowana_first_win"), "the first win queues its story event")
 	check(not DuelOutcome.commit({"duel_id": &"boxing", "fish_id": &"not_a_fish", "player_won": true}), "an unknown fish is rejected")
 	return true
+
+
+func test_hud_hp_bars_stay_level_for_long_fish_names() -> bool:
+	var prev_lang := TextDb.get_language()
+	var prev_scale := float(GameState.get_setting(&"text_scale"))
+	TextDb.set_language(TextDb.INDONESIAN)
+	GameState.current_fish = &"gourami_shady"
+	var scene: Node = (load("res://scenes/boxing/boxing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(3)
+
+	var hud := scene.get_node("BoxingCanvas") as BoxingHud
+	var safe_root := hud.get_node("SafeRoot") as Control
+	var player_name := hud.get_node("SafeRoot/PlayerHP/Name") as Label
+	var player_bar := hud.get_node("SafeRoot/PlayerHP/Bar") as ProgressBar
+	var fish_name := hud.get_node("SafeRoot/FishHP/Name") as Label
+	var fish_bar := hud.get_node("SafeRoot/FishHP/Bar") as ProgressBar
+
+	# Simulate a narrow portrait phone where "GURAMI MENCURIGAKAN" shrinks well
+	# below "DARTO" — both HP bars must still sit at the exact same Y height.
+	safe_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	for scale: float in [1.0, 1.25]:
+		GameState.set_setting(&"text_scale", scale)
+		safe_root.size = Vector2(360.0, 780.0)
+		hud.call("_layout")
+		await wait_frames(2)
+		var player_font := player_name.get_theme_font_size(&"font_size")
+		var fish_font := fish_name.get_theme_font_size(&"font_size")
+		check(fish_font < player_font, "long Indonesian fish name shrinks at phone width (scale %.2f: %d < %d)" % [scale, fish_font, player_font])
+		check(absf(player_bar.global_position.y - fish_bar.global_position.y) <= 0.5,
+			"both boxing HP bars align horizontally at scale %.2f (player=%.1f, fish=%.1f)" % [scale, player_bar.global_position.y, fish_bar.global_position.y])
+		check(absf(player_bar.size.y - fish_bar.size.y) <= 0.5,
+			"both boxing HP bars have identical height at scale %.2f (player=%.1f, fish=%.1f)" % [scale, player_bar.size.y, fish_bar.size.y])
+		check(player_name.global_position.y + player_name.size.y <= player_bar.global_position.y + 0.5,
+			"player name sits above player HP bar at scale %.2f" % scale)
+		check(fish_name.global_position.y + fish_name.size.y <= fish_bar.global_position.y + 0.5,
+			"fish name sits above fish HP bar at scale %.2f" % scale)
+
+	scene.queue_free()
+	await wait_frames(2)
+	GameState.set_setting(&"text_scale", prev_scale)
+	TextDb.set_language(prev_lang)
+	return true

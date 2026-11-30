@@ -24,6 +24,8 @@ var _device_type: StringName = DEVICE_KEYBOARD_MOUSE
 var _gameplay_enabled: bool = true
 var _tracked: Array[StringName] = []
 var _held: Dictionary[StringName, bool] = {}
+var _held_direct: Dictionary[StringName, bool] = {}
+var _held_pointer: Dictionary[StringName, bool] = {}
 var _pressed_at_msec: Dictionary[StringName, int] = {}
 var _last_press_pointer: Dictionary[StringName, bool] = {}
 var _default_events: Dictionary[StringName, Array] = {}
@@ -67,7 +69,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_pressed():
 			_register_press(action, from_pointer)
 		else:
-			_held[action] = false
+			if from_pointer:
+				_held_pointer[action] = false
+			else:
+				_held_direct[action] = false
+			_held[action] = _held_direct.get(action, false) or _held_pointer.get(action, false)
 
 
 # --- Public API (GDD 169.6) -------------------------------------------------
@@ -91,6 +97,8 @@ func set_gameplay_input_enabled(enabled: bool) -> void:
 	if not enabled:
 		for action: StringName in InputActions.GAMEPLAY:
 			_held[action] = false
+			_held_direct[action] = false
+			_held_pointer[action] = false
 			_pressed_at_msec.erase(action)
 
 
@@ -100,6 +108,14 @@ func get_action_strength_safe(action: StringName) -> float:
 	if not _is_available(action):
 		return 0.0
 	return 1.0 if _held.get(action, false) else 0.0
+
+
+## Like get_action_strength_safe(), but ignores unhandled raw screen clicks/taps;
+## only keyboard keys and on-screen UI buttons (via press_action) return 1.0.
+func get_direct_action_strength(action: StringName) -> float:
+	if not _is_available(action):
+		return 0.0
+	return 1.0 if _held_direct.get(action, false) else 0.0
 
 
 ## True exactly once per press. A second caller in the same frame, or the same
@@ -172,7 +188,8 @@ func press_action(action: StringName) -> void:
 
 
 func release_action(action: StringName) -> void:
-	_held[action] = false
+	_held_direct[action] = false
+	_held[action] = _held_direct.get(action, false) or _held_pointer.get(action, false)
 
 
 ## Applies keyboard/mouse overrides in the save format
@@ -211,6 +228,10 @@ func was_last_press_pointer(action: StringName) -> bool:
 func _register_press(action: StringName, from_pointer: bool = false) -> void:
 	if InputActions.GAMEPLAY.has(action) and not _gameplay_enabled:
 		return
+	if from_pointer:
+		_held_pointer[action] = true
+	else:
+		_held_direct[action] = true
 	_held[action] = true
 	_pressed_at_msec[action] = Time.get_ticks_msec()
 	_last_press_pointer[action] = from_pointer

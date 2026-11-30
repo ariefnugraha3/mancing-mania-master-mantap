@@ -1089,53 +1089,132 @@ const ARM_DROP := Vector3(0, -0.01, 0)
 func _build_darto_arm_clips() -> Array:
 	var clips: Array = []
 
-	var grip := _clip(&"arm_idle_grip", 2.0, true)
-	_arm_key(grip, 0.0)
-	_arm_key(grip, 1.0, {"spine_upper": Vector3(-20, 0, 0), "head": Vector3(20, 0, 0)}, Vector3.ZERO, Style.BREATH_BOB)
-	_arm_key(grip, 2.0)
+	# Coiled athletic grip: deep intense breathing and glaring focus over the table.
+	var grip := _clip(&"arm_idle_grip", 1.4, true)
+	_arm_key(grip, 0.0, {"spine_upper": Vector3(-15, 4, -2), "head": Vector3(16, -4, 2)})
+	_arm_key(grip, 0.7, {
+		"spine_upper": Vector3(-22, 6, -4), "spine_lower": Vector3(-16, 2, -2),
+		"head": Vector3(22, -6, 4), "upper_arm_l": Vector3(64, 0, -18),
+	}, Vector3(0, -0.006, 0), Style.BREATH_BOB * 1.4)
+	_arm_key(grip, 1.4, {"spine_upper": Vector3(-15, 4, -2), "head": Vector3(16, -4, 2)})
 	clips.append(grip)
 
-	var light := _clip(&"arm_push_light", 0.5, true)
-	var leaning := {"spine_upper": Vector3(-22, 0, -4), "spine_lower": Vector3(-16, 0, -3), "head": Vector3(16, 0, 4)}
+	# Rhythmic determined shoulder drives with free hand bracing the table edge.
+	var light := _clip(&"arm_push_light", 0.36, true)
+	var leaning := {
+		"spine_upper": Vector3(-21, 6, -5), "spine_lower": Vector3(-16, 4, -3),
+		"head": Vector3(16, -6, 5), "upper_arm_l": Vector3(64, 0, -14), "forearm_l": Vector3(40, 0, 0),
+		"thigh_l": Vector3(22, 0, -4), "shin_l": Vector3(-18, 0, 0),
+	}
+	var drive := {
+		"spine_upper": Vector3(-29, 12, -10), "spine_lower": Vector3(-20, 6, -6),
+		"head": Vector3(10, -10, 9), "upper_arm_l": Vector3(68, 0, -10), "forearm_l": Vector3(34, 0, 0),
+		"thigh_l": Vector3(26, 0, -5), "shin_l": Vector3(-22, 0, 0),
+	}
 	_arm_key(light, 0.0, leaning)
-	_arm_key(light, 0.25, leaning.merged({"spine_upper": Vector3(-24, 0, -5)}, true))
-	_arm_key(light, 0.5, leaning)
+	_arm_key(light, 0.18, drive, Vector3(0, -0.012, 0))
+	_arm_key(light, 0.36, leaning)
 	clips.append(light)
 
-	# Everything into it: shoulder over the grip, free hand clamped on the table.
-	var hard := _clip(&"arm_push_hard", 0.2, true)
-	var straining := {
-		"spine_upper": Vector3(-28, 0, -9), "spine_lower": Vector3(-18, 0, -6), "head": Vector3(8, 0, 8),
-		"upper_arm_l": Vector3(60, 0, -10), "forearm_l": Vector3(28, 0, 0),
-		"thigh_l": Vector3(24, 0, -4), "shin_l": Vector3(-20, 0, 0)}
-	_arm_key(hard, 0.0, straining)
-	_arm_key(hard, 0.1, straining.merged({"spine_upper": Vector3(-29, 0, -10), "head": Vector3(7, 0, 9)}, true), Vector3(0, -0.002, 0))
-	_arm_key(hard, 0.2, straining)
+	# All-out anime strain: torso twisted powerfully, head up glaring fiercely at the fish!
+	var hard := _clip(&"arm_push_hard", 0.18, true)
+	var strain_a := {
+		"spine_upper": Vector3(-24, 14, -10), "spine_lower": Vector3(-16, 8, -7),
+		"head": Vector3(26, -14, 10),
+		"upper_arm_l": Vector3(66, 0, -8), "forearm_l": Vector3(32, 0, 0),
+		"thigh_l": Vector3(28, 0, -6), "shin_l": Vector3(-24, 0, 0),
+		"thigh_r": Vector3(-16, 0, 8), "shin_r": Vector3(-10, 0, 0),
+	}
+	var strain_b := {
+		"spine_upper": Vector3(-30, 20, -14), "spine_lower": Vector3(-19, 11, -9),
+		"head": Vector3(32, -18, 13),
+		"upper_arm_l": Vector3(72, 0, -6), "forearm_l": Vector3(38, 0, 0),
+		"thigh_l": Vector3(32, 0, -6), "shin_l": Vector3(-28, 0, 0),
+		"thigh_r": Vector3(-20, 0, 10), "shin_r": Vector3(-12, 0, 0),
+	}
+	_arm_key(hard, 0.0, strain_a, Vector3(0, -0.012, 0))
+	_arm_key(hard, 0.09, strain_b, Vector3(0, -0.02, 0))
+	_arm_key(hard, 0.18, strain_a, Vector3(0, -0.012, 0))
 	clips.append(hard)
 
-	# Out of breath: the body sags while the arm holds on.
-	var recover := _clip(&"arm_recover", 1.2, true)
-	var tired := {"spine_upper": Vector3(-12, 0, 0), "spine_lower": Vector3(-12, 0, 0), "head": Vector3(26, 0, 0),
-		"upper_arm_l": Vector3(24, 0, -12), "forearm_l": Vector3(26, 0, 0)}
-	_arm_key(recover, 0.0, tired)
-	_arm_key(recover, 0.6, tired.merged({"spine_upper": Vector3(-10, 0, 0), "head": Vector3(28, 0, 0)}, true), Vector3.ZERO, Style.BREATH_BOB * 1.5)
-	_arm_key(recover, 1.2, tired)
+	# Gasping for breath: chest heaves dramatically while right arm stubbornly holds on.
+	var recover := _clip(&"arm_recover", 0.95, true)
+	var tired_a := {
+		"spine_upper": Vector3(-14, 0, 2), "spine_lower": Vector3(-12, 0, 0),
+		"head": Vector3(26, 0, -4),
+		"upper_arm_l": Vector3(22, 0, -14), "forearm_l": Vector3(28, 0, 0),
+	}
+	var tired_b := {
+		"spine_upper": Vector3(-7, 0, -2), "spine_lower": Vector3(-9, 0, 0),
+		"head": Vector3(34, 0, 4),
+		"upper_arm_l": Vector3(30, 0, -18), "forearm_l": Vector3(36, 0, 0),
+	}
+	_arm_key(recover, 0.0, tired_a, Vector3(0, -0.006, 0))
+	_arm_key(recover, 0.48, tired_b, Vector3(0, 0.008, 0), Style.BREATH_BOB * 2.2)
+	_arm_key(recover, 0.95, tired_a, Vector3(0, -0.006, 0))
 	clips.append(recover)
 
-	var win := _clip(&"arm_win", 1.0)
-	_arm_key(win, 0.0)
-	var upright := {"spine_upper": Vector3(-6, 0, 0), "spine_lower": Vector3(-6, 0, 0), "head": Vector3(-4, 0, 0),
-		"upper_arm_l": Vector3(160, 0, -14), "forearm_l": Vector3(20, 0, 0)}
-	_arm_key(win, 0.5, upright, Vector3(0, 0.01, 0))
-	_arm_key(win, 1.0, upright, Vector3(0, 0.01, 0))
+	# Victory: crisp table slam follow-through, then rockets upright into double-fist skyward roar!
+	var win := _clip(&"arm_win", 1.2)
+	_arm_key(win, 0.0, {
+		"spine_upper": Vector3(-28, 20, -14), "spine_lower": Vector3(-18, 10, -8),
+		"head": Vector3(26, -16, 12), "upper_arm_l": Vector3(68, 0, -8), "forearm_l": Vector3(34, 0, 0),
+	}, Vector3(0, -0.018, 0))
+	_arm_key(win, 0.14, {
+		"spine_upper": Vector3(-34, 26, -18), "spine_lower": Vector3(-22, 14, -12),
+		"head": Vector3(28, -20, 14), "upper_arm_l": Vector3(74, 0, -4), "forearm_l": Vector3(38, 0, 0),
+	}, Vector3(0, -0.028, 0))
+	var roar_high := {
+		"spine_upper": Vector3(10, -8, 2), "spine_lower": Vector3(5, -4, 0),
+		"head": Vector3(-14, 0, 0),
+		"upper_arm_l": Vector3(168, 0, -24), "forearm_l": Vector3(18, 0, 0),
+		"upper_arm_r": Vector3(156, 0, 22), "forearm_r": Vector3(22, 0, 0),
+		"thigh_l": Vector3(8, 0, -4), "shin_l": Vector3(-6, 0, 0),
+		"thigh_r": Vector3(6, 0, 4), "shin_r": Vector3(-6, 0, 0),
+	}
+	var pump_dip := {
+		"spine_upper": Vector3(-2, -4, 0), "spine_lower": Vector3(-4, 0, 0),
+		"head": Vector3(-6, 0, 0),
+		"upper_arm_l": Vector3(130, 0, -16), "forearm_l": Vector3(44, 0, 0),
+		"upper_arm_r": Vector3(124, 0, 16), "forearm_r": Vector3(44, 0, 0),
+		"thigh_l": Vector3(18, 0, -4), "shin_l": Vector3(-16, 0, 0),
+		"thigh_r": Vector3(14, 0, 4), "shin_r": Vector3(-14, 0, 0),
+	}
+	var roar_hold := {
+		"spine_upper": Vector3(8, -6, 0), "spine_lower": Vector3(3, -2, 0),
+		"head": Vector3(-12, 0, 0),
+		"upper_arm_l": Vector3(172, 0, -22), "forearm_l": Vector3(16, 0, 0),
+		"upper_arm_r": Vector3(164, 0, 20), "forearm_r": Vector3(18, 0, 0),
+	}
+	_arm_key(win, 0.36, roar_high, Vector3(0, 0.095, 0))
+	_arm_key(win, 0.62, pump_dip, Vector3(0, 0.005, 0))
+	_arm_key(win, 0.88, roar_hold, Vector3(0, 0.06, 0))
+	_arm_key(win, 1.2, roar_hold, Vector3(0, 0.025, 0))
 	clips.append(win)
 
-	var lose := _clip(&"arm_lose", 1.0)
-	_arm_key(lose, 0.0)
-	var slumped := {"spine_upper": Vector3(-30, 0, 0), "spine_lower": Vector3(-22, 0, 0), "head": Vector3(-8, 0, 0),
-		"upper_arm_l": Vector3(24, 0, -8), "forearm_l": Vector3(10, 0, 0)}
-	_arm_key(lose, 0.5, slumped, Vector3(0, -0.01, 0))
-	_arm_key(lose, 1.0, slumped, Vector3(0, -0.012, 0))
+	# Defeat: violently yanked across the table, then collapses head-down in comical exhaustion.
+	var lose := _clip(&"arm_lose", 1.2)
+	_arm_key(lose, 0.0, {
+		"spine_upper": Vector3(-24, -6, 6), "spine_lower": Vector3(-16, -4, 4),
+		"head": Vector3(10, 6, -6),
+	}, Vector3(0, -0.01, 0))
+	_arm_key(lose, 0.22, {
+		"spine_upper": Vector3(-36, -24, 18), "spine_lower": Vector3(-24, -14, 10),
+		"head": Vector3(-18, 16, -14),
+		"upper_arm_l": Vector3(88, 0, -44), "forearm_l": Vector3(24, 0, 0),
+	}, Vector3(0, -0.032, 0))
+	_arm_key(lose, 0.54, {
+		"spine_upper": Vector3(-42, -12, 10), "spine_lower": Vector3(-26, -6, 6),
+		"head": Vector3(-28, 6, -6),
+		"upper_arm_l": Vector3(36, 0, -22), "forearm_l": Vector3(18, 0, 0),
+	}, Vector3(0, -0.05, 0))
+	var slumped := {
+		"spine_upper": Vector3(-46, -8, 6), "spine_lower": Vector3(-28, -4, 4),
+		"head": Vector3(-34, 0, 0),
+		"upper_arm_l": Vector3(24, 0, -12), "forearm_l": Vector3(12, 0, 0),
+	}
+	_arm_key(lose, 0.86, slumped, Vector3(0, -0.058, 0))
+	_arm_key(lose, 1.2, slumped, Vector3(0, -0.06, 0))
 	clips.append(lose)
 	return clips
 

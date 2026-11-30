@@ -405,3 +405,62 @@ func test_result_contract_and_debug_override() -> bool:
 	check(DuelOutcome.commit(result), "the shared commit takes an arm wrestling result")
 	check_eq(GameState.get_stat(&"arm_wrestle_wins"), 1 if result["player_won"] else 0, "arm wrestling wins are counted")
 	return true
+
+
+func test_cinematic_world_effects_zoom_and_respect_reduced_motion() -> bool:
+	var scene: Node = (load("res://scenes/arm_wrestle/arm_wrestle.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(3)
+	var controller := scene.get_node("ArmWrestleController") as ArmWrestleController
+	var world := scene.get_node("World") as ArmWrestleWorld
+	var hud := scene.get_node("ArmCanvas") as ArmWrestleHud
+	var camera := scene.get_node("World/ArmCamera") as DioramaCamera
+	var intro_width := camera.get_frame_width()
+
+	# During intro, the camera stays steady at its resting framing.
+	await wait_frames(3)
+	check_near(camera.get_frame_width(), intro_width, 0.01, "intro keeps steady resting framing")
+
+	# Live intense clash zooms the camera closer and lights up anime speed-lines.
+	GameState.set_setting(&"reduced_motion", false)
+	GameState.set_setting(&"hud_shake", "on")
+	var snap := controller.get_snapshot()
+	snap["state"] = ArmWrestleController.STATE_PULLING
+	snap["position"] = 70.0
+	snap["bursting"] = true
+	world.on_player_mash(1.0)
+	world.on_burst_started()
+	hud.on_player_mash(1.0)
+	hud.on_burst_started()
+	for _i: int in 25:
+		world.show_state(snap, true)
+		hud.refresh(snap)
+		world._process(0.03)
+		hud._process(0.03)
+	check(camera.get_frame_width() < intro_width - 0.5, "live high-tension clash zooms camera in (%.2f < %.2f)" % [camera.get_frame_width(), intro_width])
+	check((hud.get_node("SpeedLines") as Control).visible, "anime speed-lines appear during intense clash")
+
+	# Pin finish zooms in further and detaches the locked grip once the victory roar begins.
+	world.show_finish(true)
+	hud.show_finish(true)
+	for _i: int in 35:
+		world._process(0.03)
+		hud._process(0.03)
+	check(camera.get_frame_width() < 4.2, "pin finish glides into dramatic close-up (%.2f)" % camera.get_frame_width())
+	check(not (world.get_node("FinArm") as MeshInstance3D).visible, "fish fin detaches cleanly for victory roar")
+
+	# Reduced Motion suppresses speed-lines and keeps framing steady after reset.
+	GameState.set_setting(&"reduced_motion", true)
+	world.reset()
+	hud.refresh(snap)
+	world.show_state(snap, true)
+	for _i: int in 15:
+		world._process(0.03)
+		hud._process(0.03)
+	check_near(camera.get_frame_width(), intro_width, 0.01, "Reduced Motion keeps steady camera framing")
+	check(not (hud.get_node("SpeedLines") as Control).visible, "Reduced Motion hides speed-lines")
+	GameState.set_setting(&"reduced_motion", false)
+
+	scene.queue_free()
+	await wait_frames(2)
+	return true

@@ -9,7 +9,7 @@ extends Node
 const TUTORIAL_ID := &"arm_wrestle_seen"
 const INTRO_BANNER_SEC := 1.6
 const BANNER_SEC := 2.4
-const RESULT_DELAY_SEC := 1.4
+const RESULT_DELAY_SEC := 1.65
 const MAX_TIME_STEP_SEC := 0.1
 ## A press keeps the body in its pushing pose for this long.
 const PRESSING_HOLD_SEC := 0.3
@@ -49,6 +49,7 @@ func _ready() -> void:
 	_controller.duel_started.connect(_on_duel_started)
 	_controller.press_accepted.connect(_on_press_accepted)
 	_controller.burst_warning_started.connect(_on_burst_warning)
+	_controller.burst_started.connect(_on_burst_started)
 	_controller.sudden_grip_started.connect(_on_sudden_grip)
 	_controller.rematch_started.connect(_on_rematch)
 	_controller.duel_finished.connect(_on_duel_finished)
@@ -116,8 +117,10 @@ func _on_duel_started(_snapshot: Dictionary) -> void:
 		_hud.show_hint(TextDb.t(&"arm.tutorial.hold" if HoldAssist.is_enabled() else &"arm.tutorial.mash"))
 
 
-func _on_press_accepted(_power: float) -> void:
+func _on_press_accepted(power: float) -> void:
 	_pressing_left = PRESSING_HOLD_SEC
+	_world.on_player_mash(power)
+	_hud.on_player_mash(power)
 	# Fewer clicks get through, and each one is softer, as the rate climbs.
 	_recent_presses.append(_clock)
 	while not _recent_presses.is_empty() and _clock - _recent_presses[0] > 1.0:
@@ -128,14 +131,26 @@ func _on_press_accepted(_power: float) -> void:
 
 
 func _on_burst_warning(_seconds: float) -> void:
+	_world.on_burst_warning()
+	_hud.on_burst_warning()
 	AudioManager.play_sfx(&"arm_burst_warning")
 
 
+func _on_burst_started(_seconds: float) -> void:
+	_world.on_burst_started()
+	_hud.on_burst_started()
+	AudioManager.play_sfx(&"arm_strain", -3.0)
+
+
 func _on_sudden_grip() -> void:
+	_world.on_sudden_grip()
+	_hud.on_sudden_grip()
 	_hud.show_banner(TextDb.t(&"arm.sudden_grip.title"), TextDb.t(&"arm.sudden_grip.body"), BANNER_SEC)
 
 
 func _on_rematch() -> void:
+	_world.on_rematch()
+	_hud.on_sudden_grip()
 	_hud.show_banner(TextDb.t(&"arm.rematch.title"), TextDb.t(&"arm.rematch.body"), BANNER_SEC)
 
 
@@ -157,6 +172,7 @@ func _on_duel_finished(result: Dictionary) -> void:
 	_resolving = true
 	_hud.refresh(_controller.get_snapshot())
 	_hud.show_hint("")
+	_hud.show_finish(result["player_won"])
 	_world.show_finish(result["player_won"])
 	AudioManager.play_sfx(&"arm_win" if result["player_won"] else &"arm_lose")
 	await get_tree().create_timer(RESULT_DELAY_SEC).timeout

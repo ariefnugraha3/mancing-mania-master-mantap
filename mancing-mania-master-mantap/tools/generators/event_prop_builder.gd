@@ -37,6 +37,7 @@ const DUCK := "prop_event_duck"
 const DUCKLING := "prop_event_duckling"
 const CAT := "prop_event_cat"
 const COLLECTOR := "prop_event_collector"
+const NMAX := "prop_event_nmax"
 
 const DARK := Color("4a3c33")
 const CREAM := Color("f6e7c8")
@@ -64,6 +65,7 @@ func build(manifest: RefCounted) -> PackedStringArray:
 		DUCKLING: _build_duck.bind(Style.BUTTER, 0.55),
 		CAT: _build_cat,
 		COLLECTOR: _build_collector,
+		NMAX: _build_nmax,
 	}
 	for prop_id: String in props:
 		var root: Node3D = props[prop_id].call()
@@ -412,35 +414,39 @@ func _build_cat() -> Node3D:
 	return root
 
 
-## CepatCash's debt collector, seated like the neighbour (hips at the origin,
-## facing +X): a green company jacket, a cap, and a megaphone raised to the
-## mouth in the left hand.
+## CepatCash's debt collector, seated on the white NMAX maxi-scooter (hips at
+## the origin, facing +X): a bright green jacket, matching cap, and a megaphone
+## raised to the mouth in the left hand.
 func _build_collector() -> Node3D:
 	var root := Node3D.new()
 	var body := SoftMesh.new()
-	var jacket := Color("3e9a7a")
-	var trousers := Color("39424d")
+	var jacket := Color("3d9b4a")
+	var jacket_trim := Color("2b7838")
+	var trousers := Color("343c46")
 	body.color = trousers
 	for z: float in [-0.06, 0.06]:
-		body.capsule(Vector3(0.0, 0.0, z), Vector3(0.16, 0.0, z * 1.3), 0.045, 0.04, 8, 2)
-		body.capsule(Vector3(0.16, 0.0, z * 1.3), Vector3(0.2, -0.16, z * 1.4), 0.04, 0.036, 8, 2)
+		body.capsule(Vector3(0.0, 0.0, z), Vector3(0.17, -0.01, z * 1.45), 0.045, 0.04, 8, 2)
+		body.capsule(Vector3(0.17, -0.01, z * 1.45), Vector3(0.22, -0.17, z * 1.5), 0.04, 0.036, 8, 2)
 		body.color = DARK
-		body.sphere(Vector3(0.23, -0.18, z * 1.4), Vector3(0.05, 0.028, 0.035), 8, 3)
+		body.sphere(Vector3(0.25, -0.19, z * 1.5), Vector3(0.05, 0.028, 0.035), 8, 3)
 		body.color = trousers
 	body.color = jacket
-	body.capsule(Vector3(-0.02, 0.04, 0.0), Vector3(0.02, 0.24, 0.0), 0.1, 0.09, 10, 3)
-	body.capsule(Vector3(0.02, 0.22, 0.1), Vector3(0.22, 0.12, 0.16), 0.03, 0.026, 6, 2)
-	body.color = SKIN
-	body.sphere(Vector3(0.25, 0.11, 0.16), Vector3.ONE * 0.03, 6, 3)
+	body.capsule(Vector3(-0.02, 0.04, 0.0), Vector3(0.02, 0.24, 0.0), 0.105, 0.095, 10, 3)
+	body.color = jacket_trim
+	body.capsule(Vector3(0.0, 0.23, -0.04), Vector3(0.0, 0.23, 0.04), 0.055, -1.0, 8, 2)
 	body.color = jacket
-	body.capsule(Vector3(0.02, 0.22, -0.1), Vector3(0.12, 0.3, -0.06), 0.03, 0.026, 6, 2)
+	body.capsule(Vector3(0.02, 0.22, 0.1), Vector3(0.24, 0.11, 0.16), 0.032, 0.028, 6, 2)
+	body.color = SKIN
+	body.sphere(Vector3(0.27, 0.10, 0.16), Vector3.ONE * 0.03, 6, 3)
+	body.color = jacket
+	body.capsule(Vector3(0.02, 0.22, -0.1), Vector3(0.12, 0.3, -0.06), 0.032, 0.028, 6, 2)
 	body.color = SKIN
 	body.sphere(Vector3(0.13, 0.32, -0.05), Vector3.ONE * 0.03, 6, 3)
 	body.sphere(Vector3(0.03, 0.38, 0.0), Vector3(0.12, 0.115, 0.115), 12, 6)
 	body.color = DARK
 	for z: float in [-0.04, 0.04]:
 		body.sphere(Vector3(0.14, 0.39, z), Vector3(0.011, 0.016, 0.011), 6, 3)
-	body.color = jacket.darkened(0.15)
+	body.color = jacket_trim
 	body.sphere(Vector3(0.02, 0.45, 0.0), Vector3(0.12, 0.06, 0.12), 12, 4)
 	body.rounded_slab(Vector3(0.1, 0.015, 0.14), Vector3(0.12, 0.43, 0.0), 0.006)
 	body.color = Style.BUTTER
@@ -448,4 +454,104 @@ func _build_collector() -> Node3D:
 	body.color = DARK
 	body.capsule(Vector3(0.12, 0.34, -0.03), Vector3(0.16, 0.35, -0.03), 0.018, -1.0, 6, 2)
 	_part(root, "Body", body)
+	return root
+
+
+## A chunky pearl-white NMAX-style maxi-scooter facing +X: fat tyres, bulky
+## white front fairing with tall smoked windshield and twin LED headlights,
+## wide floorboard with centre tunnel, plump white rear body with silver
+## boomerang side trim, stepped black two-tier seat and upswept muffler.
+func _build_nmax() -> Node3D:
+	var root := Node3D.new()
+	var builder := SoftMesh.new()
+	builder.select_surface(MaterialBuilder.SURFACE_SOLID)
+	var white := Color("f7f5f0")
+	var dark := Color("33373d")
+	var visor := Color("20252b")
+	var silver := Color("bfc5cc")
+	var rim := Color("555c64")
+	var led_front := Color("eaf7ff")
+
+	# Fat 13-inch maxi-scooter tyres and alloy hubs.
+	for x: float in [-0.34, 0.34]:
+		builder.color = dark
+		builder.torus(Vector3(x, 0.135, 0.0), Vector3(0.0, 0.0, 1.0), 0.095, 0.044, 16, 8)
+		builder.select_surface(MaterialBuilder.SURFACE_METAL)
+		builder.color = rim
+		builder.cylinder(Vector3(x, 0.135, -0.036), Vector3(x, 0.135, 0.036), 0.066, -1.0, 12)
+		builder.select_surface(MaterialBuilder.SURFACE_SOLID)
+
+	# White front mudguard and chunky aerodynamic NMAX front cowl.
+	builder.color = white
+	builder.torus(Vector3(0.34, 0.135, 0.0), Vector3(0.0, 0.0, 1.0), 0.155, 0.028, 12, 6, -PI * 0.92, -PI * 0.18)
+	builder.rounded_slab(Vector3(0.24, 0.25, 0.24), Vector3(0.27, 0.34, 0.0), 0.055)
+	builder.rounded_slab(Vector3(0.20, 0.14, 0.22), Vector3(0.32, 0.43, 0.0), 0.045)
+	for z: float in [-0.11, 0.11]:
+		builder.capsule(Vector3(0.32, 0.38, z), Vector3(0.14, 0.22, z * 1.15), 0.055, 0.048, 8, 2)
+
+	# Twin angled LED headlights and dark nose grille.
+	builder.color = led_front
+	for z: float in [-0.065, 0.065]:
+		builder.rounded_slab(Vector3(0.05, 0.044, 0.075), Vector3(0.41, 0.38, z), 0.015)
+	builder.color = dark
+	builder.rounded_slab(Vector3(0.04, 0.08, 0.09), Vector3(0.39, 0.43, 0.0), 0.015)
+
+	# Tall swept-back dark smoked windshield (signature NMAX silhouette).
+	builder.color = visor
+	builder.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(30.0)), Vector3(0.28, 0.56, 0.0))
+	builder.rounded_slab(Vector3(0.024, 0.22, 0.20), Vector3.ZERO, 0.01)
+	builder.transform = Transform3D.IDENTITY
+
+	# Wide maxi-scooter floorboard, lower white side skirts, and centre tunnel.
+	builder.color = dark
+	builder.rounded_slab(Vector3(0.36, 0.06, 0.30), Vector3(0.03, 0.17, 0.0), 0.025)
+	builder.rounded_slab(Vector3(0.28, 0.11, 0.11), Vector3(0.04, 0.25, 0.0), 0.04)
+	builder.color = white
+	for z: float in [-0.145, 0.145]:
+		builder.rounded_slab(Vector3(0.40, 0.075, 0.045), Vector3(0.01, 0.18, z), 0.02)
+
+	# Plump white rear fairing ("bodi gambot") and tapered tail cowl.
+	builder.rounded_slab(Vector3(0.48, 0.17, 0.26), Vector3(-0.22, 0.31, 0.0), 0.065)
+	builder.rounded_slab(Vector3(0.22, 0.12, 0.21), Vector3(-0.40, 0.35, 0.0), 0.045)
+
+	# Iconic silver boomerang trim along both flanks.
+	builder.select_surface(MaterialBuilder.SURFACE_METAL)
+	builder.color = silver
+	for z: float in [-0.132, 0.132]:
+		builder.capsule(Vector3(0.06, 0.25, z), Vector3(-0.10, 0.35, z), 0.022, 0.02, 6, 2)
+		builder.capsule(Vector3(-0.10, 0.35, z), Vector3(-0.34, 0.34, z), 0.02, 0.018, 6, 2)
+	# Rear metallic grab bar (behel) and front fork tubes.
+	builder.torus(Vector3(-0.41, 0.425, 0.0), Vector3.UP, 0.095, 0.015, 12, 6, PI * 0.55, PI * 1.45)
+	for z: float in [-0.048, 0.048]:
+		builder.capsule(Vector3(0.34, 0.135, z), Vector3(0.24, 0.45, z), 0.014, -1.0, 6, 2)
+	# Twin rear shocks and covered handlebars.
+	for z: float in [-0.10, 0.10]:
+		builder.capsule(Vector3(-0.33, 0.16, z), Vector3(-0.27, 0.31, z), 0.016, -1.0, 6, 2)
+	builder.capsule(Vector3(0.18, 0.50, -0.18), Vector3(0.18, 0.50, 0.18), 0.015, -1.0, 6, 2)
+	builder.select_surface(MaterialBuilder.SURFACE_SOLID)
+
+	# Two-tier stepped black NMAX seat, dashboard pod, grips, and mirrors.
+	builder.color = dark
+	builder.rounded_slab(Vector3(0.26, 0.07, 0.21), Vector3(-0.13, 0.40, 0.0), 0.03)
+	builder.rounded_slab(Vector3(0.24, 0.085, 0.20), Vector3(-0.33, 0.435, 0.0), 0.032)
+	builder.rounded_slab(Vector3(0.08, 0.05, 0.11), Vector3(0.20, 0.51, 0.0), 0.02)
+	for z: float in [-0.19, 0.19]:
+		builder.capsule(Vector3(0.18, 0.50, z * 0.78), Vector3(0.18, 0.50, z), 0.019, -1.0, 6, 2)
+	for z: float in [-0.14, 0.14]:
+		builder.capsule(Vector3(0.19, 0.51, z), Vector3(0.19, 0.61, z * 1.25), 0.008, -1.0, 5, 2)
+		builder.rounded_slab(Vector3(0.025, 0.035, 0.055), Vector3(0.19, 0.62, z * 1.3), 0.008)
+
+	# Chunky upswept matte-black muffler with silver heat shield on +Z side.
+	builder.capsule(Vector3(-0.14, 0.15, 0.125), Vector3(-0.43, 0.23, 0.135), 0.036, 0.044, 8, 2)
+	builder.select_surface(MaterialBuilder.SURFACE_METAL)
+	builder.color = silver
+	builder.capsule(Vector3(-0.20, 0.175, 0.16), Vector3(-0.39, 0.225, 0.168), 0.018, 0.02, 6, 2)
+	builder.select_surface(MaterialBuilder.SURFACE_SOLID)
+
+	# Wide red LED taillight.
+	builder.color = FADED_RED
+	builder.rounded_slab(Vector3(0.03, 0.055, 0.15), Vector3(-0.49, 0.36, 0.0), 0.015)
+
+	root.add_child(Kit.bake("Mesh", builder))
+	root.add_child(Kit.furniture_shadow(Vector2(0.92, 0.38)))
 	return root
