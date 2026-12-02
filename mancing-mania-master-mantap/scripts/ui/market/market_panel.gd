@@ -70,7 +70,6 @@ func _ready() -> void:
 	add_child(actions)
 
 	build()
-	refresh()
 
 
 ## Subclasses create their fixed controls here.

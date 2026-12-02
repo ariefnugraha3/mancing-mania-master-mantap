@@ -258,19 +258,32 @@ func _play_darto_lose() -> void:
 			_spawn_sad_sigh(_darto.global_position + Vector3(0.0, 0.80, 0.0)))
 
 
+const RIPPLE_MAT := preload("res://generated/materials/mat_water_ripple.tres")
+
+static var _win_spark_mesh: BoxMesh
+static var _win_spark_mat: StandardMaterial3D
+static var _sigh_mesh: SphereMesh
+static var _sigh_mat: StandardMaterial3D
+static var _drop_small_mesh: SphereMesh
+static var _drop_large_mesh: SphereMesh
+static var _ripple_ring_mesh: TorusMesh
+
+
 func _spawn_win_sparkles(at: Vector3) -> void:
 	var world := get_node_or_null("World") as Node3D
 	if world == null:
 		return
-	var spark_mesh := BoxMesh.new()
-	spark_mesh.size = Vector3(0.032, 0.032, 0.032)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = DioramaStyle.BUTTER
+	if _win_spark_mesh == null:
+		_win_spark_mesh = BoxMesh.new()
+		_win_spark_mesh.size = Vector3(0.032, 0.032, 0.032)
+	if _win_spark_mat == null:
+		_win_spark_mat = StandardMaterial3D.new()
+		_win_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_win_spark_mat.albedo_color = DioramaStyle.BUTTER
 	var sparks := CPUParticles3D.new()
-	sparks.mesh = spark_mesh
-	sparks.material_override = mat
-	sparks.amount = 14
+	sparks.mesh = _win_spark_mesh
+	sparks.material_override = _win_spark_mat
+	sparks.amount = maxi(6, roundi(14.0 * DisplaySettings.particle_scale()))
 	sparks.one_shot = true
 	sparks.explosiveness = 0.90
 	sparks.lifetime = 0.72
@@ -298,19 +311,21 @@ func _spawn_sad_sigh(at: Vector3) -> void:
 	var world := get_node_or_null("World") as Node3D
 	if world == null:
 		return
-	var puff_mesh := SphereMesh.new()
-	puff_mesh.radius = 0.022
-	puff_mesh.height = 0.044
-	puff_mesh.radial_segments = 6
-	puff_mesh.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.58, 0.68, 0.80, 0.75)
+	if _sigh_mesh == null:
+		_sigh_mesh = SphereMesh.new()
+		_sigh_mesh.radius = 0.022
+		_sigh_mesh.height = 0.044
+		_sigh_mesh.radial_segments = 6
+		_sigh_mesh.rings = 3
+	if _sigh_mat == null:
+		_sigh_mat = StandardMaterial3D.new()
+		_sigh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_sigh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sigh_mat.albedo_color = Color(0.58, 0.68, 0.80, 0.75)
 	var puff := CPUParticles3D.new()
-	puff.mesh = puff_mesh
-	puff.material_override = mat
-	puff.amount = 6
+	puff.mesh = _sigh_mesh
+	puff.material_override = _sigh_mat
+	puff.amount = maxi(4, roundi(6.0 * DisplaySettings.particle_scale()))
 	puff.one_shot = true
 	puff.explosiveness = 0.65
 	puff.lifetime = 0.95
@@ -339,18 +354,18 @@ func _spawn_bucket_splash(at: Vector3) -> void:
 	if world == null:
 		return
 	AudioManager.play_sfx(&"sfx_float_plip", -2.0)
-	var ripple_mat: StandardMaterial3D = load("res://generated/materials/mat_water_ripple.tres")
-	if ripple_mat == null:
+	if RIPPLE_MAT == null:
 		return
-	var drop := SphereMesh.new()
-	drop.radius = 0.013
-	drop.height = 0.026
-	drop.radial_segments = 6
-	drop.rings = 3
+	if _drop_small_mesh == null:
+		_drop_small_mesh = SphereMesh.new()
+		_drop_small_mesh.radius = 0.013
+		_drop_small_mesh.height = 0.026
+		_drop_small_mesh.radial_segments = 6
+		_drop_small_mesh.rings = 3
 	var splash := CPUParticles3D.new()
-	splash.mesh = drop
-	splash.material_override = ripple_mat
-	splash.amount = 10
+	splash.mesh = _drop_small_mesh
+	splash.material_override = RIPPLE_MAT
+	splash.amount = maxi(5, roundi(10.0 * DisplaySettings.particle_scale()))
 	splash.one_shot = true
 	splash.explosiveness = 0.92
 	splash.lifetime = 0.52
@@ -419,22 +434,25 @@ func _escape_splash_point(model: Node3D) -> Vector3:
 
 func _spawn_water_splash(at: Vector3) -> void:
 	var world := get_node_or_null("World") as Node3D
-	if world == null:
-		return
-	var ripple_mat: StandardMaterial3D = load("res://generated/materials/mat_water_ripple.tres")
-	if ripple_mat == null:
+	if world == null or RIPPLE_MAT == null:
 		return
 	AudioManager.play_sfx(&"sfx_large_splash", -6.0)
-
-	var drop := SphereMesh.new()
-	drop.radius = 0.018
-	drop.height = 0.036
-	drop.radial_segments = 8
-	drop.rings = 4
+	if _drop_large_mesh == null:
+		_drop_large_mesh = SphereMesh.new()
+		_drop_large_mesh.radius = 0.018
+		_drop_large_mesh.height = 0.036
+		_drop_large_mesh.radial_segments = 6
+		_drop_large_mesh.rings = 3
+	if _ripple_ring_mesh == null:
+		_ripple_ring_mesh = TorusMesh.new()
+		_ripple_ring_mesh.inner_radius = 0.43
+		_ripple_ring_mesh.outer_radius = 0.5
+		_ripple_ring_mesh.rings = 16
+		_ripple_ring_mesh.ring_segments = 3
 	var splash := CPUParticles3D.new()
-	splash.mesh = drop
-	splash.material_override = ripple_mat
-	splash.amount = 14
+	splash.mesh = _drop_large_mesh
+	splash.material_override = RIPPLE_MAT
+	splash.amount = maxi(6, roundi(14.0 * DisplaySettings.particle_scale()))
 	splash.one_shot = true
 	splash.explosiveness = 0.92
 	splash.lifetime = 0.7
@@ -450,14 +468,9 @@ func _spawn_water_splash(at: Vector3) -> void:
 	splash.global_position = Vector3(at.x, _water_spot.y + 0.02, at.z)
 	splash.emitting = true
 
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.43
-	ring.outer_radius = 0.5
-	ring.rings = 20
-	ring.ring_segments = 3
 	var ripple := MeshInstance3D.new()
-	ripple.mesh = ring
-	var ring_mat := ripple_mat.duplicate() as StandardMaterial3D
+	ripple.mesh = _ripple_ring_mesh
+	var ring_mat := RIPPLE_MAT.duplicate() as StandardMaterial3D
 	ripple.material_override = ring_mat
 	ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(ripple)

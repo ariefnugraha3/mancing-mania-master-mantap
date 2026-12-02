@@ -114,6 +114,20 @@ func reset_cinematic_pose() -> void:
 	set_cinematic_pose(1.0, 0.0, 0.0, 0.0)
 
 
+## Updates focus, width, cinematic pose, and shake in a single `_apply()` pass
+## instead of recomputing transforms three times per frame.
+func set_cinematic_frame(focus: Vector3, width: float, zoom_scale: float, pitch_offset_deg: float, yaw_offset_deg: float, roll_deg: float, shake: Vector2) -> void:
+	_stop_glide()
+	_focus = focus
+	_width = DioramaStyle.clamp_width(width)
+	_zoom_scale = clampf(zoom_scale, 0.3, 1.5)
+	_pitch_offset_deg = clampf(pitch_offset_deg, -24.0, 20.0)
+	_yaw_offset_deg = clampf(yaw_offset_deg, -35.0, 35.0)
+	_roll_deg = clampf(roll_deg, -12.0, 12.0)
+	_shake = shake
+	_apply()
+
+
 ## A soft move to a closer (or wider) framing for an important moment. With
 ## Reduced Motion on it is a cut.
 func glide_to(focus: Vector3, width: float, seconds: float = GLIDE_SEC) -> void:

@@ -39,7 +39,7 @@ func _read_input() -> void:
 			_silat.press(ACTIONS[action])
 
 
-## The QA bot answers each move a quarter second apart.
+## The QA bot matches each shown move a quarter second after it appears.
 func _play_bot(delta: float) -> void:
 	if _silat.get_state() != SilatController.STATE_INPUT:
 		_bot_wait = BOT_DELAY_SEC
@@ -47,18 +47,26 @@ func _play_bot(delta: float) -> void:
 	_bot_wait -= delta
 	if _bot_wait <= 0.0:
 		_bot_wait = BOT_DELAY_SEC
-		var snapshot := _silat.get_snapshot()
-		_silat.press(_silat.debug_get_sequence()[int(snapshot["input_index"])])
+		var move := _silat.get_current_move()
+		if move != &"":
+			_silat.press(move)
 
 
 func _on_fish_move(move: StringName) -> void:
 	_silat_world.show_move(move)
-	var idx := _step_counter % FISH_CALLS_ID.size()
-	_step_counter += 1
-	var tilt := -6.0 if idx % 2 == 0 else 6.0
-	_hud.show_callout(FISH_CALLS_ID[idx], FISH_CALLS_EN[idx], UiTokens.LAKE_500.lightened(0.42), 34, tilt, 0.34)
-	_hud.pulse_drama(0.28, UiTokens.LAKE_500)
-	AudioManager.play_sfx(&"box_glove_swing", -5.0)
+	var snap := _silat.get_snapshot()
+	var opening_move := int(snap.get("input_index", 0)) == 0
+	if opening_move:
+		# Clear any lingering fish-name intro banner the instant Round 1 begins
+		# so the fighters, IKUTI JURUS!, and comic callout never overlap it.
+		if int(snap.get("round", 0)) == 1 and _hud.get_banner_text() != "":
+			_hud.show_banner("", "", 0.0)
+		var idx := _step_counter % FISH_CALLS_ID.size()
+		_step_counter += 1
+		var tilt := -6.0 if idx % 2 == 0 else 6.0
+		_hud.show_callout(FISH_CALLS_ID[idx], FISH_CALLS_EN[idx], UiTokens.LAKE_500.lightened(0.42), 34, tilt, 0.36)
+		_hud.pulse_drama(0.28, UiTokens.LAKE_500)
+	AudioManager.play_sfx(&"box_glove_swing", -6.0)
 
 
 func _on_input(move: StringName, correct: bool) -> void:

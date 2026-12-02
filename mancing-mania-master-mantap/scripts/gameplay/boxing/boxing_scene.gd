@@ -59,6 +59,7 @@ func _ready() -> void:
 	# The ring stands on the lake bank, so the lake is what you hear.
 	AudioManager.set_ambience_state(&"lake")
 	AudioManager.set_music_state(&"boxing")
+	AudioManager.prewarm_sfx(AudioManager.BOXING_SFX_IDS)
 	_world.setup(_fish.id)
 	_start_round()
 

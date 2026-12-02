@@ -69,18 +69,32 @@ func build_content() -> void:
 	quit_button.pressed.connect(_on_quit_pressed)
 	footer.add_child(quit_button)
 
-	_settings = SettingsOverlay.new()
-	_settings.name = "PauseSettings"
-	_settings.language_changed.connect(_on_language_changed)
-	add_child(_settings)
-	_debug_menu = DebugMenuOverlay.new()
-	_debug_menu.name = "PauseDebugMenu"
-	_debug_menu.route_action_requested.connect(_on_debug_route_action)
-	_debug_menu.resume_action_requested.connect(_on_debug_resume_action)
-	add_child(_debug_menu)
-	_dialog = ModalDialog.new()
-	_dialog.name = "PauseDialog"
-	add_child(_dialog)
+
+func _ensure_settings() -> SettingsOverlay:
+	if _settings == null:
+		_settings = SettingsOverlay.new()
+		_settings.name = "PauseSettings"
+		_settings.language_changed.connect(_on_language_changed)
+		add_child(_settings)
+	return _settings
+
+
+func _ensure_debug_menu() -> DebugMenuOverlay:
+	if _debug_menu == null:
+		_debug_menu = DebugMenuOverlay.new()
+		_debug_menu.name = "PauseDebugMenu"
+		_debug_menu.route_action_requested.connect(_on_debug_route_action)
+		_debug_menu.resume_action_requested.connect(_on_debug_resume_action)
+		add_child(_debug_menu)
+	return _debug_menu
+
+
+func _ensure_dialog() -> ModalDialog:
+	if _dialog == null:
+		_dialog = ModalDialog.new()
+		_dialog.name = "PauseDialog"
+		add_child(_dialog)
+	return _dialog
 
 
 ## Pauses the game and shows the menu. `focus_lost` adds the note shown after
@@ -88,6 +102,7 @@ func build_content() -> void:
 func open(focus_lost: bool = false) -> void:
 	if is_open():
 		return
+	_ensure_settings()
 	_notice.visible = focus_lost
 	_controls.visible = false
 	_debug_button.visible = DebugService.is_debug_tools_allowed()
@@ -123,12 +138,12 @@ func is_reloading_language() -> bool:
 
 func _on_settings_pressed() -> void:
 	if not _busy:
-		_settings.open()
+		_ensure_settings().open()
 
 
 func _on_debug_pressed() -> void:
 	if not _busy and DebugService.is_debug_tools_allowed():
-		_debug_menu.open()
+		_ensure_debug_menu().open()
 
 
 func _on_debug_route_action(action: Callable) -> void:
@@ -138,7 +153,8 @@ func _on_debug_route_action(action: Callable) -> void:
 	# Reuse the language-reload guard while routing so scenes like Dance do not
 	# restart their song when PauseOverlay closes right before a scene change.
 	_reloading_language = true
-	_debug_menu.hide_overlay()
+	if _debug_menu != null:
+		_debug_menu.hide_overlay()
 	hide_overlay()
 	AudioManager.set_paused(false)
 	get_tree().paused = false
@@ -151,7 +167,8 @@ func _on_debug_resume_action(action: Callable) -> void:
 	if _busy or not DebugService.is_debug_tools_allowed():
 		return
 	_busy = true
-	_debug_menu.hide_overlay()
+	if _debug_menu != null:
+		_debug_menu.hide_overlay()
 	hide_overlay()
 	AudioManager.set_paused(false)
 	get_tree().paused = false
@@ -167,7 +184,8 @@ func _on_language_changed() -> void:
 	_busy = true
 	_reloading_language = true
 	SaveManager.flush_pending_autosave()
-	_settings.hide_overlay()
+	if _settings != null:
+		_settings.hide_overlay()
 	hide_overlay()
 	AudioManager.set_paused(false)
 	SceneRouter.reload_current_scene()
@@ -190,14 +208,15 @@ func _refresh_toggles() -> void:
 
 
 func get_dialog() -> ModalDialog:
-	return _dialog
+	return _ensure_dialog()
 
 
 func _on_quit_pressed() -> void:
 	if _busy:
 		return
 	_busy = true
-	var confirm := await _dialog.prompt(
+	var dialog := _ensure_dialog()
+	var confirm := await dialog.prompt(
 		TextDb.t(&"pause.quit_confirm.title"),
 		TextDb.t(&"pause.quit_confirm.body"),
 		[
@@ -211,7 +230,7 @@ func _on_quit_pressed() -> void:
 	var saved := SaveManager.save_game(&"quit_to_menu")
 	if not saved or SaveManager.has_unsaved_changes():
 		# Leaving now could lose progress: say so before doing it (GDD 176.8).
-		var choice := await _dialog.prompt(
+		var choice := await dialog.prompt(
 			TextDb.t(&"pause.quit_unsaved.title"),
 			TextDb.t(&"pause.quit_unsaved.body"),
 			[

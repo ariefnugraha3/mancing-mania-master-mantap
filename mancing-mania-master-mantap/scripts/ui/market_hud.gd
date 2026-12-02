@@ -51,6 +51,7 @@ const CASH_COUNT_SEC := 0.45
 
 var _tab_buttons: Dictionary[StringName, GameButton] = {}
 var _panels: Dictionary[StringName, MarketPanel] = {}
+var _dirty_tabs: Dictionary[StringName, bool] = {}
 var _current_tab: StringName = TAB_SELL
 var _cash_chip: PanelContainer
 var _cash_label: Label
@@ -67,6 +68,8 @@ func _ready() -> void:
 		TAB_SELL: sell_panel, TAB_UPGRADES: upgrade_panel, TAB_DEBT: debt_panel,
 		TAB_FISH_BOOK: fish_book_panel, TAB_RECORDS: records_panel,
 	}
+	for id: StringName in _panels:
+		_dirty_tabs[id] = true
 	_tab_buttons = {
 		TAB_SELL: $SafeRoot/TabBar/SellTabButton as GameButton,
 		TAB_UPGRADES: $SafeRoot/TabBar/UpgradeTabButton as GameButton,
@@ -118,7 +121,9 @@ func select_tab(tab_id: StringName, announce: bool = true) -> void:
 	for id: StringName in _panels:
 		_panels[id].visible = id == tab_id
 	_refresh_tab_styles()
-	_panels[tab_id].refresh()
+	if _dirty_tabs.get(tab_id, true):
+		_panels[tab_id].refresh()
+		_dirty_tabs[tab_id] = false
 	_panels[tab_id].scroll_to_top()
 	if is_node_ready():
 		_layout.call_deferred()
@@ -134,10 +139,14 @@ func get_tab_button(tab_id: StringName) -> GameButton:
 	return _tab_buttons.get(tab_id)
 
 
-## Re-reads the game state on every page.
+## Marks every page dirty and immediately refreshes the open page; hidden pages
+## refresh lazily when their tab is opened.
 func refresh_pages() -> void:
 	for tab_id: StringName in _panels:
-		_panels[tab_id].refresh()
+		_dirty_tabs[tab_id] = true
+	if _panels.has(_current_tab):
+		_panels[_current_tab].refresh()
+		_dirty_tabs[_current_tab] = false
 
 
 ## One line of guidance over the scene. With `seconds` at 0 it stays until it

@@ -112,12 +112,15 @@ func _ready() -> void:
 	_quiet(self)
 	resized.connect(_layout)
 	_layout()
+	set_process(false)
 
 
 func _process(delta: float) -> void:
-	if _call.visible:
-		_call_seconds += delta
-		_call.set_seconds(_call_seconds)
+	if not _call.visible:
+		set_process(false)
+		return
+	_call_seconds += delta
+	_call.set_seconds(_call_seconds)
 
 
 # --- What the story shows --------------------------------------------------------
@@ -135,6 +138,7 @@ func get_contact() -> StringName:
 func open_thread(contact: StringName, display_name: String) -> void:
 	visible = true
 	_call.visible = false
+	set_process(false)
 	if contact == _contact:
 		return
 	_contact = contact
@@ -173,11 +177,13 @@ func show_call(contact: StringName, display_name: String) -> void:
 	_call_seconds = 0.0
 	_call.set_seconds(0.0)
 	_call.visible = true
+	set_process(true)
 
 
 func close() -> void:
 	visible = false
 	_call.visible = false
+	set_process(false)
 	_contact = &""
 	_last_kind = ""
 	_clear_list()
@@ -779,6 +785,7 @@ class CallView extends Control:
 	var _kind: Label
 	var _avatar: Avatar
 	var _clock := 0.0
+	var _last_whole := -1
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -795,12 +802,16 @@ class CallView extends Control:
 		_name.text = display_name
 		_avatar.setup(display_name, colour, icon_id)
 		_clock = 0.0
+		_last_whole = -1
 
 	func set_seconds(seconds: float) -> void:
 		var whole := int(seconds)
-		_timer.text = "%02d:%02d" % [whole / 60, whole % 60]
+		if whole != _last_whole:
+			_last_whole = whole
+			_timer.text = "%02d:%02d" % [whole / 60, whole % 60]
 		_clock = seconds
-		queue_redraw()
+		if not bool(GameState.get_setting(&"reduced_motion")):
+			queue_redraw()
 
 	func _make_label(font_size: int, colour: Color, font: Font) -> Label:
 		var label := Label.new()

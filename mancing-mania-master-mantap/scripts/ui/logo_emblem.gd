@@ -20,6 +20,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(diameter, diameter)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wiggle = not bool(GameState.get_setting(&"reduced_motion"))
+	set_process(_wiggle)
 
 
 func _process(delta: float) -> void:

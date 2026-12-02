@@ -333,12 +333,13 @@ func _build_particle_pools() -> void:
 	spark_mesh.radial_segments = 6
 	spark_mesh.rings = 3
 	var spark_mat := DioramaStyle.unshaded_transparent(Color.WHITE, true)
+	var spark_amount := maxi(5, roundi(8.0 * _particle_scale))
 	for index: int in 2:
 		var p := CPUParticles3D.new()
 		p.name = "SparkPool%d" % index
 		p.mesh = spark_mesh
 		p.material_override = spark_mat
-		p.amount = maxi(4, roundi(10.0 * _particle_scale))
+		p.amount = spark_amount
 		p.one_shot = true
 		p.emitting = false
 		p.explosiveness = 0.94
@@ -366,13 +367,14 @@ func _build_particle_pools() -> void:
 		colors.append(CONFETTI_COLORS[index])
 	ramp.offsets = stops
 	ramp.colors = colors
+	var confetti_amount := maxi(6, roundi(14.0 * _particle_scale))
 	for index: int in 2:
 		var c := CPUParticles3D.new()
 		c.name = "ConfettiPool%d" % index
 		c.mesh = confetti_mesh
 		c.material_override = confetti_mat
 		c.color_initial_ramp = ramp
-		c.amount = maxi(6, roundi(16.0 * _particle_scale))
+		c.amount = confetti_amount
 		c.one_shot = true
 		c.emitting = false
 		c.explosiveness = 0.9
@@ -391,11 +393,31 @@ func _build_particle_pools() -> void:
 		_fx_root.add_child(c)
 		_confetti_pool.append(c)
 
-	# Warm up particle shaders off-screen during PHASE_PREPARING so the very first
-	# hit never stalls the GPU on mobile Compatibility renderer.
-	if DisplayServer.get_name() != "headless" and not _reduced():
-		_spark_pool[0].emitting = true
-		_confetti_pool[0].emitting = true
+
+## Emits microscopic in-frustum bursts during PHASE_PREPARING so OpenGL ES 3 on
+## mobile GPUs compiles and links both particle shaders before note 1 arrives.
+## (Particles parked at y = -100 were frustum-culled and never compiled early!)
+func begin_warmup() -> void:
+	if DisplayServer.get_name() == "headless" or _reduced():
+		return
+	var in_view := _darto_base.origin + Vector3(0.0, 0.45, 0.0)
+	for pool: Array[CPUParticles3D] in [_spark_pool, _confetti_pool]:
+		if pool.is_empty():
+			continue
+		var p: CPUParticles3D = pool[0]
+		p.position = in_view
+		p.scale = Vector3(0.001, 0.001, 0.001)
+		p.restart()
+		p.emitting = true
+
+
+## Clears warmup particles and restores full scale before the song starts.
+func end_warmup() -> void:
+	for pool: Array[CPUParticles3D] in [_spark_pool, _confetti_pool]:
+		for p: CPUParticles3D in pool:
+			p.emitting = false
+			p.scale = Vector3.ONE
+			p.position = Vector3(0.0, -100.0, 0.0)
 
 
 func _hop_darto(height: float, duration: float) -> void:
@@ -423,28 +445,26 @@ func _spin_darto(direction: float) -> void:
 	_darto_spin_tween.tween_callback(func() -> void: _darto_spin = 0.0)
 
 
-func _burst_sparks(at: Vector3, color: Color, amount: int) -> void:
+func _burst_sparks(at: Vector3, color: Color, _amount: int) -> void:
 	if _spark_pool.is_empty():
 		return
 	var particles := _spark_pool[_next_spark]
 	_next_spark = (_next_spark + 1) % _spark_pool.size()
-	var count := maxi(4, roundi(float(amount) * _particle_scale))
-	if particles.amount != count:
-		particles.amount = count
+	# Never mutate `particles.amount` mid-song: changing it destroys and
+	# reallocates the MultiMesh GPU buffer on the hit frame.
+	particles.scale = Vector3.ONE
 	particles.color = Color(color, 0.92)
 	particles.global_position = at
 	particles.restart()
 	particles.emitting = true
 
 
-func _burst_confetti(at: Vector3, amount: int) -> void:
+func _burst_confetti(at: Vector3, _amount: int) -> void:
 	if _confetti_pool.is_empty():
 		return
 	var particles := _confetti_pool[_next_confetti]
 	_next_confetti = (_next_confetti + 1) % _confetti_pool.size()
-	var count := maxi(5, roundi(float(amount) * _particle_scale))
-	if particles.amount != count:
-		particles.amount = count
+	particles.scale = Vector3.ONE
 	particles.global_position = at
 	particles.restart()
 	particles.emitting = true

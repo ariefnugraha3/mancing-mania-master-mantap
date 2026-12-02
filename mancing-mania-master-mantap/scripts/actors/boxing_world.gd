@@ -45,11 +45,16 @@ var _finished: bool = false
 var _freeze_left: float = 0.0
 var _sparks: Array[MeshInstance3D] = []
 var _spark_ages: Array[float] = []
+var _particle_pool: Array[CPUParticles3D] = []
+var _next_particle: int = 0
 var _darto_offset: Vector3 = Vector3.ZERO
 var _fish_offset: Vector3 = Vector3.ZERO
 var _darto_offset_tween: Tween
 var _fish_offset_tween: Tween
 var _mat_tween: Tween
+
+static var _dizzy_star_mesh: BoxMesh
+static var _dizzy_star_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -79,8 +84,10 @@ func _ready() -> void:
 	for index: int in 4:
 		_sparks.append(_make_spark())
 		_spark_ages.append(SPARK_SEC)
+	_build_particle_pool()
 	_camera.set_hud_insets(HUD_INSETS)
 	_camera.frame_marker(markers.get_node("CameraFocus") as Node3D)
+	_warmup_particles()
 
 
 func _process(delta: float) -> void:
@@ -368,18 +375,20 @@ func _thump_mat(amount: float) -> void:
 ## Three cartoon golden stars orbiting above the knocked-out fighter's head!
 func _spawn_dizzy_halo(centre: Vector3) -> void:
 	_clear_dizzy_halo()
+	if _dizzy_star_mesh == null:
+		_dizzy_star_mesh = BoxMesh.new()
+		_dizzy_star_mesh.size = Vector3(0.055, 0.055, 0.055)
+	if _dizzy_star_mat == null:
+		_dizzy_star_mat = DioramaStyle.unshaded_transparent(UiTokens.SUN_500, false)
 	_dizzy_halo = Node3D.new()
 	_dizzy_halo.name = "DizzyHalo"
 	_fx_root.add_child(_dizzy_halo)
 	_dizzy_halo.global_position = centre
-	var star_mesh := BoxMesh.new()
-	star_mesh.size = Vector3(0.055, 0.055, 0.055)
-	var mat := DioramaStyle.unshaded_transparent(UiTokens.SUN_500, false)
 	for index: int in 3:
 		var angle := TAU * float(index) / 3.0
 		var star := MeshInstance3D.new()
-		star.mesh = star_mesh
-		star.material_override = mat
+		star.mesh = _dizzy_star_mesh
+		star.material_override = _dizzy_star_mat
 		star.position = Vector3(cos(angle) * 0.20, sin(angle * 2.0) * 0.03, sin(angle) * 0.20)
 		star.rotation_degrees = Vector3(45.0, 45.0, 45.0)
 		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -392,38 +401,66 @@ func _clear_dizzy_halo() -> void:
 	_dizzy_halo = null
 
 
-func _burst_particles(at: Vector3, color: Color, amount: int, speed: float) -> void:
-	if GameState.get_setting(&"reduced_flash"):
-		return
+func _build_particle_pool() -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.022
 	mesh.height = 0.044
 	mesh.radial_segments = 6
 	mesh.rings = 3
-	var mat := DioramaStyle.unshaded_transparent(Color(color, 0.94), false)
-	var particles := CPUParticles3D.new()
-	particles.mesh = mesh
-	particles.material_override = mat
-	particles.amount = amount
-	particles.one_shot = true
-	particles.explosiveness = 0.95
-	particles.lifetime = 0.45
-	particles.direction = Vector3.UP
-	particles.spread = 80.0
+	var mat := DioramaStyle.unshaded_transparent(Color.WHITE, true)
+	var pool_amount := maxi(5, roundi(10.0 * DisplaySettings.particle_scale()))
+	for index: int in 3:
+		var particles := CPUParticles3D.new()
+		particles.name = "HitPool%d" % index
+		particles.mesh = mesh
+		particles.material_override = mat
+		particles.amount = pool_amount
+		particles.one_shot = true
+		particles.emitting = false
+		particles.explosiveness = 0.95
+		particles.lifetime = 0.45
+		particles.direction = Vector3.UP
+		particles.spread = 80.0
+		particles.initial_velocity_min = 1.2
+		particles.initial_velocity_max = 2.4
+		particles.gravity = Vector3(0.0, -7.2, 0.0)
+		particles.scale_amount_min = 0.65
+		particles.scale_amount_max = 1.4
+		particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		particles.position = Vector3(0.0, -100.0, 0.0)
+		_fx_root.add_child(particles)
+		_particle_pool.append(particles)
+
+
+func _warmup_particles() -> void:
+	if _particle_pool.is_empty() or DisplayServer.get_name() == "headless" or _reduced():
+		return
+	var p := _particle_pool[0]
+	p.global_position = (_darto_base.origin + _fish_base.origin) * 0.5 + Vector3.UP * 0.5
+	p.scale = Vector3(0.001, 0.001, 0.001)
+	p.restart()
+	p.emitting = true
+	var tw := create_tween()
+	tw.tween_interval(0.08)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(p) and p.scale.x < 0.01:
+			p.emitting = false
+			p.scale = Vector3.ONE
+			p.position = Vector3(0.0, -100.0, 0.0))
+
+
+func _burst_particles(at: Vector3, color: Color, _amount: int, speed: float) -> void:
+	if GameState.get_setting(&"reduced_flash") or _particle_pool.is_empty():
+		return
+	var particles := _particle_pool[_next_particle]
+	_next_particle = (_next_particle + 1) % _particle_pool.size()
+	particles.scale = Vector3.ONE
+	particles.color = Color(color, 0.94)
 	particles.initial_velocity_min = speed * 0.55
 	particles.initial_velocity_max = speed
-	particles.gravity = Vector3(0.0, -7.2, 0.0)
-	particles.scale_amount_min = 0.65
-	particles.scale_amount_max = 1.4
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fx_root.add_child(particles)
 	particles.global_position = at
+	particles.restart()
 	particles.emitting = true
-	var cleanup := create_tween()
-	cleanup.tween_interval(0.65)
-	cleanup.tween_callback(func() -> void:
-		if is_instance_valid(particles):
-			particles.queue_free())
 
 
 ## A small flat burst where a punch landed. It is a shape and a size change,

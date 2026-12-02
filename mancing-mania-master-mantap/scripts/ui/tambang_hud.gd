@@ -13,6 +13,8 @@ var _timer_label: Label
 var _timer_urgent: bool = false
 var _warning: Label
 var _pull: GameButton
+var _last_timer_sec: int = -1
+var _last_warning_text: String = ""
 
 
 func _build() -> void:
@@ -47,14 +49,21 @@ func refresh(snapshot: Dictionary) -> void:
 	_meter.perfect_share = TambangController.PERFECT_SHARE
 	_meter.dimmed = bool(snapshot["stunned"]) or bool(snapshot["zone_spent"])
 	var running: bool = snapshot["state"] == TambangController.STATE_PULL
-	_timer_label.text = TextDb.tf(&"boxing.hud.timer", {"seconds": ceili(float(snapshot["time_left"]))})
+	var sec := ceili(float(snapshot["time_left"]))
+	if sec != _last_timer_sec:
+		_last_timer_sec = sec
+		_timer_label.text = TextDb.tf(&"boxing.hud.timer", {"seconds": sec})
 	var urgent := running and float(snapshot["time_left"]) <= LOW_TIME_SEC
 	if urgent != _timer_urgent:
 		_timer_urgent = urgent
 		_timer_chip.add_theme_stylebox_override(&"panel", HudChip.timer_style(urgent))
 	var warning: bool = snapshot["heave_warning"] or snapshot["heaving"]
 	_warning.visible = warning
-	_warning.text = TextDb.t(&"tambang.heave" if snapshot["heaving"] else &"tambang.heave_warning")
+	if warning:
+		var warn_text := TextDb.t(&"tambang.heave" if snapshot["heaving"] else &"tambang.heave_warning")
+		if warn_text != _last_warning_text:
+			_last_warning_text = warn_text
+			_warning.text = warn_text
 	_pull.disabled = not running
 
 

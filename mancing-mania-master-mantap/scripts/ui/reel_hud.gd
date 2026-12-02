@@ -33,10 +33,14 @@ var _held: bool = false
 var _home: Vector2 = Vector2.ZERO
 var _clock: float = 0.0
 var _shake_phase: float = 0.0
+var _marker_box: StyleBoxFlat
+var _marker_arrow: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker_box = UiSkin.rounded(UiTokens.CREAM_50, 7, UiTokens.hud_border(3))
+	_marker_arrow.resize(3)
 	var track := UiSkin.well(Color(UiTokens.CREAM_100, 0.94), 18, 0.0)
 	track.set_border_width_all(UiTokens.hud_border(3))
 	track.border_width_top = UiTokens.hud_border(5)
@@ -124,6 +128,7 @@ func hide_reel() -> void:
 
 func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 	_clock += delta
+	var held_changed := held != _held
 	_held = held
 	_marker_value = reel.marker
 	var track_x := _track.position.x
@@ -133,7 +138,8 @@ func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 	_zone.position = Vector2(track_x + 4.0, top + (1.0 - reel.zone_center - reel.zone_half_width) * _track_height)
 	_zone.size = Vector2(TRACK_WIDTH - 8.0, zone_height)
 	_marker.position = Vector2(track_x - 14.0, top + (1.0 - reel.marker) * _track_height - _marker.size.y * 0.5)
-	_marker.queue_redraw()
+	if held_changed:
+		_marker.queue_redraw()
 
 	var stress_ratio := clampf(reel.get_stress_ratio(), 0.0, 1.0)
 	_landing.value = reel.get_landing_ratio()
@@ -184,14 +190,19 @@ func _apply_shake(band: int, stress_ratio: float, held: bool, delta: float) -> v
 func _draw_marker() -> void:
 	var size := _marker.size
 	var middle := size.y * 0.5
-	var fill := UiTokens.SUN_500 if _held else UiTokens.CREAM_50
+	var border := UiTokens.hud_border(3)
+	_marker_box.bg_color = UiTokens.SUN_500 if _held else UiTokens.CREAM_50
+	_marker_box.set_border_width_all(border)
 	var bar := Rect2(12.0, middle - 5.0, size.x - 24.0, 10.0)
-	_marker.draw_style_box(UiSkin.rounded(fill, 7, UiTokens.hud_border(3)), bar.grow(float(UiTokens.hud_border(2))))
-	for side: float in [0.0, 1.0]:
+	_marker.draw_style_box(_marker_box, bar.grow(float(UiTokens.hud_border(2))))
+	for side_idx: int in 2:
+		var side := float(side_idx)
 		var tip_x := lerpf(12.0, size.x - 12.0, side)
 		var back_x := lerpf(0.0, size.x, side)
-		var arrow := PackedVector2Array([Vector2(tip_x, middle), Vector2(back_x, middle - 9.0), Vector2(back_x, middle + 9.0)])
-		_marker.draw_colored_polygon(arrow, UiTokens.INK_900)
+		_marker_arrow[0] = Vector2(tip_x, middle)
+		_marker_arrow[1] = Vector2(back_x, middle - 9.0)
+		_marker_arrow[2] = Vector2(back_x, middle + 9.0)
+		_marker.draw_colored_polygon(_marker_arrow, UiTokens.INK_900)
 
 
 func _style_outlined(label: Label, font_size: int) -> void:

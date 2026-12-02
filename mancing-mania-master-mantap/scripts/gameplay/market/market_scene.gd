@@ -71,6 +71,7 @@ func _ready() -> void:
 		StoryDirector.begin_market_visit()
 	AudioManager.set_ambience_state(&"market")
 	AudioManager.set_music_state(&"market")
+	AudioManager.prewarm_sfx(AudioManager.MARKET_SFX_IDS)
 	_refresh()
 	if preserve_visit and reload_ctx.has("market_tab"):
 		_hud.select_tab(StringName(reload_ctx["market_tab"]), false)
@@ -153,7 +154,7 @@ func _update_tutorial_hint() -> void:
 
 
 func _on_tab_changed(_tab_id: StringName) -> void:
-	_refresh()
+	_update_tutorial_hint()
 
 
 func _on_receipt_pay_debt() -> void:

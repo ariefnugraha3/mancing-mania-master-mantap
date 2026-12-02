@@ -49,6 +49,7 @@ var _callout_left: float = 0.0
 var _callout_tween: Tween
 var _player_shake_tween: Tween
 var _fish_shake_tween: Tween
+var _last_timer_text: String = ""
 
 
 func _ready() -> void:
@@ -102,7 +103,10 @@ func refresh(snapshot: Dictionary, delta: float) -> void:
 
 	var sudden: bool = snapshot["sudden_death"]
 	var seconds := ceili(float(snapshot["time_left"]))
-	_timer_label.text = TextDb.t(&"boxing.hud.sudden_death") if sudden else TextDb.tf(&"boxing.hud.timer", {"seconds": seconds})
+	var timer_text := TextDb.t(&"boxing.hud.sudden_death") if sudden else TextDb.tf(&"boxing.hud.timer", {"seconds": seconds})
+	if timer_text != _last_timer_text:
+		_last_timer_text = timer_text
+		_timer_label.text = timer_text
 	# The last seconds are marked by a heavier frame as well as a colour.
 	var urgent := sudden or float(snapshot["time_left"]) <= LOW_TIME_SEC
 	if urgent != _timer_urgent:

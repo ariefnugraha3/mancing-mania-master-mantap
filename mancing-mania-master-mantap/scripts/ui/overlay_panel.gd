@@ -154,7 +154,7 @@ func make_button(text: String, type_variation: StringName = &"") -> GameButton:
 ## Sizes the panel for the current screen: no wider than the safe area, and
 ## the body scrolls instead of letting the panel grow past the screen height.
 func fit_to_screen() -> void:
-	if _panel == null:
+	if _panel == null or not visible:
 		return
 	var safe := Rect2(PlatformService.get_safe_rect())
 	var margin := float(SCREEN_MARGIN_TABLET if PlatformService.is_tablet() else SCREEN_MARGIN)

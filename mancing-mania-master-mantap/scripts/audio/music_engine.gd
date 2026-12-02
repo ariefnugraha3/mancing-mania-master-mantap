@@ -141,8 +141,9 @@ func _process(delta: float) -> void:
 	if _active_style == &"":
 		return
 	if _loop_player.playing:
-		_level = move_toward(_level, 1.0, delta / FADE_SEC)
-		_apply_level()
+		if _level < 1.0:
+			_level = move_toward(_level, 1.0, delta / FADE_SEC)
+			_apply_level()
 		return
 	if _loop_player.stream != null:
 		# A take that plays once has ended: quiet, then the next take.
@@ -168,6 +169,8 @@ func _process(delta: float) -> void:
 
 func set_state(state: StringName) -> void:
 	_state = state
+	if state != &"dance" and _song_player != null and not _song_player.playing and _song_job == null and _song_player.stream != null:
+		release_song()
 	var style: StringName = STATE_STYLES.get(state, &"")
 	if style == &"":
 		return
@@ -208,6 +211,12 @@ func uses_threads() -> bool:
 func prepare_song(schedule: Dictionary) -> void:
 	stop_song()
 	_drop_song_job()
+	# Yield any non-urgent background prefetch so the song prepares and plays
+	# with zero worker-thread contention.
+	if _piece_job != null and not _piece_urgent:
+		var paused_key := _piece_key
+		_drop_piece_job()
+		_queue.push_back(paused_key)
 	_song_schedule = schedule
 	_song_ready = false
 	_song_job = MusicRenderer.new()
@@ -227,6 +236,12 @@ func get_song_progress() -> float:
 func play_song(from_sec: float = 0.0) -> void:
 	if not _song_ready:
 		return
+	# Cut any fading background loop immediately so Dance has the audio mixer to itself.
+	if _loop_player.playing:
+		_loop_player.stop()
+	_loop_player.stream = null
+	_active_style = &""
+	_level = 0.0
 	_last_song_time = from_sec
 	_song_player.play(from_sec)
 
@@ -234,6 +249,20 @@ func play_song(from_sec: float = 0.0) -> void:
 func stop_song() -> void:
 	_song_player.stop()
 	_last_song_time = 0.0
+
+
+## Frees the rendered song PCM stream (called when leaving Dance so the ~2.6 MB
+## audio buffer is not retained in RAM during other scenes).
+func release_song() -> void:
+	stop_song()
+	_drop_song_job()
+	_song_player.stream = null
+	_song_ready = false
+	_song_schedule = {}
+
+
+func is_song_preparing() -> bool:
+	return _song_job != null and not _song_ready
 
 
 func is_song_playing() -> bool:
@@ -330,8 +359,9 @@ func _evict() -> void:
 	if _active_style != &"":
 		keep.append(_piece_key_of(_active_style, _take_of(_active_style)))
 		keep.append(_next_take_key(_active_style))
+	var limit := 3 if DisplaySettings.runs_on_phone() else MAX_PIECES
 	var index := 0
-	while _pieces.size() > MAX_PIECES and index < _lru.size():
+	while _pieces.size() > limit and index < _lru.size():
 		var key := _lru[index]
 		if keep.has(key) or (_loop_player.stream != null and _pieces[key] == _loop_player.stream):
 			index += 1
@@ -354,7 +384,9 @@ func _service_jobs() -> void:
 			_song_job = null
 		elif not _use_threads:
 			return
-	if _piece_job == null and not _queue.is_empty():
+	# Never start background piece prefetch renders while a latency-sensitive
+	# Dance song is preparing or actively playing.
+	if _piece_job == null and not _queue.is_empty() and _song_job == null and not _song_player.playing:
 		var next_key: StringName = _queue.pop_front()
 		_start_piece(next_key, _urgent_keys.has(next_key))
 		_urgent_keys.erase(next_key)

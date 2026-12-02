@@ -449,3 +449,45 @@ func test_koplo_band_leaves_the_chart_alone() -> bool:
 			lanes += 1
 	check(lanes > 0, "the lane hints are all there (%d)" % lanes)
 	return true
+
+
+func test_dance_warmup_keeps_particle_buffers_fixed_and_resets_hud() -> bool:
+	var scene: Node = (load("res://scenes/dance/dance.tscn") as PackedScene).instantiate()
+	GameState.current_fish = &"catfish_bruiser"
+	tree.root.add_child(scene)
+	await wait_frames(4)
+	var world := scene.get_node("World") as DanceWorld
+	var hud := scene.get_node("DanceCanvas") as DanceHud
+	var spark_pool: Array = world.get(&"_spark_pool")
+	var confetti_pool: Array = world.get(&"_confetti_pool")
+	check(spark_pool.size() >= 2 and confetti_pool.size() >= 2, "particle pools pre-allocated")
+	var spark_amount: int = (spark_pool[0] as CPUParticles3D).amount
+	var confetti_amount: int = (confetti_pool[0] as CPUParticles3D).amount
+
+	# Hitting varied judgments/combos never mutates particle buffer sizes mid-song.
+	world.end_warmup()
+	world.show_player_note(DanceController.PERFECT, 0, 1)
+	world.show_player_note(DanceController.GREAT, 1, 2)
+	world.show_player_note(DanceController.PERFECT, 2, 5)
+	world.show_player_note(DanceController.PERFECT, 3, 10)
+	world.show_fish_note(DanceController.PERFECT)
+	world.show_fish_note(DanceController.GREAT)
+	for p: CPUParticles3D in spark_pool:
+		check_eq(p.amount, spark_amount, "spark pool keeps constant buffer amount (no GPU reallocation)")
+		check(p.scale.is_equal_approx(Vector3.ONE), "active spark pool uses full scale")
+	for c: CPUParticles3D in confetti_pool:
+		check_eq(c.amount, confetti_amount, "confetti pool keeps constant buffer amount (no GPU reallocation)")
+		check(c.scale.is_equal_approx(Vector3.ONE), "active confetti pool uses full scale")
+
+	# HUD warmup cleans back to hidden judgment and zero score before song start.
+	hud.begin_warmup()
+	hud.end_warmup()
+	var judgment_label := hud.get_node("SafeRoot/JudgmentLabel") as Label
+	check(not judgment_label.visible and is_equal_approx(judgment_label.modulate.a, 1.0), "HUD warmup resets judgment cleanly")
+	var player_score := hud.get_node("SafeRoot/ScoreWidget/Row/Player/Score") as Label
+	check_eq(player_score.text, "0", "HUD warmup resets score text to 0")
+
+	AudioManager.stop_music()
+	scene.queue_free()
+	await wait_frames(2)
+	return true

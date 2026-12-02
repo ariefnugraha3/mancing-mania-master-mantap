@@ -16,14 +16,20 @@ const ICON_FISH := &"ui_icon_fish"
 
 @export var icon_id: StringName = ICON_CASH:
 	set(value):
+		if icon_id == value:
+			return
 		icon_id = value
 		queue_redraw()
 @export var tint: Color = Color.WHITE:
 	set(value):
+		if tint == value:
+			return
 		tint = value
 		queue_redraw()
 @export var icon_size: float = 28.0:
 	set(value):
+		if is_equal_approx(icon_size, value):
+			return
 		icon_size = value
 		custom_minimum_size = Vector2(value, value)
 		queue_redraw()

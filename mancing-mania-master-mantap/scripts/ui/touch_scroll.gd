@@ -34,18 +34,35 @@ static func should_pass(control: Control) -> bool:
 
 
 func _enter_tree() -> void:
-	get_tree().node_added.connect(_on_node_added)
-	for node: Node in _scroll.find_children("*", "Control", true, false):
-		_pass(node as Control)
+	if _scroll != null:
+		_attach_subtree(_scroll)
 
 
 func _exit_tree() -> void:
-	get_tree().node_added.disconnect(_on_node_added)
+	if _scroll != null and is_instance_valid(_scroll):
+		_detach_subtree(_scroll)
 
 
-func _on_node_added(node: Node) -> void:
-	if node is Control and _scroll.is_ancestor_of(node) and _scroll.get_v_scroll_bar() != node and _scroll.get_h_scroll_bar() != node:
+func _attach_subtree(node: Node) -> void:
+	if node == self:
+		return
+	if node != _scroll and node is Control and node != _scroll.get_v_scroll_bar() and node != _scroll.get_h_scroll_bar():
 		_pass(node as Control)
+	if not node.child_entered_tree.is_connected(_on_child_entered):
+		node.child_entered_tree.connect(_on_child_entered)
+	for child: Node in node.get_children():
+		_attach_subtree(child)
+
+
+func _detach_subtree(node: Node) -> void:
+	if node.child_entered_tree.is_connected(_on_child_entered):
+		node.child_entered_tree.disconnect(_on_child_entered)
+	for child: Node in node.get_children():
+		_detach_subtree(child)
+
+
+func _on_child_entered(node: Node) -> void:
+	_attach_subtree(node)
 
 
 static func _pass(control: Control) -> void:

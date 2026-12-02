@@ -50,6 +50,15 @@ var _drama_pulse: float = 0.0
 var _drama_color: Color = UiTokens.SUN_500
 var _fx_clock: float = 0.0
 var _last_countdown: String = ""
+var _last_tell_text: String = ""
+var _tell_fitted: bool = false
+var _last_charm_charges: int = -1
+var _speed_pts: PackedVector2Array
+var _speed_cols: PackedColorArray
+var _speed_indices: PackedInt32Array
+var _speed_last_tick: int = -1
+var _speed_last_intensity: float = -1.0
+var _speed_last_color: Color = Color.TRANSPARENT
 
 
 func _ready() -> void:
@@ -101,51 +110,65 @@ func _process(delta: float) -> void:
 	var wanted := 0.0 if reduced else clampf(_drama_target + _drama_pulse, 0.0, 1.0)
 	_drama_intensity = lerpf(_drama_intensity, wanted, minf(dt * 10.0, 1.0))
 	if _speed_lines != null:
-		_speed_lines.visible = _drama_intensity > 0.03
-		if _speed_lines.visible:
-			_speed_lines.queue_redraw()
+		var was_visible := _speed_lines.visible
+		var now_visible := _drama_intensity > 0.03
+		_speed_lines.visible = now_visible
+		if now_visible:
+			var tick := int(floorf(_fx_clock * 20.0))
+			if not was_visible or tick != _speed_last_tick or absf(_drama_intensity - _speed_last_intensity) > 0.015 or _drama_color != _speed_last_color:
+				_speed_lines.queue_redraw()
 
 
 func refresh(snapshot: Dictionary) -> void:
 	var counting: bool = snapshot["state"] == SuwitController.STATE_COUNTDOWN
 	_countdown.visible = counting
-	var cd_text := str(ceili(float(snapshot["countdown_left"])))
-	_countdown.text = cd_text
-	if counting and cd_text != _last_countdown:
-		_last_countdown = cd_text
-		if not bool(GameState.get_setting(&"reduced_motion")):
-			_countdown.pivot_offset = _countdown.size * 0.5
-			_countdown.scale = Vector2.ONE * 1.38
-			var tw := create_tween()
-			tw.tween_property(_countdown, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	elif not counting:
-		_last_countdown = ""
-		_countdown.scale = Vector2.ONE
+	if counting:
+		var cd_text := str(ceili(float(snapshot["countdown_left"])))
+		if cd_text != _last_countdown:
+			_last_countdown = cd_text
+			_countdown.text = cd_text
+			if not bool(GameState.get_setting(&"reduced_motion")):
+				_countdown.pivot_offset = _countdown.size * 0.5
+				_countdown.scale = Vector2.ONE * 1.38
+				var tw := create_tween()
+				tw.tween_property(_countdown, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		if _last_countdown != "":
+			_last_countdown = ""
+		if _countdown.scale != Vector2.ONE:
+			_countdown.scale = Vector2.ONE
 	for index: int in _player_dots.size():
 		_style_dot(_player_dots[index], index < int(snapshot["player_wins"]), UiTokens.GRASS_500)
 		_style_dot(_fish_dots[index], index < int(snapshot["fish_wins"]), UiTokens.TERRACOTTA_500)
 	var charm_move: StringName = snapshot["charm_move"]
 	var tell: StringName = snapshot["tell"]
+	var tell_text := ""
 	if charm_move != &"":
 		_tell.visible = true
 		_tell_icon.move = charm_move
 		_tell_icon.highlighted = true
-		_tell_label.text = TextDb.tf(&"suwit.real_move", {"move": TextDb.t(StringName("suwit.move.%s" % charm_move))})
+		tell_text = TextDb.tf(&"suwit.real_move", {"move": TextDb.t(StringName("suwit.move.%s" % charm_move))})
 	elif tell != &"":
 		_tell.visible = true
 		_tell_icon.move = tell
 		_tell_icon.highlighted = false
-		_tell_label.text = TextDb.t(StringName("suwit.move.%s" % tell))
+		tell_text = TextDb.t(StringName("suwit.move.%s" % tell))
 	else:
 		_tell.visible = counting
 		_tell_icon.move = &""
-		_tell_label.text = TextDb.t(&"suwit.tell")
-	_fit_tell_text()
+		tell_text = TextDb.t(&"suwit.tell")
+	if not _tell_fitted or tell_text != _last_tell_text:
+		_tell_fitted = true
+		_last_tell_text = tell_text
+		_tell_label.text = tell_text
+		_fit_tell_text()
 	var picked: StringName = snapshot["player_move"]
 	for move: StringName in _buttons:
 		_buttons[move].disabled = not counting or (picked != &"" and picked != move)
 	var charges := int(snapshot["charm_charges"])
-	_charm.text = TextDb.tf(&"suwit.charm", {"count": charges}) if charges > 0 else TextDb.t(&"suwit.charm_none")
+	if charges != _last_charm_charges:
+		_last_charm_charges = charges
+		_charm.text = TextDb.tf(&"suwit.charm", {"count": charges}) if charges > 0 else TextDb.t(&"suwit.charm_none")
 	_charm.disabled = not counting or charges <= 0 or charm_move != &""
 
 
@@ -217,6 +240,16 @@ func show_callout(text_id: String, text_en: String, tint: Color = DioramaStyle.B
 
 
 func _build_cinematic_layers() -> void:
+	var vert_count := SPEED_LINE_COUNT * 3
+	_speed_pts = PackedVector2Array()
+	_speed_pts.resize(vert_count)
+	_speed_cols = PackedColorArray()
+	_speed_cols.resize(vert_count)
+	_speed_indices = PackedInt32Array()
+	_speed_indices.resize(vert_count)
+	for i: int in vert_count:
+		_speed_indices[i] = i
+
 	_speed_lines = Control.new()
 	_speed_lines.name = "SpeedLines"
 	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,25 +274,37 @@ func _draw_speed_lines() -> void:
 	var area := _speed_lines.size
 	if area.x <= 1.0 or area.y <= 1.0:
 		return
+	var tick_i := int(floorf(_fx_clock * 20.0))
+	_speed_last_tick = tick_i
+	_speed_last_intensity = _drama_intensity
+	_speed_last_color = _drama_color
 	var center := Vector2(area.x * 0.5, area.y * 0.36)
 	var outer_r := area.length() * 0.85
 	var inner_base := minf(area.x, area.y) * lerpf(0.44, 0.25, _drama_intensity)
 	var alpha := clampf(0.16 + _drama_intensity * 0.50, 0.0, 0.68)
-	var tick := floorf(_fx_clock * 20.0)
+	var tick := float(tick_i)
+	var half_base := lerpf(3.0, 9.0, _drama_intensity)
+	var inv_count := TAU / float(SPEED_LINE_COUNT)
 	for index: int in SPEED_LINE_COUNT:
-		var base_angle := TAU * float(index) / float(SPEED_LINE_COUNT)
+		var base_angle := float(index) * inv_count
 		var jitter := sin(float(index) * 3.17 + tick * 1.9) * 0.05
 		var angle := base_angle + jitter
 		var dir := Vector2(cos(angle), sin(angle))
 		var perp := Vector2(-dir.y, dir.x)
 		var inner_r := inner_base * (0.86 + 0.26 * fmod(sin(float(index) * 12.7 + tick) * 43758.5453, 1.0))
-		var half_w := lerpf(3.0, 9.0, _drama_intensity) * (0.65 + 0.45 * float(index % 2))
+		var half_w := half_base * (0.65 + 0.45 * float(index % 2))
 		var p_in := center + dir * inner_r
 		var p_out := center + dir * outer_r
-		var poly := PackedVector2Array([p_in, p_out + perp * half_w, p_out - perp * half_w])
+		var base_v := index * 3
+		_speed_pts[base_v] = p_in
+		_speed_pts[base_v + 1] = p_out + perp * half_w
+		_speed_pts[base_v + 2] = p_out - perp * half_w
 		var col := _drama_color if index % 3 == 0 else UiTokens.CREAM_50
 		col.a = alpha * (0.9 if index % 2 == 0 else 0.6)
-		_speed_lines.draw_colored_polygon(poly, col)
+		_speed_cols[base_v] = col
+		_speed_cols[base_v + 1] = col
+		_speed_cols[base_v + 2] = col
+	RenderingServer.canvas_item_add_triangle_array(_speed_lines.get_canvas_item(), _speed_indices, _speed_pts, _speed_cols)
 
 
 # --- Construction -----------------------------------------------------------
@@ -347,6 +392,8 @@ func _build_dots() -> void:
 ## A won point is a filled round dot with a thick border; an open one is a
 ## hollow ring. Filled versus hollow reads without the colours (GDD 189.5).
 func _style_dot(dot: Panel, filled: bool, color: Color) -> void:
+	if dot.has_meta(&"filled") and bool(dot.get_meta(&"filled")) == filled:
+		return
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(15)
 	box.border_color = UiTokens.INK_900 if filled else UiTokens.CREAM_50

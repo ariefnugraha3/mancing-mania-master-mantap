@@ -124,6 +124,7 @@ var _state: StringName = STATE_SILENCE
 var _players: Dictionary[StringName, AudioStreamPlayer] = {}
 var _base_db: Dictionary[StringName, float] = {}
 var _levels: Dictionary[StringName, float] = {}
+var _last_db: Dictionary[StringName, float] = {}
 var _jobs: Array[Dictionary] = []
 var _bird_streams: Array[AudioStreamWAV] = []
 var _bird_player: AudioStreamPlayer
@@ -165,7 +166,10 @@ func _process(delta: float) -> void:
 		if not player.playing and player.stream != null:
 			player.play()
 		var swell := sin(_clock * 0.23 + float(layer.hash() % 7)) * float(SWELL_DB.get(layer, 1.0))
-		player.volume_db = _base_db[layer] + linear_to_db(maxf(level, 0.001)) + swell - duck
+		var target_db := _base_db[layer] + linear_to_db(maxf(level, 0.001)) + swell - duck
+		if absf(target_db - float(_last_db.get(layer, -999.0))) > 0.02:
+			_last_db[layer] = target_db
+			player.volume_db = target_db
 
 	if BIRD_GAIN_DB.has(_state) and not _bird_streams.is_empty():
 		_bird_left -= delta
@@ -182,7 +186,7 @@ func set_state(state: StringName) -> void:
 		return
 	_state = state
 	_prepare(state)
-	if PREPARE_AFTER.has(state):
+	if PREPARE_AFTER.has(state) and not DisplaySettings.runs_on_phone():
 		_prepare(PREPARE_AFTER[state])
 
 
@@ -258,6 +262,7 @@ func _queue_loop(layer: StringName, seconds: float) -> void:
 	var noise := RandomNumberGenerator.new()
 	noise.seed = SynthDsp.stable_hash(String(layer))
 	_jobs.append({
+		"phase": "synth",
 		"layer": layer, "kind": LAYER_KINDS[layer], "samples": samples, "index": 0,
 		"seconds": seconds, "noise": noise, "low": 0.0, "high": 0.0,
 		"pattern": _make_radio_pattern() if layer == &"radio" else PackedFloat32Array(),
@@ -281,12 +286,32 @@ func _make_radio_pattern() -> PackedFloat32Array:
 	return pattern
 
 
-## Synthesizes pending loops for a few milliseconds, then yields the frame.
+## Synthesizes and encodes pending loops for a few milliseconds, then yields.
 func _render_some() -> void:
 	if _jobs.is_empty():
 		return
+	# Never steal main-thread frame time while a Dance track is preparing or playing.
+	var music := AudioManager.get_music_engine()
+	if music != null and (music.is_song_playing() or music.is_song_preparing()):
+		return
 	var deadline := Time.get_ticks_msec() + FRAME_BUDGET_MSEC
 	var job: Dictionary = _jobs[0]
+	if job["phase"] == "encode":
+		var enc_samples: PackedFloat32Array = job["samples"]
+		var bytes: PackedByteArray = job["bytes"]
+		var length: int = job["length"]
+		var enc_index: int = job["encode_index"]
+		while enc_index < length:
+			bytes.encode_s16(enc_index * 2, int(clampf(enc_samples[enc_index], -1.0, 1.0) * 32767.0))
+			enc_index += 1
+			if enc_index % 1024 == 0 and Time.get_ticks_msec() >= deadline:
+				break
+		job["encode_index"] = enc_index
+		if enc_index >= length:
+			_jobs.pop_front()
+			SfxRenderer.write_tail_pad(bytes, length, true)
+			_players[job["layer"]].stream = SfxRenderer.make_stream(bytes, LOOP_RATE, length, true)
+		return
 	var samples: PackedFloat32Array = job["samples"]
 	var noise: RandomNumberGenerator = job["noise"]
 	var pattern: PackedFloat32Array = job["pattern"]
@@ -362,19 +387,24 @@ func _render_some() -> void:
 	job["low"] = low
 	job["high"] = high
 	if index >= total:
-		_jobs.pop_front()
-		_finish_loop(job["layer"], samples, float(job["seconds"]))
+		_begin_encode_loop(job, samples, float(job["seconds"]))
 
 
-## Blends the tail into the head so the loop point is inaudible.
-func _finish_loop(layer: StringName, samples: PackedFloat32Array, seconds: float) -> void:
+## Blends the tail into the head so the loop point is inaudible, then switches
+## the job into the frame-budgeted 16-bit PCM encoding phase.
+func _begin_encode_loop(job: Dictionary, samples: PackedFloat32Array, seconds: float) -> void:
 	var length := int(seconds * LOOP_RATE)
 	var fade := samples.size() - length
 	for index: int in fade:
 		var blend := float(index) / float(fade)
 		samples[index] = samples[index] * blend + samples[length + index] * (1.0 - blend)
 	samples.resize(length)
-	_players[layer].stream = SfxRenderer.to_stream(samples, LOOP_RATE, true)
+	var bytes := PackedByteArray()
+	bytes.resize((length + SfxRenderer.TAIL_PAD) * 2)
+	job["phase"] = "encode"
+	job["length"] = length
+	job["bytes"] = bytes
+	job["encode_index"] = 0
 
 
 ## A short phrase of chirps: sine tones with quick pitch sweeps. The variants

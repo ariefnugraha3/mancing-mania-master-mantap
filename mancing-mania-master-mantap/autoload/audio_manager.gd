@@ -47,6 +47,9 @@ const ARM_SFX_IDS: Array[StringName] = [
 const UI_VOICES := 4
 const SFX_VOICES := 8
 const SILENT_LINEAR := 0.0005
+const VARIED_SLOTS := 4
+const VARIED_SEEDS: Array[int] = [101, 202, 303, 404]
+const RAIN_MIX_RATE := 16000
 
 ## Settings key that drives each bus volume.
 const _BUS_SETTINGS: Dictionary[StringName, StringName] = {
@@ -62,7 +65,11 @@ var _unlocked: bool = false
 var _paused: bool = false
 var _mix_rate: int = 48000
 var _stream_cache: Dictionary[StringName, AudioStreamWAV] = {}
+var _varied_cache: Dictionary[StringName, Array] = {}
 var _preset_cache: Dictionary[StringName, AudioPreset] = {}
+var _prewarm_tasks: Array[Dictionary] = []
+var _prewarm_pending: Dictionary[StringName, bool] = {}
+var _use_prewarm_threads: bool = false
 var _ui_players: Array[AudioStreamPlayer] = []
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _next_ui_voice: int = 0
@@ -76,6 +83,48 @@ var _music: MusicEngine
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_use_prewarm_threads = OS.get_processor_count() > 1 and (not OS.has_feature("web") or OS.has_feature("threads"))
+	set_process(false)
+
+
+func _exit_tree() -> void:
+	for entry: Dictionary in _prewarm_tasks:
+		var task_id: int = entry["task"]
+		if task_id >= 0:
+			WorkerThreadPool.wait_for_task_completion(task_id)
+	_prewarm_tasks.clear()
+	_prewarm_pending.clear()
+
+
+func _process(_delta: float) -> void:
+	if _prewarm_tasks.is_empty():
+		set_process(false)
+		return
+	var remaining: Array[Dictionary] = []
+	for entry: Dictionary in _prewarm_tasks:
+		var task_id: int = entry["task"]
+		if not WorkerThreadPool.is_task_completed(task_id):
+			remaining.append(entry)
+			continue
+		WorkerThreadPool.wait_for_task_completion(task_id)
+		var job: Dictionary = entry["job"]
+		for result: Dictionary in job["results"]:
+			var id: StringName = result["id"]
+			_prewarm_pending.erase(id)
+			if bool(result["varied"]):
+				var streams: Array = result["streams"]
+				if not _varied_cache.has(id):
+					_varied_cache[id] = streams
+				else:
+					var existing: Array = _varied_cache[id]
+					for i: int in mini(existing.size(), streams.size()):
+						if existing[i] == null:
+							existing[i] = streams[i]
+			elif not _stream_cache.has(id) and result["stream"] != null:
+				_stream_cache[id] = result["stream"]
+	_prewarm_tasks = remaining
+	if _prewarm_tasks.is_empty():
+		set_process(false)
 
 
 # --- Public API (GDD 169.5) -------------------------------------------------
@@ -261,12 +310,63 @@ func _set_unlocked() -> void:
 	audio_unlocked.emit()
 
 
+## Pre-renders a scene's SFX presets on a background worker thread so live
+## gameplay never stalls synthesizing waveforms on the main thread.
+func prewarm_sfx(ids: Array[StringName]) -> void:
+	if not _initialized or not _use_prewarm_threads:
+		return
+	var items: Array[Dictionary] = []
+	for sfx_id: StringName in ids:
+		if _prewarm_pending.has(sfx_id):
+			continue
+		var preset := get_preset(sfx_id)
+		if preset == null:
+			continue
+		var is_varied := preset.seed_mode == &"varied"
+		if is_varied:
+			if _varied_cache.has(sfx_id) and not (_varied_cache[sfx_id] as Array).has(null):
+				continue
+		elif _stream_cache.has(sfx_id):
+			continue
+		_prewarm_pending[sfx_id] = true
+		items.append({
+			"id": sfx_id,
+			"preset": preset,
+			"rate": _mix_rate_for(sfx_id),
+			"varied": is_varied,
+		})
+	if items.is_empty():
+		return
+	var job := {"items": items, "results": []}
+	var task_id := WorkerThreadPool.add_task(_run_prewarm_job.bind(job), false, "SFX prewarm")
+	_prewarm_tasks.append({"task": task_id, "job": job})
+	set_process(true)
+
+
+static func _run_prewarm_job(job: Dictionary) -> void:
+	var results: Array = job["results"]
+	for item: Dictionary in job["items"]:
+		var preset: AudioPreset = item["preset"]
+		var rate: int = item["rate"]
+		if bool(item["varied"]):
+			var streams: Array = []
+			streams.resize(VARIED_SLOTS)
+			for i: int in VARIED_SLOTS:
+				var samples := SfxRenderer.render(preset, rate, VARIED_SEEDS[i])
+				streams[i] = SfxRenderer.to_stream(samples, rate) if not samples.is_empty() else null
+			results.append({"id": item["id"], "varied": true, "streams": streams})
+		else:
+			var samples := SfxRenderer.render(preset, rate, -1)
+			var stream: AudioStreamWAV = SfxRenderer.to_stream(samples, rate) if not samples.is_empty() else null
+			results.append({"id": item["id"], "varied": false, "stream": stream})
+
+
 func _play_on(voices: Array[AudioStreamPlayer], sfx_id: StringName, gain_db: float, seed: int, is_ui: bool) -> void:
 	if not _initialized or voices.is_empty():
 		return
 	if _paused and not is_ui:
 		return
-	var stream := _get_stream(sfx_id, seed)
+	var stream := _get_stream(sfx_id, seed, true)
 	if stream == null:
 		return
 	var voice_index := _next_ui_voice if is_ui else _next_sfx_voice
@@ -280,17 +380,37 @@ func _play_on(voices: Array[AudioStreamPlayer], sfx_id: StringName, gain_db: flo
 	player.play()
 
 
-func _get_stream(sfx_id: StringName, seed: int) -> AudioStreamWAV:
+func _mix_rate_for(sfx_id: StringName) -> int:
+	return mini(_mix_rate, RAIN_MIX_RATE) if sfx_id == &"event_rain" else _mix_rate
+
+
+func _get_stream(sfx_id: StringName, seed: int, pooled: bool = false) -> AudioStreamWAV:
 	var preset := get_preset(sfx_id)
 	if preset == null:
 		return null
+	var rate := _mix_rate_for(sfx_id)
 	var varied := preset.seed_mode == &"varied" and seed >= 0
+	if varied and pooled:
+		var slot := posmod(seed, VARIED_SLOTS)
+		var pool: Array = _varied_cache.get(sfx_id, [])
+		if pool.is_empty():
+			pool = []
+			pool.resize(VARIED_SLOTS)
+			_varied_cache[sfx_id] = pool
+		if pool[slot] != null:
+			return pool[slot]
+		var samples := SfxRenderer.render(preset, rate, VARIED_SEEDS[slot])
+		if samples.is_empty():
+			return null
+		var stream := SfxRenderer.to_stream(samples, rate)
+		pool[slot] = stream
+		return stream
 	if not varied and _stream_cache.has(sfx_id):
 		return _stream_cache[sfx_id]
-	var samples := SfxRenderer.render(preset, _mix_rate, seed)
+	var samples := SfxRenderer.render(preset, rate, seed)
 	if samples.is_empty():
 		return null
-	var stream := SfxRenderer.to_stream(samples, _mix_rate)
+	var stream := SfxRenderer.to_stream(samples, rate)
 	if not varied:
 		_stream_cache[sfx_id] = stream
 	return stream

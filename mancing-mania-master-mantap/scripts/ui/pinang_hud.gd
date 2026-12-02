@@ -19,6 +19,7 @@ var _timer_urgent: bool = false
 var _left: GameButton
 var _right: GameButton
 var _expected: StringName = &"-"
+var _last_timer_sec: int = -1
 
 
 func _build() -> void:
@@ -44,6 +45,7 @@ func _build() -> void:
 	_grease_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_grease_label.text = TextDb.t(&"pinang.grease_label")
 	_warning = _outlined(26, UiTokens.SUN_500)
+	_warning.text = TextDb.t(&"pinang.grease")
 	_warning.visible = false
 	var chip := _make_timer_chip()
 	_timer_chip = chip[0]
@@ -65,9 +67,11 @@ func refresh(snapshot: Dictionary) -> void:
 	var grease := float(snapshot["grease"])
 	_grease.value = grease
 	_warning.visible = grease >= GREASE_WARNING
-	_warning.text = TextDb.t(&"pinang.grease")
 	var running: bool = snapshot["state"] == PinangController.STATE_CLIMB
-	_timer_label.text = TextDb.tf(&"boxing.hud.timer", {"seconds": ceili(float(snapshot["time_left"]))})
+	var sec := ceili(float(snapshot["time_left"]))
+	if sec != _last_timer_sec:
+		_last_timer_sec = sec
+		_timer_label.text = TextDb.tf(&"boxing.hud.timer", {"seconds": sec})
 	var urgent := running and float(snapshot["time_left"]) <= LOW_TIME_SEC
 	if urgent != _timer_urgent:
 		_timer_urgent = urgent

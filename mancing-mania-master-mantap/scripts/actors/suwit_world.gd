@@ -48,6 +48,7 @@ func _ready() -> void:
 	_fx_root = Node3D.new()
 	_fx_root.name = "DuelFX"
 	add_child(_fx_root)
+	SpotDuelWorld.warmup_fx_on(_fx_root, _table_mid)
 
 
 func _process(delta: float) -> void:

@@ -670,6 +670,9 @@ func test_long_fish_names_fit_inside_wheel_on_narrow_phone() -> bool:
 			check(widest_word + float(outline) <= title_rect.size.x + 1.0, "%s %.1f '%s' longest word fits (%.1f+%d <= %.1f)" % [lang, scale_val, title.text, widest_word, outline, title_rect.size.x])
 			wheel.queue_free()
 			await wait_frames(2)
+	GameState.set_setting(&"text_scale", 1.0)
+	GameState.set_setting(&"language", "auto")
+	DisplaySettings.apply_all(tree)
 	tree.root.size = original_size
 	await wait_frames(2)
 	return true

@@ -70,6 +70,11 @@ var _prompt_home: Vector2 = Vector2.ZERO
 var _has_action_home: bool = false
 var _action_button_held: bool = false
 var _reel_shake_phase: float = 0.0
+var _shake_active: bool = false
+var _prompt_shown_once: bool = false
+var _last_prompt_title: String = ""
+var _last_prompt_subtitle: String = ""
+var _last_prompt_accent: bool = false
 
 
 func _ready() -> void:
@@ -372,10 +377,6 @@ func update_reel(reel: ReelSimulation, held: bool, delta: float) -> void:
 func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
 	if not _has_action_home and _safe_root != null and _safe_root.size.x > 0.0:
 		_layout()
-	var stress := clampf(reel.get_stress_ratio(), 0.0, 1.0)
-	# Integrate phase smoothly at a crisp vibration rate (6-9.2 Hz) so UI
-	# elements visibly tremble in place without wild swinging or aliasing.
-	_reel_shake_phase += delta * lerpf(38.0, 58.0, stress)
 	var reduced_motion := bool(GameState.get_setting(&"reduced_motion"))
 	var shake_scale := 1.0
 	if reduced_motion:
@@ -386,6 +387,15 @@ func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
 				shake_scale = 0.0
 			"reduced":
 				shake_scale = ReelHud.REDUCED_SHAKE_FACTOR
+	if shake_scale <= 0.0:
+		if _shake_active:
+			_reset_reel_shake()
+		return
+	_shake_active = true
+	var stress := clampf(reel.get_stress_ratio(), 0.0, 1.0)
+	# Integrate phase smoothly at a crisp vibration rate (6-9.2 Hz) so UI
+	# elements visibly tremble in place without wild swinging or aliasing.
+	_reel_shake_phase += delta * lerpf(38.0, 58.0, stress)
 
 	# Subtle whole-screen HUD tremble synchronized with the 3D camera vibration.
 	var screen_base := 0.25 if held else 0.08
@@ -447,6 +457,7 @@ func _shake_control(ctrl: Control, home: Vector2, rate: float, phase: float, pos
 
 
 func _reset_reel_shake() -> void:
+	_shake_active = false
 	_reel_shake_phase = 0.0
 	offset = Vector2.ZERO
 	if _has_action_home:
@@ -515,6 +526,12 @@ func _refresh_prompt() -> void:
 
 
 func _show(title: String, subtitle: String, accent: bool) -> void:
+	if _prompt_shown_once and title == _last_prompt_title and subtitle == _last_prompt_subtitle and accent == _last_prompt_accent:
+		return
+	_prompt_shown_once = true
+	_last_prompt_title = title
+	_last_prompt_subtitle = subtitle
+	_last_prompt_accent = accent
 	_prompt_label.text = title
 	_prompt_label.visible = title != ""
 	_prompt_base_size = 34 if accent else UiTokens.FONT_HEADER

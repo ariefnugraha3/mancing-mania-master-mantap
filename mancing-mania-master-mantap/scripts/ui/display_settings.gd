@@ -183,14 +183,64 @@ static func runs_on_phone() -> bool:
 	return false
 
 
-## Scatter density of a freshly opened scene. Lights never cast real shadows.
+## Shared particle count multiplier for phones and LOW preset so bursts, rain,
+## and splashes stay smooth on entry-level mobile GPUs.
+static func particle_scale() -> float:
+	var preset := str(GameState.get_setting(&"quality_preset"))
+	if preset == "low":
+		return 0.5
+	if runs_on_phone():
+		return 0.85 if preset == "high" else 0.65
+	return 1.0
+
+
+## Scatter density and mobile shader/light tuning of a freshly opened scene.
+## Lights never cast real shadows.
 static func apply_quality_to(scene: Node) -> void:
+	var preset := str(GameState.get_setting(&"quality_preset"))
 	var quality := get_quality()
+	var on_phone := runs_on_phone()
+	var strip_extra_lights := on_phone or preset == "low"
+	var stripped_omni := false
 	for light: Node in scene.find_children("*", "Light3D", true, false):
-		(light as Light3D).shadow_enabled = false
+		var l := light as Light3D
+		l.shadow_enabled = false
+		if l is OmniLight3D:
+			if strip_extra_lights:
+				if l.visible:
+					stripped_omni = true
+				l.visible = false
+			else:
+				l.visible = true
+	if stripped_omni:
+		for node: Node in scene.find_children("*", "WorldEnvironment", true, false):
+			var we := node as WorldEnvironment
+			if we.environment != null and not we.has_meta(&"_mobile_ambient_lifted"):
+				var env := we.environment.duplicate() as Environment
+				env.ambient_light_energy += 0.12
+				we.environment = env
+				we.set_meta(&"_mobile_ambient_lifted", true)
+	if on_phone:
+		# Matte clay materials (roughness >= 0.80, metallic == 0) look virtually
+		# identical without Schlick-GGX specular and save heavy fragment ALU on
+		# budget Adreno/Mali GPUs.
+		for mi_node: Node in scene.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_node as MeshInstance3D
+			_simplify_mobile_material(mi.material_override)
+			if mi.mesh != null:
+				for si: int in mi.mesh.get_surface_count():
+					_simplify_mobile_material(mi.mesh.surface_get_material(si))
 	for field: Node in scene.find_children("*", "MultiMeshInstance3D", true, false):
 		var multimesh := (field as MultiMeshInstance3D).multimesh
 		if multimesh == null:
 			continue
 		var share := float(quality["scatter"])
 		multimesh.visible_instance_count = -1 if share >= 1.0 else int(multimesh.instance_count * share)
+
+
+static func _simplify_mobile_material(mat: Material) -> void:
+	var std := mat as StandardMaterial3D
+	if std == null or std.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return
+	if std.roughness >= 0.8 and std.metallic <= 0.01 and std.specular_mode != BaseMaterial3D.SPECULAR_DISABLED:
+		std.specular_mode = BaseMaterial3D.SPECULAR_DISABLED

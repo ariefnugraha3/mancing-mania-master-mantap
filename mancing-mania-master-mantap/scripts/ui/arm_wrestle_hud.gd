@@ -51,6 +51,15 @@ var _pos_bar_home: Vector2 = Vector2.ZERO
 var _has_pos_home: bool = false
 var _bar_shake_phase: float = 0.0
 var _bar_shake_amp: float = 0.0
+var _speed_pts: PackedVector2Array
+var _speed_cols: PackedColorArray
+var _speed_indices: PackedInt32Array
+var _speed_last_tick: int = -1
+var _speed_last_intensity: float = -1.0
+var _speed_last_color: Color = Color.TRANSPARENT
+var _last_power_pct: int = -1
+var _last_timer_text: String = ""
+var _last_warning_text: String = ""
 
 
 func _ready() -> void:
@@ -88,9 +97,13 @@ func _process(delta: float) -> void:
 	var wanted := 0.0 if reduced else clampf(_drama_target + _mash_heat * 0.35, 0.0, 1.0)
 	_drama_intensity = lerpf(_drama_intensity, wanted, minf(dt * 9.0, 1.0))
 	if _speed_lines != null:
-		_speed_lines.visible = _drama_intensity > 0.03
-		if _speed_lines.visible:
-			_speed_lines.queue_redraw()
+		var was_visible := _speed_lines.visible
+		var now_visible := _drama_intensity > 0.03
+		_speed_lines.visible = now_visible
+		if now_visible:
+			var tick := int(floorf(_clock * 20.0))
+			if not was_visible or tick != _speed_last_tick or absf(_drama_intensity - _speed_last_intensity) > 0.015 or _drama_color != _speed_last_color:
+				_speed_lines.queue_redraw()
 
 	# Subtle tension tremble on PositionBar during bursts, sudden grip, or near-pin.
 	if _has_pos_home:
@@ -121,12 +134,15 @@ func refresh(snapshot: Dictionary) -> void:
 	_position_bar.position_value = pos
 	_stamina_bar.max_value = float(snapshot["max_stamina"])
 	_stamina_bar.value = float(snapshot["stamina"])
-	_power_label.text = TextDb.tf(&"arm.hud.power", {"percent": roundi(float(snapshot["power"]) * 100.0)})
+	var power_pct := roundi(float(snapshot["power"]) * 100.0)
+	if power_pct != _last_power_pct:
+		_last_power_pct = power_pct
+		_power_label.text = TextDb.tf(&"arm.hud.power", {"percent": power_pct})
 
-	var label := TextDb.tf(&"boxing.hud.timer", {"seconds": ceili(float(snapshot["time_left"]))})
-	if snapshot["sudden_grip"]:
-		label = TextDb.t(&"arm.hud.sudden_grip")
-	_timer_label.text = label
+	var label := TextDb.t(&"arm.hud.sudden_grip") if snapshot["sudden_grip"] else TextDb.tf(&"boxing.hud.timer", {"seconds": ceili(float(snapshot["time_left"]))})
+	if label != _last_timer_text:
+		_last_timer_text = label
+		_timer_label.text = label
 	var urgent: bool = snapshot["sudden_grip"] or float(snapshot["time_left"]) <= LOW_TIME_SEC
 	if urgent != _timer_urgent:
 		_timer_urgent = urgent
@@ -135,8 +151,12 @@ func refresh(snapshot: Dictionary) -> void:
 	var warning: bool = snapshot["burst_warning"] or snapshot["bursting"]
 	_warning_on = warning
 	_warning.visible = warning
-	_warning.text = TextDb.t(&"arm.hud.burst" if snapshot["bursting"] else &"arm.hud.burst_warning")
-	if not warning:
+	if warning:
+		var warn_text := TextDb.t(&"arm.hud.burst" if snapshot["bursting"] else &"arm.hud.burst_warning")
+		if warn_text != _last_warning_text:
+			_last_warning_text = warn_text
+			_warning.text = warn_text
+	elif _warning.scale != Vector2.ONE:
 		_warning.scale = Vector2.ONE
 
 	# Drive dramatic speed-lines and bar tremble only during live battle (never intro).
@@ -224,6 +244,16 @@ func uses_touch_layout() -> bool:
 # --- Construction -----------------------------------------------------------
 
 func _build_cinematic_layers() -> void:
+	var vert_count := SPEED_LINE_COUNT * 3
+	_speed_pts = PackedVector2Array()
+	_speed_pts.resize(vert_count)
+	_speed_cols = PackedColorArray()
+	_speed_cols.resize(vert_count)
+	_speed_indices = PackedInt32Array()
+	_speed_indices.resize(vert_count)
+	for i: int in vert_count:
+		_speed_indices[i] = i
+
 	_speed_lines = Control.new()
 	_speed_lines.name = "SpeedLines"
 	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -248,28 +278,39 @@ func _draw_speed_lines() -> void:
 	var area := _speed_lines.size
 	if area.x <= 1.0 or area.y <= 1.0:
 		return
+	var tick_i := int(floorf(_clock * 20.0))
+	_speed_last_tick = tick_i
+	_speed_last_intensity = _drama_intensity
+	_speed_last_color = _drama_color
 	# Focus bold manga action speed-lines radially around the showdown table!
 	var center := Vector2(area.x * 0.5, area.y * 0.34)
 	var outer_r := area.length() * 0.85
 	var inner_base := minf(area.x, area.y) * lerpf(0.42, 0.25, _drama_intensity)
 	var alpha := clampf(0.18 + _drama_intensity * 0.54, 0.0, 0.72)
-	var tick := floorf(_clock * 20.0)
+	var tick := float(tick_i)
+	var half_base := lerpf(4.5, 13.0, _drama_intensity)
+	var inv_count := TAU / float(SPEED_LINE_COUNT)
 	for index: int in SPEED_LINE_COUNT:
-		var base_angle := TAU * float(index) / float(SPEED_LINE_COUNT)
+		var base_angle := float(index) * inv_count
 		var jitter := sin(float(index) * 3.17 + tick * 1.9) * 0.05
 		var angle := base_angle + jitter
 		var dir := Vector2(cos(angle), sin(angle))
 		var perp := Vector2(-dir.y, dir.x)
 		var inner_r := inner_base * (0.78 + 0.32 * absf(sin(float(index) * 2.31 + tick * 1.3)))
-		var half_w := lerpf(4.5, 13.0, _drama_intensity) * (0.7 + 0.55 * float(index % 2))
-		var tip := center + dir * inner_r
-		var edge_a := center + dir * outer_r + perp * half_w
-		var edge_b := center + dir * outer_r - perp * half_w
+		var half_w := half_base * (0.7 + 0.55 * float(index % 2))
+		var p_out := center + dir * outer_r
+		var base_v := index * 3
+		_speed_pts[base_v] = center + dir * inner_r
+		_speed_pts[base_v + 1] = p_out + perp * half_w
+		_speed_pts[base_v + 2] = p_out - perp * half_w
 		# Alternate punchy anime color spikes with dark cocoa-ink contrast spikes!
 		var base_col := UiTokens.INK_900 if index % 3 == 0 else (_drama_color if index % 3 == 1 else UiTokens.CREAM_50)
 		var spike_alpha := alpha * (0.55 if index % 3 == 0 else (0.95 if index % 3 == 1 else 0.75))
 		var line_color := Color(base_col.r, base_col.g, base_col.b, spike_alpha)
-		_speed_lines.draw_colored_polygon(PackedVector2Array([tip, edge_a, edge_b]), line_color)
+		_speed_cols[base_v] = line_color
+		_speed_cols[base_v + 1] = line_color
+		_speed_cols[base_v + 2] = line_color
+	RenderingServer.canvas_item_add_triangle_array(_speed_lines.get_canvas_item(), _speed_indices, _speed_pts, _speed_cols)
 
 
 func _trigger_flash(color: Color, duration: float) -> void:

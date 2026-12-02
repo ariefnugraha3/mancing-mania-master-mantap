@@ -411,17 +411,42 @@ func test_forced_results_and_commit() -> bool:
 
 
 func test_duel_rules() -> bool:
-	# Silat: sequences grow by one and never repeat a move back to back.
+	# Silat: immediate reaction mode (no memorisation), live move prompt + draining timer.
 	var silat := _make(&"silat") as SilatController
 	silat.start_duel(&"baung_satpam", 8)
 	check_eq(silat.length_for_round(0), 3, "a weak fish starts with three moves")
 	check_eq(silat.length_for_round(2), 5, "and adds one each round")
 	check_eq(silat.length_for_round(20), SilatController.MAX_LENGTH, "up to eight")
+	while silat.get_state() != SilatController.STATE_INPUT:
+		silat.advance(TICK)
+	var first_move := silat.get_current_move()
+	check(SilatController.MOVES.has(first_move), "shows the active move immediately without a memory phase")
+	var snap0 := silat.get_snapshot()
+	check(float(snap0["time_left"]) > 0.0 and snap0["current_move"] == first_move, "snapshot exposes active move and live timer")
+	silat.advance(0.4)
+	check(float(silat.get_snapshot()["time_left"]) < float(snap0["time_left"]), "timer drains while waiting for input")
+	silat.press(first_move)
+	var second_move := silat.get_current_move()
+	check(second_move != &"" and second_move != first_move, "matching immediately advances to a different next move")
+	check(float(silat.get_snapshot()["time_left"]) > float(snap0["time_left"]) - 0.1, "matching refills the move timer")
+	# Pressing a wrong move awards the point to the fish immediately.
+	var wrong_move := SilatController.LEFT if second_move != SilatController.LEFT else SilatController.RIGHT
+	silat.press(wrong_move)
+	check_eq(silat.get_state(), SilatController.STATE_REVEAL, "wrong move ends the round")
+	check_eq(int(silat.get_snapshot()["fish_points"]), 1, "fish scores on wrong move")
 	silat.free()
 	silat = _make(&"silat") as SilatController
 	silat.start_duel(&"belida_pendekar", 8)
 	check_eq(silat.length_for_round(0), 4, "the legend starts with four")
-	check(silat.step_sec() < 0.5, "and shows its moves faster")
+	check(silat.window_sec() < 1.3, "and gives a tighter reaction timer")
+	while silat.get_state() != SilatController.STATE_INPUT:
+		silat.advance(TICK)
+	# Letting the timer expire loses the round as OUTCOME_SLOW.
+	for _t: int in roundi(3.0 / TICK):
+		if silat.get_state() == SilatController.STATE_REVEAL:
+			break
+		silat.advance(TICK)
+	check_eq(silat.get_snapshot()["last_round"].get("outcome"), SilatController.OUTCOME_SLOW, "running out of time resolves as slow")
 	silat.free()
 	# Tug of War: a pull outside the zone slips; one pull per pass.
 	var tambang := _make(&"tambang") as TambangController

@@ -57,7 +57,7 @@ var _loading: Control
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_overlay()
-	set_process(true)
+	set_process(false)
 	# Display settings follow the save: UI and text scale, graphics quality.
 	GameState.settings_changed.connect(func(key: StringName) -> void: DisplaySettings.apply_setting(get_tree(), key))
 	GameState.state_replaced.connect(func() -> void: DisplaySettings.apply_all(get_tree()))
@@ -175,6 +175,7 @@ func _route(scene_id: StringName, context: Dictionary, reload_context: Dictionar
 		return
 
 	_busy = true
+	set_process(true)
 	var from_scene := _current_scene_id
 	transition_started.emit(from_scene, scene_id)
 	InputManager.set_gameplay_input_enabled(false)
@@ -186,6 +187,8 @@ func _route(scene_id: StringName, context: Dictionary, reload_context: Dictionar
 	if packed == null:
 		GameLog.error(&"ROUTER", "scene failed to load", {"scene": scene_id})
 		await _fade_to(0.0, FADE_IN_SEC)
+		_loading.visible = false
+		set_process(false)
 		InputManager.set_gameplay_input_enabled(true)
 		_busy = false
 		return
@@ -207,6 +210,8 @@ func _route(scene_id: StringName, context: Dictionary, reload_context: Dictionar
 		DisplaySettings.apply_quality_to(get_tree().current_scene)
 
 	await _fade_to(0.0, FADE_IN_SEC)
+	_loading.visible = false
+	set_process(false)
 	InputManager.set_gameplay_input_enabled(true)
 	_busy = false
 	GameLog.info(&"ROUTER", "scene changed", {"from": from_scene, "to": scene_id})

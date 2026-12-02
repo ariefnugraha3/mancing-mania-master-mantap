@@ -12,6 +12,8 @@ var _aim: TimingMeter
 var _power: TimingMeter
 var _ring: ClashRing
 var _button: GameButton
+var _last_player_spin: int = -1
+var _last_button_key: StringName = &""
 
 
 func _build() -> void:
@@ -60,22 +62,37 @@ func refresh(snapshot: Dictionary) -> void:
 	var throwing := state == GasingController.STATE_AIM or state == GasingController.STATE_POWER
 	_aim.visible = throwing
 	_power.visible = state == GasingController.STATE_POWER
-	_aim.value = (float(snapshot["aim"]) + 1.0) * 0.5
-	_aim.dimmed = state != GasingController.STATE_AIM
-	_power.value = float(snapshot["power"])
+	if throwing:
+		_aim.value = (float(snapshot["aim"]) + 1.0) * 0.5
+		_aim.dimmed = state != GasingController.STATE_AIM
+	if _power.visible:
+		_power.value = float(snapshot["power"])
 	var spinning := state == GasingController.STATE_SPIN or state == GasingController.STATE_LAUNCH or state == &"finished"
-	for bar: ProgressBar in [_player_bar, _fish_bar]:
-		bar.visible = spinning
-		bar.max_value = float(snapshot["spin_max"])
+	var spin_max := float(snapshot["spin_max"])
+	_player_bar.visible = spinning
+	_fish_bar.visible = spinning
 	_player_label.visible = spinning
 	_fish_label.visible = spinning
-	_player_bar.value = float(snapshot["player_spin"])
-	_fish_bar.value = float(snapshot["fish_spin"])
-	_player_label.text = "%s  %s" % [TextDb.t(&"boxing.hud.player"), TextDb.tf(&"gasing.spin", {"value": roundi(float(snapshot["player_spin"]))})]
-	_fit_spin_labels()
-	_ring.visible = bool(snapshot["ring_active"])
-	_ring.progress = float(snapshot["ring"])
-	_button.text = TextDb.t(&"gasing.button.hit" if spinning else &"gasing.button.throw")
+	if spinning:
+		if _player_bar.max_value != spin_max:
+			_player_bar.max_value = spin_max
+			_fish_bar.max_value = spin_max
+		var player_spin := float(snapshot["player_spin"])
+		_player_bar.value = player_spin
+		_fish_bar.value = float(snapshot["fish_spin"])
+		var spin_int := roundi(player_spin)
+		if spin_int != _last_player_spin:
+			_last_player_spin = spin_int
+			_player_label.text = "%s  %s" % [TextDb.t(&"boxing.hud.player"), TextDb.tf(&"gasing.spin", {"value": spin_int})]
+			_fit_player_label()
+	var ring_on := bool(snapshot["ring_active"])
+	_ring.visible = ring_on
+	if ring_on:
+		_ring.progress = float(snapshot["ring"])
+	var btn_key := &"gasing.button.hit" if spinning else &"gasing.button.throw"
+	if btn_key != _last_button_key:
+		_last_button_key = btn_key
+		_button.text = TextDb.t(btn_key)
 	_button.disabled = not (throwing or state == GasingController.STATE_SPIN)
 
 
@@ -140,3 +157,11 @@ func _fit_spin_labels(width: float = -1.0) -> void:
 		return
 	UiSkin.fit_single_line(_player_label, half, UiTokens.FONT_SMALL, 10)
 	UiSkin.fit_single_line(_fish_label, half, UiTokens.FONT_SMALL, 10)
+
+
+func _fit_player_label() -> void:
+	if _player_label == null or _safe_root == null:
+		return
+	var half := (minf(_safe_root.size.x, 600.0) - float(UiTokens.SPACE_16)) * 0.5
+	if half > 0.0:
+		UiSkin.fit_single_line(_player_label, half, UiTokens.FONT_SMALL, 10)

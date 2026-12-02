@@ -22,6 +22,7 @@ var _taps: Array[float] = []
 var _suggested: int = 0
 var _running: bool = false
 var _music: MusicEngine
+var _last_tap_count: int = -1
 
 
 func build_content() -> void:
@@ -59,8 +60,10 @@ func start() -> void:
 	for event: Dictionary in track["events"]:
 		_beat_times.append(float(event["t"]))
 	_taps.clear()
+	_last_tap_count = -1
 	_suggested = 0
 	_running = true
+	set_process(true)
 	_accept.disabled = true
 	_result.text = ""
 	_status.text = TextDb.t(&"calibration.preparing")
@@ -69,6 +72,7 @@ func start() -> void:
 
 func _process(_delta: float) -> void:
 	if not visible or not _running:
+		set_process(false)
 		return
 	if not _music.is_song_playing():
 		if _music.is_song_ready() and _taps.is_empty() and _music.get_song_time() == 0.0:
@@ -77,7 +81,10 @@ func _process(_delta: float) -> void:
 		elif _music.is_song_ready() and _music.get_song_time() > 0.0:
 			_finish()
 		return
-	_status.text = TextDb.tf(&"calibration.count", {"count": _taps.size(), "total": BEATS})
+	var tap_count := _taps.size()
+	if tap_count != _last_tap_count:
+		_last_tap_count = tap_count
+		_status.text = TextDb.tf(&"calibration.count", {"count": tap_count, "total": BEATS})
 
 
 func _unhandled_input(event: InputEvent) -> void:

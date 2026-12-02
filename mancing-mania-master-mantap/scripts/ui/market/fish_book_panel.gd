@@ -9,6 +9,15 @@ extends MarketPanel
 const PORTRAIT_SIZE := Vector2(144.0, 81.0)
 const SILHOUETTE_SHADER := preload("res://shaders/ui_silhouette.gdshader")
 
+static var _silhouette_mat: ShaderMaterial
+
+
+static func _shared_silhouette_mat() -> ShaderMaterial:
+	if _silhouette_mat == null:
+		_silhouette_mat = ShaderMaterial.new()
+		_silhouette_mat.shader = SILHOUETTE_SHADER
+	return _silhouette_mat
+
 
 func build() -> void:
 	set_heading(TextDb.t(&"market.book.title"))
@@ -57,9 +66,7 @@ func _make_entry(fish_id: StringName) -> HBoxContainer:
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not discovered:
-		var silhouette := ShaderMaterial.new()
-		silhouette.shader = SILHOUETTE_SHADER
-		portrait.material = silhouette
+		portrait.material = _shared_silhouette_mat()
 	row.add_child(portrait)
 
 	var column := VBoxContainer.new()

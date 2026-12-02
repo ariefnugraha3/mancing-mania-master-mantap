@@ -13,16 +13,22 @@ const ICONS: Dictionary = {
 
 @export var move: StringName = &"":
 	set(value):
+		if move == value:
+			return
 		move = value
 		queue_redraw()
 ## Multiplies the hand's colours; white shows it as drawn.
 @export var tint: Color = Color.WHITE:
 	set(value):
+		if tint == value:
+			return
 		tint = value
 		queue_redraw()
 ## A soft teal glow behind the hand, for the move the Charm revealed as real.
 @export var highlighted: bool = false:
 	set(value):
+		if highlighted == value:
+			return
 		highlighted = value
 		queue_redraw()
 

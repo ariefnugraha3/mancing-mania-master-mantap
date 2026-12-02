@@ -78,9 +78,11 @@ const INNER := 0.8        # where a part sits on another part
 const LIP := 1.3          # darker band under each part
 const SHINE_INSET := 1.0  # how far the rim light sits inside the edge
 const SHINE_SHIFT := Vector2(0.9, 1.15)
-## Width of the anti-aliasing edge drawn around each filled polygon, in
-## canvas units (polygons themselves are not anti-aliased).
+## Width of the anti-aliasing fringe around each filled polygon, in 24-unit
+## grid space, merged directly into the single batched triangle array so every
+## icon draws in ONE draw call instead of dozens of alternating poly/line calls.
 const EDGE_WIDTH := 0.9
+const AA_FRINGE := 0.22
 
 # Icon palette: the UI tokens plus a few diorama colours (VISUAL_STYLE_GUIDE.md).
 const INK := UiTokens.INK_900
@@ -122,6 +124,10 @@ const GEOMETRY_SCALE := 32.0
 enum { CMD_POLYGON, CMD_LINE }
 
 static var _cache: Dictionary = {}
+## Single merged triangle mesh per icon ({points, colors, indices}) built once
+## from commands_for(id) so paint() issues 1 draw call instead of 50-200.
+static var _mesh_cache: Dictionary = {}
+static var _color_cache: Dictionary = {}
 ## Icons whose geometry closed a hole (a gap narrower than the outline, which
 ## would be filled solid). Tests require this to stay empty.
 static var _holes: Dictionary = {}
@@ -136,24 +142,155 @@ static func paint(item: RID, id: StringName, rect: Rect2, color: Color = Color.W
 	var unit := minf(rect.size.x, rect.size.y) / 24.0
 	if unit <= 0.0:
 		return
+	var mesh := _mesh_for(id)
+	var base_points: PackedVector2Array = mesh["points"]
+	if base_points.is_empty():
+		return
 	var origin := rect.position + (rect.size - Vector2(24.0, 24.0) * unit) * 0.5
 	var transform := Transform2D(0.0, Vector2(unit, unit), 0.0, origin)
-	var muted := color.a < 0.99
+	var points: PackedVector2Array = transform * base_points
+	var colors: PackedColorArray = _tinted_colors(id, mesh["colors"] as PackedColorArray, color)
+	RenderingServer.canvas_item_add_triangle_array(item, mesh["indices"] as PackedInt32Array, points, colors)
+
+
+## Compiles an icon's polygon and line commands into one merged triangle mesh
+## with an integrated anti-aliasing fringe so Godot batches icons into 1 call.
+static func _mesh_for(id: StringName) -> Dictionary:
+	if _mesh_cache.has(id):
+		return _mesh_cache[id]
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
 	for command: Array in commands_for(id):
 		var tone: Color = command[2]
-		tone = _muted(tone, color.a) if muted else tone
-		tone = Color(tone.r * color.r, tone.g * color.g, tone.b * color.b, tone.a)
-		var points: PackedVector2Array = transform * (command[1] as PackedVector2Array)
 		if command[0] == CMD_POLYGON:
-			# Triangulated once at compile time: a scale and a shift keep the
-			# triangles valid, and tiny icons never fail to triangulate.
-			RenderingServer.canvas_item_add_triangle_array(item, command[3], points, PackedColorArray([tone]))
-			points.append(points[0])
-			RenderingServer.canvas_item_add_polyline(item, points, PackedColorArray([tone]), EDGE_WIDTH, true)
+			_append_polygon(points, colors, indices, command[1] as PackedVector2Array, command[3] as PackedInt32Array, tone)
 		else:
-			if command[4]:
-				points.append(points[0])
-			RenderingServer.canvas_item_add_polyline(item, points, PackedColorArray([tone]), float(command[3]) * unit, true)
+			_append_stroke(points, colors, indices, command[1] as PackedVector2Array, tone, float(command[3]), bool(command[4]))
+	var built := {"points": points, "colors": colors, "indices": indices}
+	_mesh_cache[id] = built
+	return built
+
+
+static func _append_polygon(points: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array,
+		poly: PackedVector2Array, tris: PackedInt32Array, tone: Color) -> void:
+	var base := points.size()
+	var count := poly.size()
+	if count < 3 or tris.size() < 3:
+		return
+	points.append_array(poly)
+	for _i: int in count:
+		colors.append(tone)
+	for idx: int in tris:
+		indices.append(base + idx)
+	# Outward alpha-fade fringe inside the same draw call for crisp AA edges.
+	var cw := _area(poly) >= 0.0
+	var clear := Color(tone.r, tone.g, tone.b, 0.0)
+	for i: int in count:
+		var a := poly[i]
+		var b := poly[(i + 1) % count]
+		var edge := b - a
+		var len_sq := edge.length_squared()
+		if len_sq <= 0.000001:
+			continue
+		var d := edge / sqrt(len_sq)
+		var outward := (Vector2(d.y, -d.x) if cw else Vector2(-d.y, d.x)) * AA_FRINGE
+		var vb := points.size()
+		points.append(a)
+		points.append(b)
+		points.append(b + outward)
+		points.append(a + outward)
+		colors.append(tone)
+		colors.append(tone)
+		colors.append(clear)
+		colors.append(clear)
+		indices.append(vb)
+		indices.append(vb + 1)
+		indices.append(vb + 2)
+		indices.append(vb)
+		indices.append(vb + 2)
+		indices.append(vb + 3)
+
+
+static func _append_stroke(points: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array,
+		line_pts: PackedVector2Array, tone: Color, width: float, closed: bool) -> void:
+	var count := line_pts.size()
+	if count < 2:
+		return
+	var half_w := maxf(width * 0.5, 0.14)
+	var clear := Color(tone.r, tone.g, tone.b, 0.0)
+	var segs := count if closed else count - 1
+	for i: int in segs:
+		var a := line_pts[i]
+		var b := line_pts[(i + 1) % count]
+		var edge := b - a
+		var len_sq := edge.length_squared()
+		if len_sq <= 0.000001:
+			continue
+		var d := edge / sqrt(len_sq)
+		var n := Vector2(-d.y, d.x)
+		var p := n * half_w
+		var f := n * (half_w + AA_FRINGE)
+		var vb := points.size()
+		# Core quad + two outer AA fade strips (6 vertices, 6 triangles).
+		points.append(a - f)
+		points.append(a - p)
+		points.append(a + p)
+		points.append(a + f)
+		points.append(b - f)
+		points.append(b - p)
+		points.append(b + p)
+		points.append(b + f)
+		colors.append(clear)
+		colors.append(tone)
+		colors.append(tone)
+		colors.append(clear)
+		colors.append(clear)
+		colors.append(tone)
+		colors.append(tone)
+		colors.append(clear)
+		for strip: int in 3:
+			indices.append(vb + strip)
+			indices.append(vb + 4 + strip)
+			indices.append(vb + 5 + strip)
+			indices.append(vb + strip)
+			indices.append(vb + 5 + strip)
+			indices.append(vb + strip + 1)
+	# Round caps and joins so bent lines connect cleanly.
+	for i: int in count:
+		var c := line_pts[i]
+		var center_idx := points.size()
+		points.append(c)
+		colors.append(tone)
+		const STEPS := 8
+		for s: int in STEPS:
+			var ang := TAU * float(s) / float(STEPS)
+			points.append(c + Vector2(cos(ang), sin(ang)) * half_w)
+			colors.append(tone)
+		for s: int in STEPS:
+			indices.append(center_idx)
+			indices.append(center_idx + 1 + s)
+			indices.append(center_idx + 1 + ((s + 1) % STEPS))
+
+
+static func _tinted_colors(id: StringName, base_colors: PackedColorArray, color: Color) -> PackedColorArray:
+	if color == Color.WHITE:
+		return base_colors
+	var key := "%s|%d" % [id, color.to_rgba32()]
+	if _color_cache.has(key):
+		return _color_cache[key]
+	var muted := color.a < 0.99
+	var count := base_colors.size()
+	var out := PackedColorArray()
+	out.resize(count)
+	for i: int in count:
+		var base_c := base_colors[i]
+		var tone := _muted(base_c, color.a) if muted else base_c
+		out[i] = Color(tone.r * color.r, tone.g * color.g, tone.b * color.b, base_c.a)
+	if _color_cache.size() >= 192:
+		_color_cache.clear()
+	_color_cache[key] = out
+	return out
 
 
 ## The cached draw list of an icon. A polygon is [CMD_POLYGON, points, colour,

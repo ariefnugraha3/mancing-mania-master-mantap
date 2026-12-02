@@ -12,6 +12,8 @@ extends Node3D
 signal actor_finished(event_id: StringName)
 
 const PROPS := "res://generated/scenes/props/%s.tscn"
+const LINE_MAT := preload("res://generated/materials/mat_fishing_line.tres")
+const RIPPLE_MAT := preload("res://generated/materials/mat_water_ripple.tres")
 ## The water band events may use, and how far they keep from the float.
 const WATER_IN := Vector2(1.4, 5.0)
 const WATER_ACROSS := Vector2(-2.6, 2.8)
@@ -61,11 +63,12 @@ func setup(world: FishingWorld, darto_spot: Vector3, float_spot: Vector3) -> voi
 
 
 func _process(delta: float) -> void:
-	for actor: Dictionary in _actors.duplicate():
-		actor["t"] = float(actor["t"]) + delta
-		(actor["update"] as Callable).call(actor, delta)
-		if float(actor["t"]) >= float(actor["duration"]):
-			_end(actor)
+	if not _actors.is_empty():
+		for actor: Dictionary in _actors.duplicate():
+			actor["t"] = float(actor["t"]) + delta
+			(actor["update"] as Callable).call(actor, delta)
+			if float(actor["t"]) >= float(actor["duration"]):
+				_end(actor)
 	_update_ripples(delta)
 
 
@@ -158,6 +161,8 @@ func bird_dive(sea: bool) -> float:
 	var bird := _prop("prop_event_gull" if sea else "prop_event_kingfisher")
 	bird.scale = Vector3.ONE * (SCALE_GULL if sea else SCALE_KINGFISHER)
 	var catch := bird.get_node("Catch") as Node3D
+	var wing_l := bird.get_node("WingL") as Node3D
+	var wing_r := bird.get_node("WingR") as Node3D
 	catch.visible = false
 	var target := water_point()
 	var side := 1.0 if _random.randf() < 0.5 else -1.0
@@ -184,8 +189,8 @@ func bird_dive(sea: bool) -> float:
 			bird.position = target.lerp(to, along) + Vector3(0.0, 0.05, 0.0)
 			face_along(bird, to - target)
 			wing = 0.7 * sin(t * 20.0)
-		(bird.get_node("WingL") as Node3D).rotation.x = -wing
-		(bird.get_node("WingR") as Node3D).rotation.x = wing)
+		wing_l.rotation.x = -wing
+		wing_r.rotation.x = wing)
 
 
 ## A frog on a lily pad near the bank croaks twice and hops into the water.
@@ -354,6 +359,8 @@ func kites() -> float:
 	var children: Array[Node3D] = []
 	var kites_flown: Array[Node3D] = []
 	var lines: Array[ImmediateMesh] = []
+	var kid_parts: Array[Dictionary] = []
+	var kite_tails: Array[Node3D] = []
 	for index: int in 2:
 		var child := _prop("prop_event_kid_a" if index == 0 else "prop_event_kid_b")
 		var kite := _prop("prop_event_kite_red" if index == 0 else "prop_event_kite_blue")
@@ -362,12 +369,19 @@ func kites() -> float:
 		var mesh := ImmediateMesh.new()
 		var line := MeshInstance3D.new()
 		line.mesh = mesh
-		line.material_override = load("res://generated/materials/mat_fishing_line.tres")
+		line.material_override = LINE_MAT
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(line)
 		children.append(child)
 		kites_flown.append(kite)
 		lines.append(mesh)
+		kid_parts.append({
+			"leg_l": child.get_node_or_null("LegL") as Node3D,
+			"leg_r": child.get_node_or_null("LegR") as Node3D,
+			"arm_l": child.get_node_or_null("ArmL") as Node3D,
+			"arm": child.get_node("Arm") as Node3D,
+		})
+		kite_tails.append(kite.get_node("Tail") as Node3D)
 		nodes.append_array([child, kite, line])
 	var walk_from := 5.5 * side
 	var walk_to := -5.5 * side
@@ -376,6 +390,7 @@ func kites() -> float:
 		for index: int in 2:
 			var child := children[index]
 			var kite := kites_flown[index]
+			var parts := kid_parts[index]
 			var lag := float(index) * 0.9
 			var along := clampf((t - lag) / (duration - 1.0), 0.0, 1.0)
 			var moving := 1.0 if (along > 0.0 and along < 1.0) else 0.0
@@ -388,23 +403,24 @@ func kites() -> float:
 			var yaw := atan2(-walk_dir.z, walk_dir.x)
 			# Set exact upright rotation every frame (YXZ: slight forward lean Z, gentle waddle X, travel yaw Y).
 			child.rotation = Vector3(swing * 0.05, yaw, -0.06 * moving)
-			var leg_l := child.get_node_or_null("LegL") as Node3D
-			var leg_r := child.get_node_or_null("LegR") as Node3D
-			var arm_l := child.get_node_or_null("ArmL") as Node3D
+			var leg_l: Node3D = parts["leg_l"]
+			var leg_r: Node3D = parts["leg_r"]
+			var arm_l: Node3D = parts["arm_l"]
+			var arm: Node3D = parts["arm"]
 			if leg_l != null:
 				leg_l.rotation.z = swing * 0.65
 			if leg_r != null:
 				leg_r.rotation.z = -swing * 0.65
 			if arm_l != null:
 				arm_l.rotation.z = -swing * 0.52
-			(child.get_node("Arm") as Node3D).rotation.z = sin(t * 2.0 + lag) * 0.15 + swing * 0.08
+			arm.rotation.z = sin(t * 2.0 + lag) * 0.15 + swing * 0.08
 			var drift_x := sin(t * 0.8 + lag) * 0.5
 			kite.position = place(across + drift_x, depth + 3.2, 2.6 + float(index) * 0.5 + sin(t * 1.3 + lag) * 0.2)
 			face_along(kite, -DioramaStyle.screen_in())
 			kite.rotation.x = sin(t * 1.6 + lag) * 0.2
 			kite.scale = Vector3.ONE * SCALE_KITE
-			(kite.get_node("Tail") as Node3D).rotation.x = sin(t * 3.0 + lag) * 0.35
-			var hand := (child.get_node("Arm") as Node3D).global_transform * Vector3(0.065, 0.18, -0.04)
+			kite_tails[index].rotation.x = sin(t * 3.0 + lag) * 0.35
+			var hand := arm.global_transform * Vector3(0.065, 0.18, -0.04)
 			var tip := kite.global_transform * Vector3(0.0, -0.24, 0.0)
 			var mesh := lines[index]
 			mesh.clear_surfaces()
@@ -1057,7 +1073,7 @@ func _build_rain() -> void:
 	_rain = CPUParticles3D.new()
 	_rain.name = "Rain"
 	_rain.mesh = drop
-	_rain.amount = RAIN_DROPS
+	_rain.amount = maxi(65, roundi(float(RAIN_DROPS) * DisplaySettings.particle_scale()))
 	_rain.lifetime = 0.55
 	_rain.emitting = false
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -1074,7 +1090,7 @@ func _build_rain() -> void:
 	ring.outer_radius = 0.5
 	ring.rings = 16
 	ring.ring_segments = 3
-	var base: StandardMaterial3D = load("res://generated/materials/mat_water_ripple.tres")
+	var base: StandardMaterial3D = RIPPLE_MAT
 	for index: int in RAIN_RIPPLES:
 		var ripple := MeshInstance3D.new()
 		ripple.mesh = ring

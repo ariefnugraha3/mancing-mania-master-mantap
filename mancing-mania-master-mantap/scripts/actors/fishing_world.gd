@@ -59,6 +59,7 @@ var _clock: float = 0.0
 
 var _line: MeshInstance3D
 var _line_mesh: ImmediateMesh
+var _line_has_surface: bool = false
 var _ripples: Array[MeshInstance3D] = []
 var _ripple_ages: Array[float] = []
 var _next_ripple: int = 0
@@ -95,8 +96,9 @@ func _ready() -> void:
 	_build_line()
 	_build_ripples()
 	_build_shadow()
-	_splash_small = _build_splash(22, 1.5)
-	_splash_large = _build_splash(48, 2.6)
+	var p_scale := DisplaySettings.particle_scale()
+	_splash_small = _build_splash(maxi(8, roundi(20.0 * p_scale)), 1.5)
+	_splash_large = _build_splash(maxi(16, roundi(42.0 * p_scale)), 2.6)
 	# The bite "!" speaks in the comic display face, like the duel signs. It
 	# takes Chewy alone: Chewy has "!", and the heavy font's Fredoka fallback
 	# would also draw it at this huge size, 4 MB of atlas for one mark.
@@ -107,6 +109,7 @@ func _ready() -> void:
 
 	_camera.set_hud_insets(HUD_INSETS)
 	_camera.frame_marker(markers.get_node("CameraFocus") as Node3D)
+	_warmup_particles()
 
 
 func _process(delta: float) -> void:
@@ -494,9 +497,12 @@ func _build_line() -> void:
 
 
 func _update_line() -> void:
-	_line_mesh.clear_surfaces()
 	if _float_mode == FloatMode.HIDDEN:
+		if _line_has_surface:
+			_line_mesh.clear_surfaces()
+			_line_has_surface = false
 		return
+	_line_mesh.clear_surfaces()
 	var from := _rod_tip.global_position
 	var to := _float_root.global_position + Vector3(0.0, 0.1, 0.0)
 	# A waiting line hangs slack; a fighting one is pulled straight.
@@ -508,6 +514,7 @@ func _update_line() -> void:
 		point.y -= sin(along * PI) * sag
 		_line_mesh.surface_add_vertex(_line.to_local(point))
 	_line_mesh.surface_end()
+	_line_has_surface = true
 
 
 # --- Water effects ----------------------------------------------------------
@@ -581,7 +588,23 @@ func _build_splash(amount: int, speed: float) -> CPUParticles3D:
 	return particles
 
 
+func _warmup_particles() -> void:
+	if _splash_small == null or DisplayServer.get_name() == "headless" or bool(GameState.get_setting(&"reduced_motion")):
+		return
+	_splash_small.global_position = _float_spot + Vector3(0.0, 0.05, 0.0)
+	_splash_small.scale = Vector3(0.001, 0.001, 0.001)
+	_splash_small.restart()
+	_splash_small.emitting = true
+	var tw := create_tween()
+	tw.tween_interval(0.08)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(_splash_small) and _splash_small.scale.x < 0.01:
+			_splash_small.emitting = false
+			_splash_small.scale = Vector3.ONE)
+
+
 func _burst(particles: CPUParticles3D, at: Vector3) -> void:
+	particles.scale = Vector3.ONE
 	particles.global_position = Vector3(at.x, _float_spot.y + 0.02, at.z)
 	particles.restart()
 	particles.emitting = true

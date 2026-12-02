@@ -163,12 +163,16 @@ debug_toggle_overlay={
 
 [physics]
 
-3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=1
+2d/physics_engine="Dummy"
+3d/physics_engine="Dummy"
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size.mobile=256
 environment/defaults/default_clear_color=Color(0.960784, 0.901961, 0.792157, 1)
+lights_and_shadows/positional_shadow/atlas_size.mobile=0
 anti_aliasing/quality/msaa_3d.mobile=0

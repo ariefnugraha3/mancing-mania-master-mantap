@@ -65,6 +65,7 @@ func _ready() -> void:
 	var location := GameData.get_location(GameState.get_current_location())
 	AudioManager.set_ambience_state(location.ambience if location != null else &"lake")
 	AudioManager.set_music_state(&"fishing")
+	AudioManager.prewarm_sfx(AudioManager.FISHING_SFX_IDS + AudioManager.EVENT_SFX_IDS)
 	_refresh_spot()
 	_greet_spot()
 	var queued_event := DebugService.consume_queued_fishing_event()

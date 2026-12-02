@@ -243,19 +243,13 @@ static func make_display_font(fallback: Font) -> FontVariation:
 	return font
 
 
-## Drops the letters every size and outline of the game's two fonts has drawn
-## so far (revision 6.12). Each size keeps its letters in atlas textures that
-## nothing frees, and a phone draws them at its full screen resolution, so
-## every new scene's titles used to stay in memory for the rest of the
-## session. The Scene Router calls this while the screen is black between
-## two scenes; the next scene draws only the letters it shows. Returns how
-## many size caches were dropped.
+## Drops the bitmap letter atlases Fredoka has drawn so far (revision 6.12).
+## Chewy uses a single resolution-independent MSDF atlas that stays warm across
+## scene changes so mobile CPUs never stall recomputing signed distance fields.
 static func release_glyph_caches() -> int:
 	var dropped := 0
-	for path: String in [UiTokens.FONT_BODY_FILE, UiTokens.FONT_DISPLAY_FILE]:
-		var file := load(path) as FontFile
-		if file == null:
-			continue
+	var file := load(UiTokens.FONT_BODY_FILE) as FontFile
+	if file != null:
 		for index: int in file.get_cache_count():
 			dropped += file.get_size_cache_list(index).size()
 			file.clear_size_cache(index)
@@ -304,8 +298,17 @@ static func fit_single_line(label: Label, max_width: float, base_size: int, min_
 		return target
 	var room := _label_text_room(label, max_width)
 	var fitted := target
-	while fitted > min_size and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x > room:
-		fitted -= 1
+	if fitted > min_size and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x > room:
+		var lo := min_size
+		var hi := fitted - 1
+		fitted = min_size
+		while lo <= hi:
+			var mid := (lo + hi) >> 1
+			if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, mid).x <= room:
+				fitted = mid
+				lo = mid + 1
+			else:
+				hi = mid - 1
 	label.add_theme_font_size_override(&"font_size", fitted)
 	return fitted
 
@@ -321,18 +324,29 @@ static func fit_wrapped(label: Label, max_width: float, base_size: int, min_size
 		return target
 	var room := _label_text_room(label, max_width)
 	var fitted := target
-	while fitted > min_size:
-		var word_ok := OverlayPanel.longest_word_width(font, fitted, label.text) <= room
-		var lines_ok := true
-		if max_lines > 0:
-			var line_h := maxf(font.get_height(fitted), 1.0)
-			var total_h := font.get_multiline_string_size(label.text, label.horizontal_alignment, room, fitted).y
-			lines_ok = total_h / line_h <= float(max_lines) + 0.08
-		if word_ok and lines_ok:
-			break
-		fitted -= 1
+	if fitted > min_size and not _wrapped_fits(font, label.text, label.horizontal_alignment, room, fitted, max_lines):
+		var lo := min_size
+		var hi := fitted - 1
+		fitted = min_size
+		while lo <= hi:
+			var mid := (lo + hi) >> 1
+			if _wrapped_fits(font, label.text, label.horizontal_alignment, room, mid, max_lines):
+				fitted = mid
+				lo = mid + 1
+			else:
+				hi = mid - 1
 	label.add_theme_font_size_override(&"font_size", fitted)
 	return fitted
+
+
+static func _wrapped_fits(font: Font, text: String, alignment: HorizontalAlignment, room: float, font_size: int, max_lines: int) -> bool:
+	if OverlayPanel.longest_word_width(font, font_size, text) > room:
+		return false
+	if max_lines <= 0:
+		return true
+	var line_h := maxf(font.get_height(font_size), 1.0)
+	var total_h := font.get_multiline_string_size(text, alignment, room, font_size).y
+	return total_h / line_h <= float(max_lines) + 0.08
 
 
 ## Fits a display headline onto one clean line down to `min_single_size`; if a
@@ -345,12 +359,23 @@ static func fit_sign_line_or_wrap(label: Label, max_width: float, base_size: int
 		label.add_theme_font_size_override(&"font_size", target)
 		return target
 	var room := _label_text_room(label, max_width)
-	var fitted := target
-	while fitted >= min_single_size:
-		if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x <= room:
+	if target >= min_single_size:
+		if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, target).x <= room:
+			label.add_theme_font_size_override(&"font_size", target)
+			return target
+		if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, min_single_size).x <= room:
+			var lo := min_single_size
+			var hi := target - 1
+			var fitted := min_single_size
+			while lo <= hi:
+				var mid := (lo + hi) >> 1
+				if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, mid).x <= room:
+					fitted = mid
+					lo = mid + 1
+				else:
+					hi = mid - 1
 			label.add_theme_font_size_override(&"font_size", fitted)
 			return fitted
-		fitted -= 1
 	return fit_wrapped(label, max_width, base_size, min_wrapped_size, max_lines)
 
 

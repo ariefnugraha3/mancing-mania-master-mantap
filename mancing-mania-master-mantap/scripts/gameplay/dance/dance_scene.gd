@@ -10,6 +10,9 @@ extends Node
 const TUTORIAL_ID := &"dance_seen"
 const RESULT_DELAY_SEC := 1.6
 const MAX_TIME_STEP_SEC := 0.1
+## Frames waited after scene transition & song render finish so warmed particle
+## shaders and HUD MSDF glyph atlases fully flush on the GPU before beat 1.
+const WARMUP_FRAMES := 6
 const LANE_ACTIONS: Array[StringName] = [&"dance_lane_1", &"dance_lane_2", &"dance_lane_3", &"dance_lane_4"]
 const DEFAULT_FISH := &"catfish_bruiser"
 
@@ -52,6 +55,9 @@ func _ready() -> void:
 		AudioManager.initialize_procedural_audio()
 	_music = AudioManager.get_music_engine()
 	_controller.clock = _clock
+	# DanceScene advances the controller exclusively during PHASE_PLAYING so
+	# notes never evaluate during PHASE_PREPARING or get ticked twice per frame.
+	_controller.set_process(false)
 	_controller.note_judged.connect(_on_note_judged)
 	_controller.fish_note_judged.connect(_on_fish_note_judged)
 	_controller.encore_started.connect(_on_encore)
@@ -64,6 +70,11 @@ func _ready() -> void:
 	AudioManager.set_ambience_state(&"lake")
 	AudioManager.set_music_state(&"dance")
 	_prepare()
+
+
+func _exit_tree() -> void:
+	if _music != null:
+		_music.release_song()
 
 
 func _process(delta: float) -> void:
@@ -79,10 +90,11 @@ func _process(delta: float) -> void:
 			if pct != _last_loading_pct:
 				_last_loading_pct = pct
 				_hud.show_banner(TextDb.t(&"dance.get_ready"), TextDb.tf(&"dance.loading", {"percent": pct}), 1.0)
-			if not SceneRouter.is_transitioning():
+			if not SceneRouter.is_transitioning() and _music.is_song_ready():
 				_ready_frames += 1
-			# Audio must be heard and initial scene/particle shaders settled before the duel starts (GDD 175.16).
-			if _music.is_song_ready() and AudioManager.is_audio_ready() and _ready_frames >= 2:
+			# Audio must be heard and warmed particle shaders + MSDF glyph
+			# atlases flushed on the GPU before the song clock begins (GDD 175.16).
+			if _music.is_song_ready() and AudioManager.is_audio_ready() and _ready_frames >= WARMUP_FRAMES:
 				_start_song()
 		PHASE_PLAYING:
 			if DebugService.is_auto_duel_enabled():
@@ -117,15 +129,20 @@ func _prepare() -> void:
 	_phase = PHASE_PREPARING
 	_last_loading_pct = -1
 	_ready_frames = 0
+	_clock.reset()
 	_controller.start_duel(_fish.id, _seed)
 	var chart := _controller.get_chart()
 	_world.setup(_fish.id, float(chart["bpm"]))
 	_hud.setup(_fish, chart)
+	_world.begin_warmup()
+	_hud.begin_warmup()
 	if not _music.is_song_ready() or _music.get_song_schedule().get("seed", -1) != chart["schedule"]["seed"]:
 		_music.prepare_song(chart["schedule"])
 
 
 func _start_song() -> void:
+	_world.end_warmup()
+	_hud.end_warmup()
 	_phase = PHASE_PLAYING
 	_clock.reset()
 	_music.play_song(0.0)

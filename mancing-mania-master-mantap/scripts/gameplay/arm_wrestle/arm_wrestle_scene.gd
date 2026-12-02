@@ -58,6 +58,7 @@ func _ready() -> void:
 
 	AudioManager.set_ambience_state(&"lake")
 	AudioManager.set_music_state(&"arm_wrestle")
+	AudioManager.prewarm_sfx(AudioManager.ARM_SFX_IDS)
 	_world.setup(_fish.id)
 	_hud.setup(_fish)
 	_controller.start_duel(_fish.id, RNGService.next_duel_seed())

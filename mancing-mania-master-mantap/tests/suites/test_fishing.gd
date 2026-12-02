@@ -21,6 +21,11 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	await wait_until(func() -> bool: return not SceneRouter.is_transitioning(), 20.0)
+	if tree.current_scene != null:
+		tree.current_scene.queue_free()
+		await wait_frames(2)
+	InputManager.set_gameplay_input_enabled(true)
 	DebugService.clear_forces()
 	DebugService.clear_dev_dirty()
 	GameState.clear_game()
@@ -1110,7 +1115,7 @@ func test_mawar_pier_events_play_and_buoy_pays_out() -> bool:
 	check(gained == 0 or FishingEventDirector.PIER_BUOY_CASH.has(gained), "sea buoy held a note or sea cash (Rp %d)" % gained)
 	check(await wait_until(dialogue.is_playing, 2.0), "sea buoy opens dialogue")
 	check_eq(str(dialogue.get_current_line().get("speaker", "")), TextDb.t(&"fishing.event.pier_buoy.title"), "under sea buoy title")
-	dialogue.advance()
+	dialogue.skip()
 	await wait_frames(3)
 
 	Engine.time_scale = 1.0

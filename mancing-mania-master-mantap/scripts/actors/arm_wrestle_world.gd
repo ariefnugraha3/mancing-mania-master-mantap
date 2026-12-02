@@ -477,27 +477,26 @@ func _update_camera(dt: float) -> void:
 		_cam_pitch = lerpf(_cam_pitch, target_pitch, t)
 		_cam_yaw = lerpf(_cam_yaw, target_yaw, t)
 		_cam_roll = lerpf(_cam_roll, target_roll, t)
-		_camera.frame(_cam_focus, _base_width)
-		_camera.set_cinematic_pose(_cam_zoom, _cam_pitch, _cam_yaw, _cam_roll)
 
 	# Crisp, tasteful camera shake gated by hud_shake and reduced_motion.
+	var shake := Vector2.ZERO
 	var shake_scale := _shake_scale()
-	if shake_scale <= 0.0:
-		_camera.set_shake(Vector2.ZERO)
-		return
-	var steady := 0.0
-	if _match_live and not _finished:
-		if _bursting:
-			steady = 0.022
-		elif _sudden_grip or absf(_shown_lean) > 0.62:
-			steady = 0.012 * _tension
-	var amp := (steady + _cam_impulse * 0.72) * shake_scale
-	if amp <= 0.0005:
-		_camera.set_shake(Vector2.ZERO)
-		return
-	var jx := sin(_shake_phase * 1.05) * 0.65 + sin(_shake_phase * 1.49 + 1.2) * 0.35
-	var jy := cos(_shake_phase * 0.93 + 0.6) * 0.65 + sin(_shake_phase * 1.57 + 2.1) * 0.35
-	_camera.set_shake(Vector2(jx, jy) * amp)
+	if shake_scale > 0.0:
+		var steady := 0.0
+		if _match_live and not _finished:
+			if _bursting:
+				steady = 0.022
+			elif _sudden_grip or absf(_shown_lean) > 0.62:
+				steady = 0.012 * _tension
+		var amp := (steady + _cam_impulse * 0.72) * shake_scale
+		if amp > 0.0005:
+			var jx := sin(_shake_phase * 1.05) * 0.65 + sin(_shake_phase * 1.49 + 1.2) * 0.35
+			var jy := cos(_shake_phase * 0.93 + 0.6) * 0.65 + sin(_shake_phase * 1.57 + 2.1) * 0.35
+			shake = Vector2(jx, jy) * amp
+	if not reduced:
+		_camera.set_cinematic_frame(_cam_focus, _base_width, _cam_zoom, _cam_pitch, _cam_yaw, _cam_roll, shake)
+	else:
+		_camera.set_shake(shake)
 
 
 # --- Grip & Cinematic VFX ---------------------------------------------------
@@ -559,15 +558,17 @@ func _build_cinematic_fx() -> void:
 	_fx_root.name = "ArmWrestleFx"
 	add_child(_fx_root)
 
-	# Overhead dramatic showdown spotlight above the wooden panco table.
-	_spot_light = OmniLight3D.new()
-	_spot_light.name = "ClashLight"
-	_spot_light.position = _grip_marker_pos + Vector3(0.0, 1.35, 0.0)
-	_spot_light.light_color = UiTokens.SUN_500
-	_spot_light.light_energy = 0.25
-	_spot_light.omni_range = 4.2
-	_spot_light.shadow_enabled = false
-	_fx_root.add_child(_spot_light)
+	# Overhead dramatic showdown spotlight above the wooden panco table
+	# (skipped on phones/LOW to stay in the single-directional-light shader pass).
+	if not DisplaySettings.runs_on_phone() and str(GameState.get_setting(&"quality_preset")) != "low":
+		_spot_light = OmniLight3D.new()
+		_spot_light.name = "ClashLight"
+		_spot_light.position = _grip_marker_pos + Vector3(0.0, 1.35, 0.0)
+		_spot_light.light_color = UiTokens.SUN_500
+		_spot_light.light_energy = 0.25
+		_spot_light.omni_range = 4.2
+		_spot_light.shadow_enabled = false
+		_fx_root.add_child(_spot_light)
 
 	# Glowing clash core + pulsing energy halo right between the locked hands.
 	_clash_core = MeshInstance3D.new()
@@ -634,16 +635,38 @@ func _build_cinematic_fx() -> void:
 		_wave_ages.append(WAVE_DURATION_SEC)
 		_wave_max_scales.append(1.0)
 
-	_spark_particles = _make_burst_particles("ClashSparks", 28, 0.34, 2.2, 3.8, 0.032, UiTokens.SUN_500, Vector3(0.0, -3.2, 0.0))
-	_sweat_darto = _make_burst_particles("SweatDarto", 12, 0.44, 0.9, 1.75, 0.022, Color("8fd6ff"), Vector3(0.0, -5.2, 0.0))
-	_sweat_fish = _make_burst_particles("SweatFish", 12, 0.44, 0.9, 1.75, 0.022, Color("8fd6ff"), Vector3(0.0, -5.2, 0.0))
-	_dust_particles = _make_burst_particles("SlamDust", 18, 0.36, 0.9, 2.0, 0.042, Color(UiTokens.CREAM_100.r, UiTokens.CREAM_100.g, UiTokens.CREAM_100.b, 0.62), Vector3(0.0, 0.4, 0.0))
+	var p_scale := DisplaySettings.particle_scale()
+	_spark_particles = _make_burst_particles("ClashSparks", maxi(6, roundi(14.0 * p_scale)), 0.34, 2.2, 3.8, 0.032, UiTokens.SUN_500, Vector3(0.0, -3.2, 0.0))
+	_sweat_darto = _make_burst_particles("SweatDarto", maxi(4, roundi(6.0 * p_scale)), 0.44, 0.9, 1.75, 0.022, Color("8fd6ff"), Vector3(0.0, -5.2, 0.0))
+	_sweat_fish = _make_burst_particles("SweatFish", maxi(4, roundi(6.0 * p_scale)), 0.44, 0.9, 1.75, 0.022, Color("8fd6ff"), Vector3(0.0, -5.2, 0.0))
+	_dust_particles = _make_burst_particles("SlamDust", maxi(6, roundi(14.0 * p_scale)), 0.36, 0.9, 2.0, 0.042, Color(UiTokens.CREAM_100.r, UiTokens.CREAM_100.g, UiTokens.CREAM_100.b, 0.62), Vector3(0.0, 0.4, 0.0))
 	var dust_curve := Curve.new()
 	dust_curve.add_point(Vector2(0.0, 1.0))
 	dust_curve.add_point(Vector2(0.6, 0.75))
 	dust_curve.add_point(Vector2(1.0, 0.0))
 	_dust_particles.scale_amount_curve = dust_curve
-	_confetti_particles = _make_confetti_particles()
+	_confetti_particles = _make_confetti_particles(maxi(12, roundi(30.0 * p_scale)))
+	_warmup_particles()
+
+
+func _warmup_particles() -> void:
+	if DisplayServer.get_name() == "headless" or _reduced():
+		return
+	var list: Array[CPUParticles3D] = [_spark_particles, _confetti_particles]
+	for p: CPUParticles3D in list:
+		if p == null:
+			continue
+		p.global_position = _grip_marker_pos
+		p.scale = Vector3(0.001, 0.001, 0.001)
+		p.restart()
+		p.emitting = true
+	var tw := create_tween()
+	tw.tween_interval(0.08)
+	tw.tween_callback(func() -> void:
+		for p: CPUParticles3D in list:
+			if is_instance_valid(p) and p.scale.x < 0.01:
+				p.emitting = false
+				p.scale = Vector3.ONE)
 
 
 func _make_burst_particles(node_name: String, amount: int, lifetime: float, min_vel: float, max_vel: float, radius: float, color: Color, gravity: Vector3) -> CPUParticles3D:
@@ -661,24 +684,25 @@ func _make_burst_particles(node_name: String, amount: int, lifetime: float, min_
 	particles.initial_velocity_max = max_vel
 	particles.scale_amount_min = 0.55
 	particles.scale_amount_max = 1.25
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2.0
 	mesh.radial_segments = 6
-	mesh.rings = 4
+	mesh.rings = 3
 	mesh.material = _unshaded_fx_material(color, color.a)
 	particles.mesh = mesh
 	_fx_root.add_child(particles)
 	return particles
 
 
-func _make_confetti_particles() -> CPUParticles3D:
+func _make_confetti_particles(amount: int = 30) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.name = "VictoryConfetti"
 	particles.one_shot = true
 	particles.explosiveness = 0.88
 	particles.emitting = false
-	particles.amount = 34
+	particles.amount = amount
 	particles.lifetime = 1.35
 	particles.direction = Vector3(0.0, 1.0, 0.0)
 	particles.spread = 65.0
@@ -687,6 +711,7 @@ func _make_confetti_particles() -> CPUParticles3D:
 	particles.initial_velocity_max = 3.6
 	particles.angular_velocity_min = -320.0
 	particles.angular_velocity_max = 320.0
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var quad := BoxMesh.new()
 	quad.size = Vector3(0.06, 0.06, 0.008)
 	var mat := StandardMaterial3D.new()
@@ -828,11 +853,12 @@ func _spawn_wave(where: Vector3, color: Color, max_scale: float) -> void:
 	_next_wave = (_next_wave + 1) % _wave_rings.size()
 
 
-func _emit_sparks(where: Vector3, color: Color, count: int) -> void:
+func _emit_sparks(where: Vector3, color: Color, _count: int) -> void:
 	if _spark_particles == null:
 		return
+	# Keep buffer `.amount` constant to avoid MultiMesh GPU reallocation on mash.
+	_spark_particles.scale = Vector3.ONE
 	_spark_particles.global_position = where
-	_spark_particles.amount = maxi(count, 1)
 	var mesh := _spark_particles.mesh as PrimitiveMesh
 	if mesh != null and mesh.material is StandardMaterial3D:
 		(mesh.material as StandardMaterial3D).albedo_color = color
@@ -840,11 +866,11 @@ func _emit_sparks(where: Vector3, color: Color, count: int) -> void:
 	_spark_particles.emitting = true
 
 
-func _emit_sweat(emitter: CPUParticles3D, where: Vector3, count: int) -> void:
+func _emit_sweat(emitter: CPUParticles3D, where: Vector3, _count: int) -> void:
 	if emitter == null:
 		return
+	emitter.scale = Vector3.ONE
 	emitter.global_position = where
-	emitter.amount = maxi(count, 1)
 	emitter.restart()
 	emitter.emitting = true
 
@@ -852,6 +878,7 @@ func _emit_sweat(emitter: CPUParticles3D, where: Vector3, count: int) -> void:
 func _emit_dust(where: Vector3) -> void:
 	if _dust_particles == null:
 		return
+	_dust_particles.scale = Vector3.ONE
 	_dust_particles.global_position = where
 	_dust_particles.restart()
 	_dust_particles.emitting = true
@@ -860,6 +887,7 @@ func _emit_dust(where: Vector3) -> void:
 func _emit_confetti(where: Vector3) -> void:
 	if _confetti_particles == null:
 		return
+	_confetti_particles.scale = Vector3.ONE
 	_confetti_particles.global_position = where
 	_confetti_particles.restart()
 	_confetti_particles.emitting = true

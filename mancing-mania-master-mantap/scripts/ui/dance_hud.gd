@@ -44,6 +44,7 @@ var _last_banner_body: String = ""
 var _judgments_buf: Array = []
 var _judgment_tween: Tween
 var _combo_tween: Tween
+var _warmup_digits: Label
 
 
 func _ready() -> void:
@@ -112,6 +113,50 @@ func setup(fish: FishData, chart: Dictionary) -> void:
 	_field.beat_sec = float(chart["beat_sec"])
 	_field.beat_pulse = bool(GameState.get_setting(&"rhythm_beat_pulse"))
 	show_hint("")
+
+
+## Pre-rasterizes judgment, combo, and heavy score glyphs at near-zero alpha
+## during PHASE_PREPARING so the first 1-2 note hits never stall uploading MSDF
+## glyphs to the OpenGL texture atlas after a scene-transition cache clear.
+func begin_warmup() -> void:
+	var words := PackedStringArray()
+	for judgment: StringName in DanceController.JUDGMENTS:
+		words.append(TextDb.t(StringName("dance.judgment.%s" % judgment)))
+	_judgment.text = " ".join(words)
+	_judgment.modulate.a = 0.004
+	_judgment.visible = true
+	_judgment_left = 0.0
+	_combo.text = "0123456789 " + TextDb.tf(&"dance.hud.combo", {"combo": 10})
+	_combo.modulate.a = 0.004
+	_combo.visible = true
+	if _warmup_digits == null:
+		_warmup_digits = Label.new()
+		_warmup_digits.name = "WarmupDigits"
+		_warmup_digits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_warmup_digits.add_theme_font_size_override(&"font_size", UiTokens.FONT_HEADER)
+		_warmup_digits.add_theme_font_override(&"font", UiSkin.heavy_font())
+		_warmup_digits.position = Vector2.ZERO
+		_safe_root.add_child(_warmup_digits)
+	_warmup_digits.text = "0123456789,."
+	_warmup_digits.modulate.a = 0.004
+	_warmup_digits.visible = true
+
+
+## Restores clean initial HUD state right before the song starts.
+func end_warmup() -> void:
+	_judgment.visible = false
+	_judgment.modulate.a = 1.0
+	_judgment.text = ""
+	_judgment_left = 0.0
+	_combo.modulate.a = 1.0
+	_combo.text = ""
+	_last_combo = 0
+	if _warmup_digits != null:
+		_warmup_digits.visible = false
+	_player_score.text = "0"
+	_shown_player_score = 0
+	_fish_score.text = "0"
+	_shown_fish_score = 0
 
 
 ## Redraws from the controller: notes against the song clock, the visual

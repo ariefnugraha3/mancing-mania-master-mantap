@@ -56,6 +56,7 @@ func _build() -> void:
 			var sheen := MeshInstance3D.new()
 			sheen.mesh = ring_mesh
 			sheen.material_override = oil_mat
+			sheen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			sheen.position = base_pos + Vector3.UP * (_climb * (0.22 * float(step) + 0.14))
 			add_child(sheen)
 

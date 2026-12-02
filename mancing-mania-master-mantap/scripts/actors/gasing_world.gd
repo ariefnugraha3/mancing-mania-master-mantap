@@ -13,6 +13,7 @@ const ORBIT_TURNS_PER_SEC := 0.32
 
 var _centre: Vector3 = Vector3.ZERO
 var _tops: Array[Node3D] = []
+var _top_bodies: Array[Node3D] = []
 var _auras: Array[MeshInstance3D] = []
 var _spins: Array[float] = [0.0, 0.0]
 var _spin_max: float = 100.0
@@ -49,6 +50,7 @@ func _build() -> void:
 		top.visible = false
 		add_child(top)
 		_tops.append(top)
+		_top_bodies.append(top.get_node("Body") as Node3D)
 		_auras.append(top.get_node("Aura") as MeshInstance3D)
 
 
@@ -80,7 +82,7 @@ func _process(delta: float) -> void:
 		var hop := recoil_push * 0.22 + rattle_hop
 		top.position = _centre + Vector3(cos(angle), 0.0, sin(angle)) * radius + Vector3.UP * (TOP_FLOOR + hop)
 
-		var body := top.get_node("Body") as Node3D
+		var body := _top_bodies[index]
 		body.rotation.y += TAU * MAX_TURNS_PER_SEC * maxf(share, 0.06) * dt
 
 		# Wobble grows dramatically (drunk top!) as the spin runs down.
@@ -309,6 +311,7 @@ func _make_top(stripe: Color) -> Node3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(stripe.lightened(0.32), 0.72)
 	aura.material_override = mat
+	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	aura.position = Vector3(0.0, 0.095, 0.0)
 	top.add_child(aura)
 	return top

@@ -38,10 +38,18 @@ var _key_cap_box: StyleBoxFlat
 var _key_widths: PackedFloat32Array = PackedFloat32Array()
 var _key_widths_dirty: bool = true
 var _unit_circle: PackedVector2Array = PackedVector2Array()
+var _circle_fill: PackedVector2Array = PackedVector2Array()
+var _circle_line: PackedVector2Array = PackedVector2Array()
+var _quad_fill: PackedVector2Array = PackedVector2Array()
+var _quad_line: PackedVector2Array = PackedVector2Array()
+var _tri_fill: PackedVector2Array = PackedVector2Array()
+var _tri_line: PackedVector2Array = PackedVector2Array()
+var _lane_rects: Array[Rect2] = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lane_rects.resize(LANES)
 	_key_cap_box = UiSkin.button_box(UiTokens.CREAM_50, UiSkin.STATE_NORMAL, 10, 4, Vector2.ZERO)
 	for lane: int in LANES:
 		var tint := LANE_COLORS[lane].lerp(UiTokens.INK_900, 0.62)
@@ -51,6 +59,12 @@ func _ready() -> void:
 	for step: int in 16:
 		var angle := TAU * float(step) / 16.0
 		_unit_circle[step] = Vector2(cos(angle), sin(angle))
+	_circle_fill.resize(16)
+	_circle_line.resize(17)
+	_quad_fill.resize(4)
+	_quad_line.resize(5)
+	_tri_fill.resize(3)
+	_tri_line.resize(4)
 
 
 func get_hit_line_y() -> float:
@@ -84,8 +98,7 @@ func _draw() -> void:
 		_key_widths_dirty = false
 
 	var lane_w := (size.x - LANE_GAP * float(LANES - 1)) / float(LANES)
-	var lane_rects: Array[Rect2] = []
-	lane_rects.resize(LANES)
+	var lane_rects := _lane_rects
 	for lane: int in LANES:
 		var rect := Rect2(float(lane) * (lane_w + LANE_GAP), 0.0, lane_w, size.y)
 		lane_rects[lane] = rect
@@ -163,21 +176,50 @@ func _draw_key_cap(centre: Vector2, text: String, text_width: float, font: Font)
 ## Lane 1 a circle, 2 a diamond, 3 a square, 4 a triangle.
 func _draw_shape(lane: int, centre: Vector2, half: float, color: Color, filled: bool, outlined: bool = true, outline_width: float = 3.0) -> void:
 	half = minf(half, NOTE_HEIGHT * 0.9)
-	var points := PackedVector2Array()
+	var fill_pts: PackedVector2Array
+	var line_pts: PackedVector2Array
 	match lane:
 		0:
-			points.resize(16)
+			fill_pts = _circle_fill
+			line_pts = _circle_line
 			for step: int in 16:
-				points[step] = centre + _unit_circle[step] * half
+				var p := centre + _unit_circle[step] * half
+				fill_pts[step] = p
+				line_pts[step] = p
+			line_pts[16] = fill_pts[0]
 		1:
-			points = PackedVector2Array([centre + Vector2(0, -half), centre + Vector2(half, 0), centre + Vector2(0, half), centre + Vector2(-half, 0)])
+			fill_pts = _quad_fill
+			line_pts = _quad_line
+			fill_pts[0] = centre + Vector2(0.0, -half)
+			fill_pts[1] = centre + Vector2(half, 0.0)
+			fill_pts[2] = centre + Vector2(0.0, half)
+			fill_pts[3] = centre + Vector2(-half, 0.0)
+			for i: int in 4:
+				line_pts[i] = fill_pts[i]
+			line_pts[4] = fill_pts[0]
 		2:
-			points = PackedVector2Array([centre + Vector2(-half, -half * 0.8), centre + Vector2(half, -half * 0.8), centre + Vector2(half, half * 0.8), centre + Vector2(-half, half * 0.8)])
+			fill_pts = _quad_fill
+			line_pts = _quad_line
+			var hy := half * 0.8
+			fill_pts[0] = centre + Vector2(-half, -hy)
+			fill_pts[1] = centre + Vector2(half, -hy)
+			fill_pts[2] = centre + Vector2(half, hy)
+			fill_pts[3] = centre + Vector2(-half, hy)
+			for i: int in 4:
+				line_pts[i] = fill_pts[i]
+			line_pts[4] = fill_pts[0]
 		_:
-			points = PackedVector2Array([centre + Vector2(0, -half), centre + Vector2(half, half * 0.8), centre + Vector2(-half, half * 0.8)])
+			fill_pts = _tri_fill
+			line_pts = _tri_line
+			var hy := half * 0.8
+			fill_pts[0] = centre + Vector2(0.0, -half)
+			fill_pts[1] = centre + Vector2(half, hy)
+			fill_pts[2] = centre + Vector2(-half, hy)
+			for i: int in 3:
+				line_pts[i] = fill_pts[i]
+			line_pts[3] = fill_pts[0]
 	if filled:
-		draw_colored_polygon(points, color)
+		draw_colored_polygon(fill_pts, color)
 	if not outlined:
 		return
-	points.append(points[0])
-	draw_polyline(points, Color(UiTokens.INK_900, color.a) if filled else color, outline_width, true)
+	draw_polyline(line_pts, Color(UiTokens.INK_900, color.a) if filled else color, outline_width, true)

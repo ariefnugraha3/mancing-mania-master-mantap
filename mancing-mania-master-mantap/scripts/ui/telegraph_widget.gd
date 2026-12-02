@@ -19,10 +19,23 @@ var _ratio: float = 0.0
 var _perfect_ratio: float = 0.0
 var _emphasis: bool = false
 var _label: Label
+var _outer_box: StyleBoxFlat
+var _track_box: StyleBoxFlat
+var _fill_box: StyleBoxFlat
+var _emph_box: StyleBoxFlat
+var _chev_pts: PackedVector2Array = PackedVector2Array()
+var _chev_line: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var radius := int(minf(BAR_SIZE.y * 0.5, 8.0))
+	_outer_box = UiSkin.rounded(UiTokens.INK_900, radius + 3)
+	_track_box = UiSkin.rounded(UiTokens.CREAM_100, radius)
+	_fill_box = UiSkin.rounded(UiTokens.LAKE_500, radius)
+	_emph_box = UiSkin.rounded(UiTokens.SUN_500, radius)
+	_chev_pts.resize(6)
+	_chev_line.resize(7)
 	_label = Label.new()
 	_label.name = "Prompt"
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -43,7 +56,9 @@ func show_telegraph(direction: StringName, left_ratio: float, perfect_ratio: flo
 	_ratio = clampf(left_ratio, 0.0, 1.0)
 	_perfect_ratio = clampf(perfect_ratio, 0.0, 1.0)
 	_emphasis = in_perfect_window
-	_label.text = TextDb.t(&"boxing.prompt.dodge_left" if direction == BoxingController.DIRECTION_LEFT else &"boxing.prompt.dodge_right")
+	var next_text := TextDb.t(&"boxing.prompt.dodge_left" if direction == BoxingController.DIRECTION_LEFT else &"boxing.prompt.dodge_right")
+	if _label.text != next_text:
+		_label.text = next_text
 	_refresh()
 
 
@@ -52,7 +67,9 @@ func show_counter(perfect: bool, left_ratio: float) -> void:
 	_mode = Mode.COUNTER
 	_ratio = clampf(left_ratio, 0.0, 1.0)
 	_emphasis = perfect
-	_label.text = TextDb.t(&"boxing.prompt.perfect" if perfect else &"boxing.prompt.counter")
+	var next_text := TextDb.t(&"boxing.prompt.perfect" if perfect else &"boxing.prompt.counter")
+	if _label.text != next_text:
+		_label.text = next_text
 	_refresh()
 
 
@@ -90,12 +107,11 @@ func _draw() -> void:
 
 	var bar_size := Vector2(minf(BAR_SIZE.x, size.x - 48.0), BAR_SIZE.y)
 	var bar := Rect2(Vector2(centre_x - bar_size.x * 0.5, CHEVRON_HEIGHT + 8.0), bar_size)
-	var radius := int(minf(bar.size.y * 0.5, 8.0))
-	draw_style_box(UiSkin.rounded(UiTokens.INK_900, radius + 3), bar.grow(3.0))
-	draw_style_box(UiSkin.rounded(UiTokens.CREAM_100, radius), bar)
+	draw_style_box(_outer_box, bar.grow(3.0))
+	draw_style_box(_track_box, bar)
 	var fill := Rect2(bar.position, Vector2(bar.size.x * _ratio, bar.size.y))
 	if fill.size.x > 1.0:
-		draw_style_box(UiSkin.rounded(UiTokens.SUN_500 if _emphasis else UiTokens.LAKE_500, radius), fill)
+		draw_style_box(_emph_box if _emphasis else _fill_box, fill)
 	if _mode == Mode.TELEGRAPH and _perfect_ratio > 0.0:
 		# The last part of the bar is the Perfect Dodge window: notched off
 		# and hatched, so it reads without its colour.
@@ -112,15 +128,14 @@ func _draw_chevron(centre: Vector2, side: float) -> void:
 	var half := CHEVRON_HEIGHT * 0.5
 	var depth := 30.0
 	var thickness := 20.0
-	var points := PackedVector2Array([
-		centre + Vector2(side * depth, 0.0),
-		centre + Vector2(-side * 4.0, -half),
-		centre + Vector2(-side * (4.0 + thickness), -half),
-		centre + Vector2(side * (depth - thickness - 8.0), 0.0),
-		centre + Vector2(-side * (4.0 + thickness), half),
-		centre + Vector2(-side * 4.0, half),
-	])
-	var outline := points.duplicate()
-	outline.append(points[0])
-	draw_colored_polygon(points, UiTokens.SUN_500 if _emphasis else UiTokens.CREAM_50)
-	draw_polyline(outline, UiTokens.INK_900, OUTLINE, true)
+	_chev_pts[0] = centre + Vector2(side * depth, 0.0)
+	_chev_pts[1] = centre + Vector2(-side * 4.0, -half)
+	_chev_pts[2] = centre + Vector2(-side * (4.0 + thickness), -half)
+	_chev_pts[3] = centre + Vector2(side * (depth - thickness - 8.0), 0.0)
+	_chev_pts[4] = centre + Vector2(-side * (4.0 + thickness), half)
+	_chev_pts[5] = centre + Vector2(-side * 4.0, half)
+	for i: int in 6:
+		_chev_line[i] = _chev_pts[i]
+	_chev_line[6] = _chev_pts[0]
+	draw_colored_polygon(_chev_pts, UiTokens.SUN_500 if _emphasis else UiTokens.CREAM_50)
+	draw_polyline(_chev_line, UiTokens.INK_900, OUTLINE, true)

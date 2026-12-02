@@ -74,6 +74,7 @@ func _ready() -> void:
 	PlatformService.safe_area_changed.connect(_layout)
 	_layout.call_deferred()
 	visible = false
+	set_process(false)
 
 
 ## The line's label in a speech card. It fills the card's spare height, so the
@@ -108,6 +109,7 @@ static func place_card(card: Control, area: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if not _playing or _index < 0:
+		set_process(false)
 		return
 	if DebugService.is_auto_dialogue_enabled():
 		_auto_left -= delta
@@ -115,10 +117,13 @@ func _process(delta: float) -> void:
 			_auto_left = AUTO_ADVANCE_SEC
 			_next()
 			return
-	var speed: float = CHARS_PER_SEC.get(str(GameState.get_setting(&"dialogue_speed")), 55.0)
 	var total := _text.get_total_character_count()
-	_shown_chars = float(total) if speed <= 0.0 else minf(_shown_chars + speed * delta, float(total))
-	_text.visible_characters = int(_shown_chars)
+	if _text.visible_characters >= 0 and _text.visible_characters < total:
+		var speed: float = CHARS_PER_SEC.get(str(GameState.get_setting(&"dialogue_speed")), 55.0)
+		_shown_chars = float(total) if speed <= 0.0 else minf(_shown_chars + speed * delta, float(total))
+		var next_chars := int(_shown_chars)
+		if next_chars != _text.visible_characters:
+			_text.visible_characters = next_chars
 
 
 ## Shows `lines` ({speaker, text}) one at a time. Await `finished`.
@@ -129,6 +134,7 @@ func play(lines: Array[Dictionary]) -> void:
 		return
 	_playing = true
 	visible = true
+	set_process(true)
 	_input_was_enabled = InputManager.is_gameplay_input_enabled()
 	InputManager.set_gameplay_input_enabled(false)
 	_index = -1
@@ -212,6 +218,7 @@ func _next() -> void:
 func _close() -> void:
 	_playing = false
 	visible = false
+	set_process(false)
 	_index = -1
 	InputManager.set_gameplay_input_enabled(_input_was_enabled)
 	finished.emit()

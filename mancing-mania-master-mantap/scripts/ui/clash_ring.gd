@@ -7,8 +7,11 @@ extends Control
 ## 1 when the ring appears, 0 at the moment of impact.
 var progress: float = 1.0:
 	set(next):
+		if is_equal_approx(progress, next):
+			return
 		progress = next
-		queue_redraw()
+		if visible:
+			queue_redraw()
 
 
 func _ready() -> void:
