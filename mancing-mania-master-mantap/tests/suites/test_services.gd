@@ -341,6 +341,47 @@ func test_pause_debug_menu_controls_cash_spots_events_and_duels() -> bool:
 	return true
 
 
+func test_pause_quit_requires_confirmation() -> bool:
+	var pause := PauseOverlay.new()
+	tree.root.add_child(pause)
+	var quits := [0]
+	pause.quit_requested.connect(func() -> void: quits[0] += 1)
+	pause.open()
+	await wait_frames(2)
+
+	var quit_btn := pause.find_child("QuitButton", true, false) as BaseButton
+	check(quit_btn != null, "PauseOverlay has QuitButton")
+	quit_btn.pressed.emit()
+	await wait_frames(2)
+	var dialog := pause.get_dialog()
+	check(dialog.is_open(), "pressing QuitButton opens confirmation dialog")
+	check_eq(quits[0], 0, "quit_requested is not emitted before confirmation")
+
+	# Cancel stays in PauseOverlay.
+	(dialog.footer.get_child(0) as BaseButton).pressed.emit()
+	await wait_frames(2)
+	check(not dialog.is_open(), "cancel closes confirmation dialog")
+	check(pause.is_open() and tree.paused, "cancel keeps game paused")
+	check_eq(quits[0], 0, "cancel does not emit quit_requested")
+
+	# Confirm proceeds to quit (handling unsaved warning if storage is read-only).
+	quit_btn.pressed.emit()
+	await wait_frames(2)
+	check(dialog.is_open(), "pressing QuitButton opens confirmation dialog again")
+	(dialog.footer.get_child(1) as BaseButton).pressed.emit()
+	await wait_frames(3)
+	if dialog.is_open():
+		(dialog.footer.get_child(1) as BaseButton).pressed.emit()
+		await wait_frames(3)
+	check_eq(quits[0], 1, "confirming emits quit_requested")
+	check(not pause.is_open(), "PauseOverlay closes after confirmation")
+
+	tree.paused = false
+	pause.queue_free()
+	await wait_frames(1)
+	return true
+
+
 # --- SceneRouter ------------------------------------------------------------
 
 func test_router_knows_which_scenes_exist() -> bool:

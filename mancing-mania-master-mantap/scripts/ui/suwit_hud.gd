@@ -16,6 +16,7 @@ const BUTTON_SIZE := Vector2(110.0, 130.0)
 ## longest word fits; the card never grows past the edge of the screen.
 const TELL_ICON := 84.0
 const TELL_MIN_FONT := 13
+const SPEED_LINE_COUNT := 24
 
 @onready var _safe_root: Control = $SafeRoot
 @onready var _dots: HBoxContainer = $SafeRoot/ScoreDots
@@ -37,9 +38,22 @@ var _banner_left: float = 0.0
 var _keys: Label
 var _pause_button: GameButton
 var _buttons: Dictionary[StringName, GameButton] = {}
+var _speed_lines: Control
+var _impact_flash: ColorRect
+var _flash_tween: Tween
+var _comic_callout: Label
+var _callout_left: float = 0.0
+var _callout_tween: Tween
+var _drama_intensity: float = 0.0
+var _drama_target: float = 0.0
+var _drama_pulse: float = 0.0
+var _drama_color: Color = UiTokens.SUN_500
+var _fx_clock: float = 0.0
+var _last_countdown: String = ""
 
 
 func _ready() -> void:
+	_build_cinematic_layers()
 	_buttons = {SuwitController.ROCK: _rock, SuwitController.SCISSORS: _scissors, SuwitController.PAPER: _paper}
 	for move: StringName in _buttons:
 		_build_move_button(_buttons[move], move)
@@ -54,6 +68,9 @@ func _ready() -> void:
 	UiTokens.outline_text(_countdown, 64)
 	_banner = _outlined(40)
 	_banner_body = _outlined(UiTokens.FONT_HEADER)
+	_comic_callout = _outlined(40)
+	UiSkin.sign_text(_comic_callout, 42, DioramaStyle.BUTTER, 12)
+	_comic_callout.name = "ComicCallout"
 	_keys = _outlined(UiTokens.FONT_SMALL)
 	_keys.text = TextDb.tf(&"suwit.keys", {
 		"rock": _key(&"suwit_rock"), "scissors": _key(&"suwit_scissors"), "paper": _key(&"suwit_paper"), "charm": _key(&"suwit_charm")})
@@ -68,17 +85,42 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt := minf(delta, 0.1)
+	_fx_clock += dt
 	if _banner_left > 0.0:
-		_banner_left -= delta
+		_banner_left -= dt
 		if _banner_left <= 0.0:
 			_banner.visible = false
 			_banner_body.visible = false
+	if _callout_left > 0.0:
+		_callout_left -= dt
+		if _callout_left <= 0.0:
+			_comic_callout.visible = false
+	_drama_pulse = maxf(_drama_pulse - dt * 1.9, 0.0)
+	var reduced := bool(GameState.get_setting(&"reduced_motion"))
+	var wanted := 0.0 if reduced else clampf(_drama_target + _drama_pulse, 0.0, 1.0)
+	_drama_intensity = lerpf(_drama_intensity, wanted, minf(dt * 10.0, 1.0))
+	if _speed_lines != null:
+		_speed_lines.visible = _drama_intensity > 0.03
+		if _speed_lines.visible:
+			_speed_lines.queue_redraw()
 
 
 func refresh(snapshot: Dictionary) -> void:
 	var counting: bool = snapshot["state"] == SuwitController.STATE_COUNTDOWN
 	_countdown.visible = counting
-	_countdown.text = str(ceili(float(snapshot["countdown_left"])))
+	var cd_text := str(ceili(float(snapshot["countdown_left"])))
+	_countdown.text = cd_text
+	if counting and cd_text != _last_countdown:
+		_last_countdown = cd_text
+		if not bool(GameState.get_setting(&"reduced_motion")):
+			_countdown.pivot_offset = _countdown.size * 0.5
+			_countdown.scale = Vector2.ONE * 1.38
+			var tw := create_tween()
+			tw.tween_property(_countdown, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif not counting:
+		_last_countdown = ""
+		_countdown.scale = Vector2.ONE
 	for index: int in _player_dots.size():
 		_style_dot(_player_dots[index], index < int(snapshot["player_wins"]), UiTokens.GRASS_500)
 		_style_dot(_fish_dots[index], index < int(snapshot["fish_wins"]), UiTokens.TERRACOTTA_500)
@@ -126,6 +168,98 @@ func get_tell_label_text() -> String:
 
 func get_charm_button() -> GameButton:
 	return _charm
+
+
+func set_drama(intensity: float, color: Color = UiTokens.SUN_500) -> void:
+	_drama_target = clampf(intensity, 0.0, 1.0)
+	_drama_color = color
+
+
+func pulse_drama(boost: float, color: Color = UiTokens.SUN_500) -> void:
+	_drama_pulse = maxf(_drama_pulse, clampf(boost, 0.0, 1.0))
+	_drama_color = color
+
+
+func trigger_flash(color: Color, duration: float = 0.22) -> void:
+	if _impact_flash == null or bool(GameState.get_setting(&"reduced_flash")) or bool(GameState.get_setting(&"reduced_motion")):
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_impact_flash.color = color
+	_impact_flash.visible = true
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_impact_flash, "color:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_flash_tween.tween_callback(func() -> void: _impact_flash.visible = false)
+
+
+func show_callout(text_id: String, text_en: String, tint: Color = DioramaStyle.BUTTER, size: int = 44, tilt_deg: float = -7.0, duration: float = 0.68) -> void:
+	if _comic_callout == null:
+		return
+	var text := text_id if TextDb.get_language() == TextDb.INDONESIAN else text_en
+	if text == "":
+		return
+	UiSkin.sign_text(_comic_callout, size, tint, 12)
+	_comic_callout.text = text
+	UiSkin.fit_single_line(_comic_callout, maxf(_safe_root.size.x - float(UiTokens.SPACE_24), 1.0), size, 18)
+	_comic_callout.visible = true
+	_callout_left = duration
+	_comic_callout.pivot_offset = _comic_callout.size * 0.5
+	if bool(GameState.get_setting(&"reduced_motion")):
+		_comic_callout.rotation_degrees = 0.0
+		_comic_callout.scale = Vector2.ONE
+		return
+	_comic_callout.rotation_degrees = tilt_deg
+	_comic_callout.scale = Vector2.ONE * 1.48
+	if _callout_tween != null and _callout_tween.is_valid():
+		_callout_tween.kill()
+	_callout_tween = create_tween()
+	_callout_tween.tween_property(_comic_callout, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _build_cinematic_layers() -> void:
+	_speed_lines = Control.new()
+	_speed_lines.name = "SpeedLines"
+	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_speed_lines.visible = false
+	_speed_lines.draw.connect(_draw_speed_lines)
+	add_child(_speed_lines)
+	move_child(_speed_lines, 0)
+
+	_impact_flash = ColorRect.new()
+	_impact_flash.name = "ImpactFlash"
+	_impact_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_impact_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_impact_flash.color = Color(1.0, 1.0, 1.0, 0.0)
+	_impact_flash.visible = false
+	add_child(_impact_flash)
+
+
+func _draw_speed_lines() -> void:
+	if _drama_intensity <= 0.03:
+		return
+	var area := _speed_lines.size
+	if area.x <= 1.0 or area.y <= 1.0:
+		return
+	var center := Vector2(area.x * 0.5, area.y * 0.36)
+	var outer_r := area.length() * 0.85
+	var inner_base := minf(area.x, area.y) * lerpf(0.44, 0.25, _drama_intensity)
+	var alpha := clampf(0.16 + _drama_intensity * 0.50, 0.0, 0.68)
+	var tick := floorf(_fx_clock * 20.0)
+	for index: int in SPEED_LINE_COUNT:
+		var base_angle := TAU * float(index) / float(SPEED_LINE_COUNT)
+		var jitter := sin(float(index) * 3.17 + tick * 1.9) * 0.05
+		var angle := base_angle + jitter
+		var dir := Vector2(cos(angle), sin(angle))
+		var perp := Vector2(-dir.y, dir.x)
+		var inner_r := inner_base * (0.86 + 0.26 * fmod(sin(float(index) * 12.7 + tick) * 43758.5453, 1.0))
+		var half_w := lerpf(3.0, 9.0, _drama_intensity) * (0.65 + 0.45 * float(index % 2))
+		var p_in := center + dir * inner_r
+		var p_out := center + dir * outer_r
+		var poly := PackedVector2Array([p_in, p_out + perp * half_w, p_out - perp * half_w])
+		var col := _drama_color if index % 3 == 0 else UiTokens.CREAM_50
+		col.a = alpha * (0.9 if index % 2 == 0 else 0.6)
+		_speed_lines.draw_colored_polygon(poly, col)
 
 
 # --- Construction -----------------------------------------------------------
@@ -281,6 +415,10 @@ func _layout() -> void:
 	var title_line := _banner.get_theme_font(&"font").get_height(_banner.get_theme_font_size(&"font_size"))
 	var banner_top := maxf(area.y * 0.2, _tell.position.y + _tell.size.y + UiTokens.SPACE_8 + title_line - UiTokens.BANNER_TITLE_HEIGHT)
 	UiTokens.place_banner(_banner, _banner_body, banner_top, area.x)
+	if _comic_callout != null:
+		var callout_top := _row.position.y - 102.0
+		_place(_comic_callout, Rect2(0.0, callout_top, area.x, 86.0))
+		_comic_callout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_keys.visible = InputManager.is_keyboard_active()
 	_place(_keys, Rect2(0.0, _row.position.y - 30.0, area.x, 28.0))
 

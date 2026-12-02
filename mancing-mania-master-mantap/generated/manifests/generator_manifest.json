@@ -12,21 +12,21 @@
       "generator_version": 2,
       "output": "res://generated/scenes/characters/chr_darto.tscn",
       "seed": 0,
-      "sha256": "d7f03361f1b32904802a73a9474179faa233005391765f54e5d16e7e4311fe6e"
+      "sha256": "eae624708e6a46dc4703019fcc9188b8031161f3690a801eba6172ec915256bd"
     },
     "chr_nisa": {
       "generator": "character_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/characters/chr_nisa.tscn",
       "seed": 0,
-      "sha256": "cc2911f3dfbc5f635c10751be1c7323b2d4dc30f3cfa79b9cce9dcdec536d053"
+      "sha256": "aa4c215708b96ee1c44d2181183bb92bba980f6694775b39c6e389b2e00f55ec"
     },
     "chr_rini": {
       "generator": "character_builder",
       "generator_version": 2,
       "output": "res://generated/scenes/characters/chr_rini.tscn",
       "seed": 0,
-      "sha256": "ec0eb538cdbae90a306361d1f598e52f3b340cee91a626b65c45ff40e3ff1d53"
+      "sha256": "e6b08f07be8e63cf16a5c42ac35cbbb5cc65c8f1d5010198f69275140ad821d9"
     },
     "env_arm_set": {
       "generator": "environment_builder",
@@ -455,12 +455,26 @@
       "seed": 0,
       "sha256": "469bf819cf6374a457cfd11aab1829719342ff9d15c9c26cac411d70c0a39802"
     },
+    "prop_event_boat": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_boat.tscn",
+      "seed": 0,
+      "sha256": "fe0820d1d2e0478e7b09ccb1b611ad4c745991de206db4948096cd299b523aa1"
+    },
     "prop_event_bottle": {
       "generator": "event_prop_builder",
       "generator_version": 1,
       "output": "res://generated/scenes/props/prop_event_bottle.tscn",
       "seed": 0,
       "sha256": "c38ccb3921b82e1c8837fe57f5f1747b152c9ec9dd8efcefa50409ba2204fbca"
+    },
+    "prop_event_buoy": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_buoy.tscn",
+      "seed": 0,
+      "sha256": "a2743abbd1e26b07b47a1c3d59d73738b5e77efcca44272e68dad2fd1c3ce4a6"
     },
     "prop_event_cat": {
       "generator": "event_prop_builder",
@@ -475,6 +489,20 @@
       "output": "res://generated/scenes/props/prop_event_collector.tscn",
       "seed": 0,
       "sha256": "1427cd3f2b250272f9f29c117d9f827555752a4930a6c874044b1c6a57f8eb7d"
+    },
+    "prop_event_crab": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_crab.tscn",
+      "seed": 0,
+      "sha256": "1a162b5bf7c210cdc5eaf6ac28a82fa95a42023cf1a2bbd56d1bc49d9e4ce1c9"
+    },
+    "prop_event_dolphin": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_dolphin.tscn",
+      "seed": 0,
+      "sha256": "84d8c4182618f84c291ddb467c5f2a92c7c9bea648c8aeabcc5ee1e8e05b9c98"
     },
     "prop_event_dragonfly": {
       "generator": "event_prop_builder",
@@ -497,6 +525,13 @@
       "seed": 0,
       "sha256": "04fa1c3044c6bcdf568e211e9dc9bc749ca2a8b39d9e08adcc93b1cf31785252"
     },
+    "prop_event_fin": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_fin.tscn",
+      "seed": 0,
+      "sha256": "0637afc12c9e3a88806fce2e92c0fdb9a40b7b4ffaaf0e30fced1b5dd610bb33"
+    },
     "prop_event_frog": {
       "generator": "event_prop_builder",
       "generator_version": 1,
@@ -510,6 +545,13 @@
       "output": "res://generated/scenes/props/prop_event_gull.tscn",
       "seed": 0,
       "sha256": "3cb6d2116504c48aca9bd3bf40a15ef7ac2fac0a2609e0b82dc6447c86dd7fef"
+    },
+    "prop_event_jellyfish": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_jellyfish.tscn",
+      "seed": 0,
+      "sha256": "247632d17dc884eeb5ef9620093b3520fc2a09302e874c3c18fab4078899a666"
     },
     "prop_event_kid_a": {
       "generator": "event_prop_builder",
@@ -566,6 +608,13 @@
       "output": "res://generated/scenes/props/prop_event_rider.tscn",
       "seed": 0,
       "sha256": "57dc158316e600bbe07a4e75d3ae9c6f25fc9c0191e50cc4aaafe41860c32ab5"
+    },
+    "prop_event_speedboat": {
+      "generator": "event_prop_builder",
+      "generator_version": 1,
+      "output": "res://generated/scenes/props/prop_event_speedboat.tscn",
+      "seed": 0,
+      "sha256": "9b270f90090fb90866df9641294214cc14fc11b18b26fb8be65d228393253531"
     },
     "prop_fishing_rod_basic": {
       "generator": "prop_builder",

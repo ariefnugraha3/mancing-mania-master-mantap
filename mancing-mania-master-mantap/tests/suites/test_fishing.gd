@@ -467,6 +467,7 @@ func test_cast_requires_cast_button_not_screen_tap() -> bool:
 	return true
 
 
+
 # FISH-016
 func test_carbon_rod_widens_the_zone_up_to_the_clamp() -> bool:
 	var catfish := GameData.get_fish(&"catfish_bruiser")
@@ -695,7 +696,17 @@ func test_happenings_vary_and_fit_the_spot() -> bool:
 			if spots.is_empty() or spots.has(location_id):
 				expected += 1
 		check_eq(seen.size(), expected, "%s gets every happening that fits it" % location_id)
-	check(not _happenings(&"mawar").candidates(true).has(FishingEvents.MOTOR), "no motorbike rides along the pier")
+	var mawar_candidates := _happenings(&"mawar").candidates(true)
+	check(mawar_candidates.size() == 9, "Dermaga Mawar has its own 9 ocean/pier happenings (%d)" % mawar_candidates.size())
+	for event_id: StringName in mawar_candidates:
+		check(FishingEvents.is_pier_event(event_id), "Dermaga Mawar only rolls pier-exclusive events (%s)" % event_id)
+	for forbidden: StringName in [FishingEvents.FROG, FishingEvents.DRAGONFLY, FishingEvents.DUCKS, FishingEvents.MOTOR,
+			FishingEvents.KITES, FishingEvents.COLLECTOR, FishingEvents.CAT, FishingEvents.SANDAL, FishingEvents.BOTTLE,
+			FishingEvents.FAMILY, FishingEvents.DRIZZLE, FishingEvents.FISH_JUMP, FishingEvents.BIRD, FishingEvents.HECKLE]:
+		check(not mawar_candidates.has(forbidden), "Dermaga Mawar never rolls inland event %s" % forbidden)
+	for land_spot: StringName in FishingEvents.LAND_SPOTS:
+		for candidate: StringName in _happenings(land_spot).candidates(true):
+			check(not FishingEvents.is_pier_event(candidate), "%s never rolls pier-only event %s" % [land_spot, candidate])
 	check(FishingEvents.is_sea(&"mawar") and FishingEvents.is_sea(&"anggrek") and not FishingEvents.is_sea(&"cempaka"), "gulls by the sea, kingfishers inland")
 	return true
 
@@ -704,17 +715,28 @@ func test_happenings_vary_and_fit_the_spot() -> bool:
 func test_happening_lines_exist_in_both_languages() -> bool:
 	var keys: Array[String] = ["fishing.event.tap", "fishing.event.frog.croak", "fishing.event.bottle.spotted",
 		"fishing.event.bottle.missed", "fishing.event.bottle.title", "fishing.event.bottle.cash", "fishing.event.family.title",
-		"speaker.neighbour", "speaker.kids", "speaker.frog"]
+		"speaker.neighbour", "speaker.kids", "speaker.frog",
+		"speaker.fisherman", "speaker.crab", "speaker.gull",
+		"fishing.event.pier_crab.snap", "fishing.event.pier_gull.squawk",
+		"fishing.event.pier_buoy.spotted", "fishing.event.pier_buoy.missed",
+		"fishing.event.pier_buoy.title", "fishing.event.pier_buoy.cash",
+		"debug.section.pier_events"]
+	for event_id: StringName in FishingEvents.EVENTS:
+		keys.append("debug.event.%s" % event_id)
 	for pool: StringName in FishingEventDirector.DARTO_LINES:
 		for line: int in int(FishingEventDirector.DARTO_LINES[pool]):
 			keys.append("fishing.event.%s.%d" % [pool, line + 1])
-	for kind: String in ["motor", "kites"]:
+	for kind: String in ["motor", "kites", "pier_boat"]:
 		for line: int in FishingEventDirector.EXCHANGES:
 			keys.append("fishing.event.%s.%d.them" % [kind, line + 1])
 			keys.append("fishing.event.%s.%d.darto" % [kind, line + 1])
 	for line: int in FishingEventDirector.HECKLES:
 		keys.append("fishing.event.heckle.%d.them" % (line + 1))
 		keys.append("fishing.event.heckle.%d.darto" % (line + 1))
+	for prank: int in FishingEventDirector.PIER_SHARK_PRANKS:
+		keys.append("fishing.event.pier_shark_fin.panic.%d" % (prank + 1))
+		keys.append("fishing.event.pier_shark_fin.prank.%d.them" % (prank + 1))
+		keys.append("fishing.event.pier_shark_fin.prank.%d.darto" % (prank + 1))
 	var visits: Array[String] = ["free"]
 	for visit: int in FishingEventDirector.COLLECTOR_VISITS:
 		visits.append(str(visit + 1))
@@ -723,13 +745,25 @@ func test_happening_lines_exist_in_both_languages() -> bool:
 	for visit: String in visits:
 		for part: String in ["them", "darto", "them2"]:
 			keys.append("fishing.event.collector.%s.%s" % [visit, part])
+	var pier_visits: Array[String] = ["free"]
+	for visit: int in FishingEventDirector.PIER_COLLECTOR_VISITS:
+		pier_visits.append(str(visit + 1))
+	for visit: int in FishingEventDirector.PIER_COLLECTOR_OVERDUE_VISITS:
+		pier_visits.append("overdue.%d" % (visit + 1))
+	for visit: String in pier_visits:
+		for part: String in ["them", "darto", "them2"]:
+			keys.append("fishing.event.pier_collector.%s.%s" % [visit, part])
 	for kind: String in ["empty", "full"]:
 		for line: int in FishingEventDirector.CAT_LINES:
 			keys.append("fishing.event.cat.%s.%d" % [kind, line + 1])
+		for line: int in FishingEventDirector.PIER_CRAB_LINES:
+			keys.append("fishing.event.pier_crab.%s.%d" % [kind, line + 1])
 	keys.append_array(["fishing.event.cat.meow", "fishing.event.ducks.quack", "fishing.event.ducks.late",
 		"speaker.collector", "speaker.duck", "speaker.cat"])
 	for note: int in FishingEventDirector.BOTTLE_NOTES:
 		keys.append("fishing.event.bottle.note.%d" % (note + 1))
+	for note: int in FishingEventDirector.PIER_BUOY_NOTES:
+		keys.append("fishing.event.pier_buoy.note.%d" % (note + 1))
 	for stage: StringName in FishingEventDirector.FAMILY:
 		var senders: Array = FishingEventDirector.FAMILY[stage]
 		for index: int in senders.size():
@@ -743,6 +777,7 @@ func test_happening_lines_exist_in_both_languages() -> bool:
 			missing.append(key)
 	check_empty(missing, "every happening line is in both tables")
 	check(TextDb.tf(&"fishing.event.bottle.cash", {"amount": "Rp 1.000"}).contains("Rp 1.000"), "the bottle names its money")
+	check(TextDb.tf(&"fishing.event.pier_buoy.cash", {"amount": "Rp 2.000"}).contains("Rp 2.000"), "the sea buoy names its money")
 	return true
 
 
@@ -764,6 +799,25 @@ func test_overdue_debt_slows_bites_and_increases_collector_visits() -> bool:
 			overdue_visits += 1
 		overdue_events.finish()
 	check(overdue_visits > calm_visits * 2, "overdue collector visits much more often (%d vs %d)" % [overdue_visits, calm_visits])
+
+	# On Dermaga Mawar, overdue debt boosts the speedboat collector (never the land NMAX).
+	var calm_pier := _happenings(&"mawar", 77)
+	var overdue_pier := _happenings(&"mawar", 77)
+	overdue_pier.overdue = true
+	var calm_pier_visits := 0
+	var overdue_pier_visits := 0
+	for _i: int in 250:
+		var calm_pick := calm_pier.advance(100.0, true, true)
+		check(calm_pick != FishingEvents.COLLECTOR, "land collector never rolls on Dermaga Mawar")
+		if calm_pick == FishingEvents.PIER_COLLECTOR:
+			calm_pier_visits += 1
+		calm_pier.finish()
+		var overdue_pick := overdue_pier.advance(100.0, true, true)
+		check(overdue_pick != FishingEvents.COLLECTOR, "overdue land collector never rolls on Dermaga Mawar")
+		if overdue_pick == FishingEvents.PIER_COLLECTOR:
+			overdue_pier_visits += 1
+		overdue_pier.finish()
+	check(overdue_pier_visits > calm_pier_visits * 2, "overdue speedboat collector visits Dermaga Mawar much more often (%d vs %d)" % [overdue_pier_visits, calm_pier_visits])
 
 	var original_size := tree.root.size
 	tree.root.size = Vector2i(720, 1280)
@@ -911,6 +965,7 @@ func test_reeling_shakes_button_screen_and_camera_and_resets_cleanly() -> bool:
 	return true
 
 
+
 func test_kite_kids_step_their_legs_and_swing_arms() -> bool:
 	for prop_name: String in ["prop_event_kid_a", "prop_event_kid_b"]:
 		var kid := (load("res://generated/scenes/props/%s.tscn" % prop_name) as PackedScene).instantiate() as Node3D
@@ -967,3 +1022,100 @@ func test_kite_kids_step_their_legs_and_swing_arms() -> bool:
 	scene.queue_free()
 	await wait_frames(2)
 	return true
+
+
+func test_reel_hud_clears_thumb_row_with_all_estuary_chips() -> bool:
+	var prev_lang := TextDb.get_language()
+	TextDb.set_language(TextDb.INDONESIAN)
+	GameState.debug_open_location(&"anggrek")
+	GameState.debug_set_unpaid_sales(ContentIds.DEBT_FEE_AFTER_SALES)
+
+	var scene: Node = (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(4)
+
+	var hud := scene.get_node("FishingCanvas") as FishingHud
+	var safe_root := hud.get_node("SafeRoot") as Control
+	var reel_hud := hud.get_node("SafeRoot/ReelHUD") as ReelHud
+	var action_btn := hud.get_node("SafeRoot/ContextActionButton") as Control
+	var pause_btn := hud.get_node("SafeRoot/PauseButton") as Control
+	var landing_bar := reel_hud.get_node("LandingProgress") as Control
+
+	hud.set_location(&"anggrek", true)
+	hud.set_tide(true, false)
+	hud.set_state(FishingController.STATE_REELING)
+
+	safe_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	# Test both standard portrait phone height and a short / zoomed viewport.
+	for viewport_size: Vector2 in [Vector2(366.0, 670.0), Vector2(366.0, 520.0)]:
+		safe_root.size = viewport_size
+		hud.call("_layout")
+		await wait_frames(2)
+		var landing_bottom := reel_hud.position.y + landing_bar.position.y + landing_bar.size.y
+		check(reel_hud.position.y >= pause_btn.position.y + pause_btn.size.y + 8.0,
+			"reel HUD starts clear below Pause at %s (reel_y=%.1f, pause_end=%.1f)" % [viewport_size, reel_hud.position.y, pause_btn.position.y + pause_btn.size.y])
+		check(landing_bottom <= action_btn.position.y - 8.0,
+			"landing progress bar stays well above TAHAN GULUNG at %s (landing_bottom=%.1f, action_top=%.1f)" % [viewport_size, landing_bottom, action_btn.position.y])
+
+	scene.queue_free()
+	await wait_frames(2)
+	TextDb.set_language(prev_lang)
+	return true
+
+
+func test_mawar_pier_events_play_and_buoy_pays_out() -> bool:
+	var original_size := tree.root.size
+	tree.root.size = Vector2i(720, 1280)
+	GameState.debug_open_location(&"mawar")
+	var scene: Node = (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(4)
+
+	var director := scene.get_node("EventDirector") as FishingEventDirector
+	var hud := scene.get_node("FishingCanvas") as FishingHud
+	var dialogue := scene.get_node("DialogueBox") as DialogueBox
+	var stage := (scene.get_node("World") as FishingWorld).get_event_stage()
+	Engine.time_scale = 8.0
+
+	var pier_ids: Array[StringName] = [
+		FishingEvents.PIER_BOAT,
+		FishingEvents.PIER_DOLPHIN,
+		FishingEvents.PIER_CRAB,
+		FishingEvents.PIER_GULL,
+		FishingEvents.PIER_SHARK_FIN,
+		FishingEvents.PIER_JELLYFISH,
+		FishingEvents.PIER_SQUALL,
+		FishingEvents.PIER_COLLECTOR,
+	]
+	for event_id: StringName in pier_ids:
+		director.force_start(event_id)
+		await wait_frames(2)
+		check(stage.is_busy(), "%s spawns sea/pier actor on Dermaga Mawar" % event_id)
+		var deadline := Time.get_ticks_msec() + 12000
+		while director.get_events().get_running() != &"" and Time.get_ticks_msec() < deadline:
+			if dialogue.is_playing():
+				dialogue.advance()
+			await tree.process_frame
+		check_eq(director.get_events().get_running(), &"", "%s finishes cleanly on Dermaga Mawar" % event_id)
+		check(await wait_until(func() -> bool: return not stage.is_busy(), 4.0), "%s leaves nothing behind" % event_id)
+
+	# Interactive sea buoy: tap GRAB IT -> pays sea cash or opens sea note.
+	var cash_before := GameState.get_cash()
+	director.force_start(FishingEvents.PIER_BUOY)
+	check(await wait_until(hud.is_event_tap_visible, 3.0), "GRAB IT follows the sea buoy")
+	hud.get_event_tap().pressed.emit()
+	await wait_frames(3)
+	check(not hud.is_event_tap_visible(), "tapping collects the sea buoy")
+	var gained := GameState.get_cash() - cash_before
+	check(gained == 0 or FishingEventDirector.PIER_BUOY_CASH.has(gained), "sea buoy held a note or sea cash (Rp %d)" % gained)
+	check(await wait_until(dialogue.is_playing, 2.0), "sea buoy opens dialogue")
+	check_eq(str(dialogue.get_current_line().get("speaker", "")), TextDb.t(&"fishing.event.pier_buoy.title"), "under sea buoy title")
+	dialogue.advance()
+	await wait_frames(3)
+
+	Engine.time_scale = 1.0
+	scene.queue_free()
+	await wait_frames(2)
+	tree.root.size = original_size
+	return true
+

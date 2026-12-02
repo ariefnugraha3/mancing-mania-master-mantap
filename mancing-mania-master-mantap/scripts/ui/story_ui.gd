@@ -19,6 +19,7 @@ const PANEL_HEIGHT := DialogueBox.CARD_HEIGHT
 @onready var _prompt: Label = $DialoguePanel/Column/ContinuePrompt
 @onready var _skip: ProgressBar = $SkipHoldIndicator
 
+var _backdrop: ColorRect
 var _phone: ChatPhone
 var _title: Label
 var _subtitle: Label
@@ -31,6 +32,16 @@ var _fade: ColorRect
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Backdrop sits behind every StoryUI card so "set": "none" events never rely
+	# on the top-most FadeLayer (layer 20), which would otherwise cover the UI.
+	_backdrop = ColorRect.new()
+	_backdrop.name = "Backdrop"
+	_backdrop.color = Color(UiTokens.INK_900, 1.0)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.visible = false
+	add_child(_backdrop)
+	move_child(_backdrop, 0)
 	# The same speech card as the in-game dialogue box: a crust name tag, the
 	# line in larger type and a bouncing arrow by the prompt.
 	_panel.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 22, UiTokens.SPACE_16, 4))
@@ -72,6 +83,7 @@ func _ready() -> void:
 	_unlock.visible = false
 	add_child(_unlock)
 	var column := VBoxContainer.new()
+	column.name = "Column"
 	column.add_theme_constant_override(&"separation", UiTokens.SPACE_12)
 	_unlock.add_child(column)
 	var badge := LogoEmblem.new()
@@ -89,6 +101,7 @@ func _ready() -> void:
 	_unlock_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_unlock_body)
 	_unlock_button = GameButton.new()
+	_unlock_button.name = "UnlockButton"
 	_unlock_button.theme_type_variation = UiTokens.TYPE_CTA_BUTTON
 	_unlock_button.pressed.connect(func() -> void: advanced.emit())
 	column.add_child(_unlock_button)
@@ -187,6 +200,9 @@ func hide_title() -> void:
 
 
 func show_unlock(title: String, body: String, button: String) -> void:
+	# Never leave the transition curtain hiding an interactive unlock panel.
+	if _fade != null and _fade.modulate.a > 0.0:
+		_fade.modulate.a = 0.0
 	_unlock_title.text = title
 	_unlock_body.text = body
 	_unlock_button.text = button
@@ -209,6 +225,15 @@ func get_line_text() -> String:
 func set_skip_progress(value: float) -> void:
 	_skip.visible = value > 0.0
 	_skip.value = clampf(value, 0.0, 1.0)
+
+
+func set_backdrop(shown: bool) -> void:
+	if _backdrop != null:
+		_backdrop.visible = shown
+
+
+func get_fade_alpha() -> float:
+	return _fade.modulate.a if _fade != null else 0.0
 
 
 func set_black(black: bool) -> void:

@@ -29,6 +29,17 @@ const HECKLE := &"heckle"
 const COLLECTOR := &"collector"
 const DUCKS := &"ducks"
 const CAT := &"cat"
+## Dermaga Mawar ocean & pier-exclusive happenings: every random event at the
+## pier is sea-themed (no freshwater wildlife, no land/meadow passers-by).
+const PIER_BOAT := &"pier_boat"
+const PIER_DOLPHIN := &"pier_dolphin"
+const PIER_CRAB := &"pier_crab"
+const PIER_GULL := &"pier_gull"
+const PIER_SHARK_FIN := &"pier_shark_fin"
+const PIER_JELLYFISH := &"pier_jellyfish"
+const PIER_BUOY := &"pier_buoy"
+const PIER_SQUALL := &"pier_squall"
+const PIER_COLLECTOR := &"pier_collector"
 
 ## Seconds of quiet fishing between two happenings, picked afresh each time.
 const GAP_SEC := Vector2(8.0, 16.0)
@@ -40,6 +51,7 @@ const RETRY_SEC := 2.0
 
 const LAND_SPOTS: Array[StringName] = [&"cempaka", &"kenanga", &"melati", &"anggrek"]
 const FRESH_SPOTS: Array[StringName] = [&"cempaka", &"kenanga", &"melati"]
+const PIER_SPOTS: Array[StringName] = [&"mawar"]
 ## Spots by the sea get a gull instead of a kingfisher.
 const SEA_SPOTS: Array[StringName] = [&"anggrek", &"mawar"]
 
@@ -47,20 +59,29 @@ const SEA_SPOTS: Array[StringName] = [&"anggrek", &"mawar"]
 ## (empty: everywhere); float: needs the float in the water; spacing: how many
 ## other happenings must come before it happens again.
 const EVENTS: Dictionary = {
-	FISH_JUMP: {"weight": 3.0, "spots": [], "float": false, "spacing": 1},
-	BIRD: {"weight": 2.0, "spots": [], "float": false, "spacing": 2},
+	FISH_JUMP: {"weight": 3.0, "spots": LAND_SPOTS, "float": false, "spacing": 1},
+	BIRD: {"weight": 2.0, "spots": LAND_SPOTS, "float": false, "spacing": 2},
 	FROG: {"weight": 2.0, "spots": FRESH_SPOTS, "float": false, "spacing": 2},
 	DRAGONFLY: {"weight": 2.0, "spots": LAND_SPOTS, "float": true, "spacing": 2},
-	SANDAL: {"weight": 1.0, "spots": [], "float": false, "spacing": 4},
-	BOTTLE: {"weight": 1.2, "spots": [], "float": false, "spacing": 4},
-	FAMILY: {"weight": 1.6, "spots": [], "float": false, "spacing": 3},
-	DRIZZLE: {"weight": 0.9, "spots": [], "float": false, "spacing": 5},
+	SANDAL: {"weight": 1.0, "spots": LAND_SPOTS, "float": false, "spacing": 4},
+	BOTTLE: {"weight": 1.2, "spots": LAND_SPOTS, "float": false, "spacing": 4},
+	FAMILY: {"weight": 1.6, "spots": LAND_SPOTS, "float": false, "spacing": 3},
+	DRIZZLE: {"weight": 0.9, "spots": LAND_SPOTS, "float": false, "spacing": 5},
 	MOTOR: {"weight": 1.3, "spots": LAND_SPOTS, "float": false, "spacing": 3},
 	KITES: {"weight": 1.3, "spots": LAND_SPOTS, "float": false, "spacing": 3},
-	HECKLE: {"weight": 2.0, "spots": [], "float": false, "spacing": 2},
+	HECKLE: {"weight": 2.0, "spots": LAND_SPOTS, "float": false, "spacing": 2},
 	COLLECTOR: {"weight": 1.0, "spots": LAND_SPOTS, "float": false, "spacing": 4},
 	DUCKS: {"weight": 1.4, "spots": LAND_SPOTS, "float": false, "spacing": 3},
-	CAT: {"weight": 1.4, "spots": [], "float": false, "spacing": 3},
+	CAT: {"weight": 1.4, "spots": LAND_SPOTS, "float": false, "spacing": 3},
+	PIER_BOAT: {"weight": 2.0, "spots": PIER_SPOTS, "float": false, "spacing": 2},
+	PIER_DOLPHIN: {"weight": 2.6, "spots": PIER_SPOTS, "float": false, "spacing": 1},
+	PIER_CRAB: {"weight": 1.9, "spots": PIER_SPOTS, "float": false, "spacing": 2},
+	PIER_GULL: {"weight": 2.2, "spots": PIER_SPOTS, "float": false, "spacing": 2},
+	PIER_SHARK_FIN: {"weight": 2.0, "spots": PIER_SPOTS, "float": false, "spacing": 2},
+	PIER_JELLYFISH: {"weight": 1.7, "spots": PIER_SPOTS, "float": false, "spacing": 3},
+	PIER_BUOY: {"weight": 1.4, "spots": PIER_SPOTS, "float": false, "spacing": 3},
+	PIER_SQUALL: {"weight": 1.1, "spots": PIER_SPOTS, "float": false, "spacing": 4},
+	PIER_COLLECTOR: {"weight": 1.2, "spots": PIER_SPOTS, "float": false, "spacing": 3},
 }
 
 ## When Darto has skipped paying debt, the CepatCash collector shows up far
@@ -133,7 +154,7 @@ func candidates(float_in_water: bool) -> Array[StringName]:
 			continue
 		if bool(event["float"]) and not float_in_water:
 			continue
-		var spacing := OVERDUE_COLLECTOR_SPACING if (overdue and event_id == COLLECTOR) else int(event["spacing"])
+		var spacing := OVERDUE_COLLECTOR_SPACING if (overdue and is_collector(event_id)) else int(event["spacing"])
 		if _history.slice(maxi(_history.size() - spacing, 0)).has(event_id):
 			continue
 		found.append(event_id)
@@ -157,9 +178,20 @@ func choose(float_in_water: bool) -> StringName:
 
 
 func _weight_of(event_id: StringName) -> float:
-	if overdue and event_id == COLLECTOR:
+	if overdue and is_collector(event_id):
 		return OVERDUE_COLLECTOR_WEIGHT
 	return float(EVENTS[event_id]["weight"])
+
+
+static func is_collector(event_id: StringName) -> bool:
+	return event_id == COLLECTOR or event_id == PIER_COLLECTOR
+
+
+static func is_pier_event(event_id: StringName) -> bool:
+	if not EVENTS.has(event_id):
+		return false
+	var spots: Array = EVENTS[event_id]["spots"]
+	return spots.size() == 1 and spots[0] == &"mawar"
 
 
 static func is_sea(location_id: StringName) -> bool:

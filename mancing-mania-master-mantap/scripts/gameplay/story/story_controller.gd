@@ -37,6 +37,12 @@ var _camera: DioramaCamera
 var _ui: StoryUi
 var _set: Node3D
 var _actors: Dictionary = {}
+var _actor_idle: Dictionary = {}
+var _actor_base_yaw: Dictionary = {}
+var _actor_target_yaw: Dictionary = {}
+var _speaking_actor: String = ""
+var _auto_talk_actor: String = ""
+var _story_clock: float = 0.0
 var _cameras: Dictionary = {}
 var _timeline: Dictionary = {}
 var _done: bool = false
@@ -87,6 +93,9 @@ func get_actor(who: String) -> Node3D:
 func _process(delta: float) -> void:
 	if _done:
 		return
+	var dt := minf(delta, 0.1)
+	_story_clock += dt
+	_update_actor_acting(dt)
 	var holding := _touch_held or Input.is_action_pressed(InputActions.UI_CONFIRM) or InputManager.get_action_strength_safe(&"fish_cast") > 0.0
 	var needed := float(GameState.get_setting(&"skip_hold_sec"))
 	_skip_hold = _skip_hold + delta if holding else 0.0
@@ -116,8 +125,10 @@ func _run(step: Dictionary) -> void:
 		_cut_to(str(step["cam"]))
 	elif step.has("say"):
 		var who := str(step["say"])
+		_begin_speaking(who)
 		_ui.show_line(StoryTimelines.speaker_name(StringName(who)), StoryTimelines.line_text(StringName(step["text"])))
 		await _wait_for_advance()
+		_end_speaking()
 	elif step.has("phone"):
 		_ui.show_phone_line(TextDb.t(StringName(step["phone"])))
 		await _wait_for_advance()
@@ -206,12 +217,21 @@ func _build_stage(set_name: String, with_cast: bool = true) -> void:
 	for child: Node in _set_anchor.get_children() + _actors_root.get_children() + _props_root.get_children():
 		child.queue_free()
 	_actors.clear()
+	_actor_idle.clear()
+	_actor_base_yaw.clear()
+	_actor_target_yaw.clear()
+	_speaking_actor = ""
+	_auto_talk_actor = ""
 	_set = null
 	if SETS.has(set_name):
+		_ui.set_backdrop(false)
 		_set = (load(SETS[set_name]) as PackedScene).instantiate()
 		_set_anchor.add_child(_set)
+	elif with_cast:
+		_ui.set_backdrop(true)
+		_ui.set_black(false)
 	else:
-		_ui.set_black(true)
+		_ui.set_backdrop(false)
 	_cameras = _timeline.get("cameras", {})
 	if not with_cast:
 		return
@@ -261,6 +281,8 @@ func _spawn_actor(actor: Dictionary) -> void:
 	node.scale = built_scale * float(actor.get("scale", 1.0))
 	node.visible = not bool(actor.get("hidden", false))
 	_actors[who] = node
+	_actor_base_yaw[who] = node.rotation.y
+	_actor_target_yaw[who] = node.rotation.y
 	if actor.has("clip"):
 		_play_clip(who, StringName(actor["clip"]))
 
@@ -336,7 +358,17 @@ func _play_clip(who: String, clip: StringName) -> void:
 		return
 	var player := actor.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	if player != null and player.has_animation(clip):
-		player.play(clip, 0.2)
+		player.play(clip, 0.18)
+		var anim := player.get_animation(clip)
+		if clip == &"stand_shock" and player.has_animation(&"market_idle"):
+			_actor_idle[who] = &"market_idle"
+			player.queue(&"market_idle")
+		elif anim != null and anim.loop_mode != Animation.LOOP_NONE:
+			_actor_idle[who] = clip
+		elif _actor_idle.has(who):
+			var idle_clip: StringName = _actor_idle[who]
+			if idle_clip != &"" and player.has_animation(idle_clip):
+				player.queue(idle_clip)
 	_hold_phone(actor, String(clip).contains("phone"))
 
 
@@ -363,5 +395,85 @@ func _hold_phone(actor: Node3D, holding: bool) -> void:
 
 func _set_actor_visible(who: String, shown: bool) -> void:
 	var actor: Node3D = _actors.get(who)
-	if actor != null:
-		actor.visible = shown
+	if actor == null:
+		return
+	var was_hidden := not actor.visible
+	actor.visible = shown
+	if shown and was_hidden and not PEOPLE.has(who) and not DioramaMotion.is_reduced():
+		# Dramatic water-burst splash leap when a fish pops up in the lake!
+		var base_pos := actor.position
+		actor.position = base_pos + Vector3(0.0, -0.42, 0.0)
+		var tw := actor.create_tween()
+		tw.tween_property(actor, "position", base_pos + Vector3(0.0, 0.34, 0.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(actor, "position", base_pos + Vector3(0.0, 0.06, 0.0), 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		var splash_pos := actor.global_position + Vector3(0.0, 0.42, 0.0)
+		SpotDuelWorld.spawn_shockwave_on(_props_root, splash_pos, UiTokens.CREAM_50, 0.12, 1.1, 0.55)
+		SpotDuelWorld.spawn_burst_on(_props_root, splash_pos, Color("d8f3f8"), 18, 3.8, 7.5, 0.055, 0.52)
+
+
+## Brings dialogue beats alive: pops the active speaker with gentle bounce and
+## turns listeners subtly toward whoever is talking (never drifting positions).
+func _begin_speaking(who: String) -> void:
+	_speaking_actor = who
+	_auto_talk_actor = ""
+	if DioramaMotion.is_reduced():
+		return
+	var speaker: Node3D = _actors.get(who)
+	if speaker != null and speaker.visible:
+		DioramaMotion.stretch(speaker, 0.085)
+		var player := speaker.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if player != null and player.current_animation == &"sit_lake" and player.has_animation(&"sit_talk"):
+			player.play(&"sit_talk", 0.16)
+			_auto_talk_actor = who
+	if _actors.size() < 2 or speaker == null or not speaker.visible:
+		return
+	var fish_speaking := not PEOPLE.has(who)
+	for other: String in _actors:
+		if not PEOPLE.has(other):
+			continue
+		var node: Node3D = _actors[other]
+		var base_yaw: float = float(_actor_base_yaw.get(other, node.rotation.y))
+		if other == who:
+			_actor_target_yaw[other] = base_yaw
+			continue
+		var to_speaker := (speaker.global_position - node.global_position) * Vector3(1.0, 0.0, 1.0)
+		if to_speaker.length_squared() < 0.001:
+			_actor_target_yaw[other] = base_yaw
+			continue
+		var look_yaw := atan2(-to_speaker.x, -to_speaker.z)
+		var seated := String(_actor_idle.get(other, &"")).begins_with("sit_")
+		if fish_speaking and not seated:
+			# Standing actors (Darto after jumping up) whip around to face Don Arowana!
+			_actor_target_yaw[other] = look_yaw
+		else:
+			# Seated actors turn smoothly within chair-safe angles (no backrest clipping).
+			var max_turn := 0.62 if fish_speaking else 0.45
+			var diff := clampf(wrapf(look_yaw - base_yaw, -PI, PI), -max_turn, max_turn)
+			_actor_target_yaw[other] = base_yaw + diff
+
+
+func _end_speaking() -> void:
+	if _auto_talk_actor != "":
+		var actor: Node3D = _actors.get(_auto_talk_actor)
+		var idle_clip: StringName = _actor_idle.get(_auto_talk_actor, &"")
+		if actor != null and idle_clip != &"":
+			var player := actor.get_node_or_null("AnimationPlayer") as AnimationPlayer
+			if player != null and player.current_animation == &"sit_talk" and player.has_animation(idle_clip):
+				player.play(idle_clip, 0.22)
+		_auto_talk_actor = ""
+	_speaking_actor = ""
+
+
+func _update_actor_acting(dt: float) -> void:
+	var reduced := DioramaMotion.is_reduced()
+	for who: String in _actors:
+		var node: Node3D = _actors[who]
+		if not is_instance_valid(node) or not PEOPLE.has(who):
+			continue
+		var base_yaw: float = float(_actor_base_yaw.get(who, node.rotation.y))
+		var target_yaw: float = base_yaw if reduced else float(_actor_target_yaw.get(who, base_yaw))
+		node.rotation.y = lerp_angle(node.rotation.y, target_yaw, minf(dt * 6.5, 1.0))
+		if not reduced and _speaking_actor == who and node.visible:
+			node.rotation.z = lerpf(node.rotation.z, sin(_story_clock * 7.5) * 0.065, minf(dt * 10.0, 1.0))
+		else:
+			node.rotation.z = lerpf(node.rotation.z, 0.0, minf(dt * 8.0, 1.0))

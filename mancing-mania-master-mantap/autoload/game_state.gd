@@ -127,26 +127,49 @@ func get_debt_remaining() -> int:
 	return int(_data["debt"]["remaining"])
 
 
-## Consecutive Warung sales made without paying debt. Zero once debt is clear.
+## True once the ending has unlocked Free Fishing Mode (no debt obligations).
+func is_postgame() -> bool:
+	return bool(get_story_value(&"postgame_unlocked"))
+
+
+## Activates Free Fishing Mode after the ending: unlocks post-game state and
+## Fish Book and clears any leftover debt obligations (e.g. if reached via debug).
+func enter_postgame() -> void:
+	set_story_value(&"postgame_unlocked", true)
+	set_story_value(&"ending_completed", true)
+	set_story_value(&"chapter", "postgame")
+	set_story_value(&"fish_book_unlocked", true)
+	if get_debt_remaining() > 0:
+		var debt: Dictionary = _data["debt"]
+		debt["paid"] = get_debt_original()
+		debt["remaining"] = 0
+		debt["unpaid_sales"] = 0
+		_data["stats"]["lifetime_debt_paid"] = int(debt["paid"])
+		debt_changed.emit(get_debt_paid(), get_debt_remaining())
+		stats_changed.emit()
+
+
+## Consecutive Warung sales made without paying debt. Zero once debt is clear
+## or once Free Fishing Mode is active.
 func get_unpaid_sales() -> int:
-	if get_debt_remaining() <= 0:
+	if get_debt_remaining() <= 0 or is_postgame():
 		return 0
 	return int(_data["debt"].get("unpaid_sales", 0))
 
 
 ## True when CepatCash's collector is harassing Darto at the fishing spot.
 func is_debt_overdue() -> bool:
-	return get_debt_remaining() > 0 and get_unpaid_sales() >= ContentIds.DEBT_HARASS_AFTER_SALES
+	return not is_postgame() and get_debt_remaining() > 0 and get_unpaid_sales() >= ContentIds.DEBT_HARASS_AFTER_SALES
 
 
 ## True when the next (or current) sale triggers CepatCash's reminder fee.
 func is_debt_fee_active() -> bool:
-	return get_debt_remaining() > 0 and get_unpaid_sales() >= ContentIds.DEBT_FEE_AFTER_SALES
+	return not is_postgame() and get_debt_remaining() > 0 and get_unpaid_sales() >= ContentIds.DEBT_FEE_AFTER_SALES
 
 
 ## Counts a Warung sale while debt remains unpaid; returns the updated count.
 func record_unpaid_sale() -> int:
-	if get_debt_remaining() <= 0:
+	if get_debt_remaining() <= 0 or is_postgame():
 		return 0
 	var debt: Dictionary = _data["debt"]
 	debt["unpaid_sales"] = int(debt.get("unpaid_sales", 0)) + 1
@@ -249,6 +272,8 @@ func get_upgrade_debt_requirement(upgrade_id: StringName) -> int:
 
 
 func is_upgrade_locked_by_debt(upgrade_id: StringName) -> bool:
+	if is_postgame():
+		return false
 	var required := get_upgrade_debt_requirement(upgrade_id)
 	return required > 0 and get_debt_paid() < required
 

@@ -330,3 +330,42 @@ func test_dialogue_picks_are_seeded_and_separate() -> bool:
 	check_eq(after_win.size(), 2, "after a duel: the fish, then Darto")
 	check_eq(after_win[1]["speaker"], "DARTO", "Darto reacts last")
 	return true
+
+
+func test_suwit_cinematic_animations_and_reduced_motion() -> bool:
+	GameState.set_setting(&"reduced_motion", false)
+	GameState.current_fish = &"gourami_shady"
+	var scene: Node = (load("res://scenes/suwit/suwit.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	await wait_frames(3)
+	var world := scene.get_node("World") as SuwitWorld
+	var hud := scene.get_node("SuwitCanvas") as SuwitHud
+	var camera := world.get_node("SuwitCamera") as DioramaCamera
+	var base_width := camera.get_frame_width()
+	var base_xform := camera.global_transform
+
+	world.show_tell(false)
+	hud.show_callout("SUWIT!!", "SHOWDOWN!!", DioramaStyle.BUTTER)
+	hud.pulse_drama(0.9, UiTokens.SUN_500)
+	for _step: int in 6:
+		world._process(0.05)
+		hud._process(0.05)
+	check_near(camera.get_frame_width(), base_width, 0.001, "Suwit keeps fixed camera zoom during action (%.2f == %.2f)" % [camera.get_frame_width(), base_width])
+	check(camera.global_transform.origin.distance_to(base_xform.origin) < 0.001, "Suwit never shakes or shifts camera position")
+	check(camera.global_transform.basis.is_equal_approx(base_xform.basis), "Suwit never tilts or rotates camera angle")
+	var callout := hud.find_child("ComicCallout", true, false) as Label
+	var lines := hud.find_child("SpeedLines", true, false) as Control
+	check(callout != null and callout.visible, "Suwit shows comic callout")
+	check(lines != null and lines.visible, "Suwit renders speed-lines")
+
+	GameState.set_setting(&"reduced_motion", true)
+	for _step: int in 6:
+		world._process(0.05)
+		hud._process(0.05)
+	check_near(camera.get_frame_width(), base_width, 0.001, "Suwit keeps fixed framing with Reduced Motion")
+	check(not lines.visible, "Suwit hides speed-lines with Reduced Motion")
+
+	GameState.set_setting(&"reduced_motion", false)
+	scene.queue_free()
+	await wait_frames(2)
+	return true

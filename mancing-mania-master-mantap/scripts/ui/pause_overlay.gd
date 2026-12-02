@@ -64,6 +64,7 @@ func build_content() -> void:
 	content.add_child(_debug_button)
 
 	var quit_button := make_button(TextDb.t(&"pause.quit"), UiTokens.TYPE_DANGER_BUTTON)
+	quit_button.name = "QuitButton"
 	quit_button.icon_id = IconPainter.DOOR
 	quit_button.pressed.connect(_on_quit_pressed)
 	footer.add_child(quit_button)
@@ -188,10 +189,24 @@ func _refresh_toggles() -> void:
 	_sound_button.text = TextDb.t(&"pause.sound_on" if sound_on else &"pause.sound_off")
 
 
+func get_dialog() -> ModalDialog:
+	return _dialog
+
+
 func _on_quit_pressed() -> void:
 	if _busy:
 		return
 	_busy = true
+	var confirm := await _dialog.prompt(
+		TextDb.t(&"pause.quit_confirm.title"),
+		TextDb.t(&"pause.quit_confirm.body"),
+		[
+			ModalDialog.option(&"stay", TextDb.t(&"common.cancel"), &"", true),
+			ModalDialog.option(&"quit", TextDb.t(&"pause.quit_confirm.confirm"), UiTokens.TYPE_DANGER_BUTTON),
+		])
+	if confirm != &"quit":
+		_busy = false
+		return
 	SaveManager.flush_pending_autosave()
 	var saved := SaveManager.save_game(&"quit_to_menu")
 	if not saved or SaveManager.has_unsaved_changes():

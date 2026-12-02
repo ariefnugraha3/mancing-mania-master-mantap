@@ -134,7 +134,7 @@ func _notification(what: int) -> void:
 func _refresh() -> void:
 	_refresh_queued = false
 	_hud.sell_panel.show_preview(_controller.get_sell_preview())
-	_hud.debt_panel.set_tutorial_offer(not GameState.is_tutorial_seen(TUTORIAL_ID))
+	_hud.debt_panel.set_tutorial_offer(not GameState.is_tutorial_seen(TUTORIAL_ID) and not GameState.is_postgame())
 	_hud.refresh_pages()
 	_update_tutorial_hint()
 
@@ -142,7 +142,7 @@ func _refresh() -> void:
 ## First visit only (GDD 183.5): sell, open the Debt tab, make one small
 ## payment. The hints point the way and never block anything else.
 func _update_tutorial_hint() -> void:
-	if GameState.is_tutorial_seen(TUTORIAL_ID):
+	if GameState.is_tutorial_seen(TUTORIAL_ID) or GameState.is_postgame():
 		return
 	var hint := ""
 	if GameState.get_bucket_total_count() > 0:

@@ -364,7 +364,19 @@ func test_pause_freezes_the_lake_and_quit_returns_to_menu() -> bool:
 
 	pause.open()
 	pause.footer.get_child(0).pressed.emit()
-	check(await wait_until(func() -> bool: return _finished_transitions.count(&"main_menu") >= 2, BOOT_TIMEOUT_SEC), "QUIT TO MENU returns to the Main Menu")
+	var confirm_dialog := pause.get_dialog()
+	check(await wait_until(confirm_dialog.is_open, 2.0), "QUIT TO MENU opens a confirmation popup first")
+	check_eq(_finished_transitions.count(&"main_menu"), 1, "does not leave before confirmation")
+	# Cancelling closes only the popup and stays in the pause menu.
+	confirm_dialog.footer.get_child(0).pressed.emit()
+	await wait_frames(3)
+	check(not confirm_dialog.is_open(), "cancelling dismisses the confirmation popup")
+	check(pause.is_open() and tree.paused, "cancelling keeps the game paused at the lake")
+	# Confirming returns to the Main Menu cleanly.
+	pause.footer.get_child(0).pressed.emit()
+	check(await wait_until(confirm_dialog.is_open, 2.0), "pressing QUIT TO MENU opens confirmation again")
+	confirm_dialog.footer.get_child(1).pressed.emit()
+	check(await wait_until(func() -> bool: return _finished_transitions.count(&"main_menu") >= 2, BOOT_TIMEOUT_SEC), "confirming QUIT TO MENU returns to the Main Menu")
 	check(not tree.paused, "the tree is not left paused")
 	DebugService.clear_forces()
 	return true
@@ -1250,7 +1262,7 @@ func test_fishing_happenings_play_and_step_aside_for_a_bite() -> bool:
 	await _until_happening_ends(director, dialogue, 30.0)
 
 	for event_id: StringName in FishingEvents.EVENTS:
-		if event_id == FishingEvents.DRAGONFLY:
+		if event_id == FishingEvents.DRAGONFLY or FishingEvents.is_pier_event(event_id):
 			continue
 		director.start(event_id)
 		check(await _until_happening_ends(director, dialogue, 30.0), "%s plays out" % event_id)

@@ -1305,30 +1305,74 @@
 					"cam": "wide"
 				},
 				{
+					"clip": "nisa",
+					"name": "sit_cheer"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_talk"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_laugh"
+				},
+				{
 					"pause": 3.0
 				},
 				{
 					"cam": "medium"
 				},
 				{
+					"clip": "rini",
+					"name": "sit_lake"
+				},
+				{
+					"clip": "nisa",
+					"name": "lean_forward"
+				},
+				{
 					"say": "nisa",
 					"text": "story.story_final_family.01"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_talk"
 				},
 				{
 					"say": "darto",
 					"text": "story.story_final_family.02"
 				},
 				{
+					"clip": "darto",
+					"name": "sit_lake"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_point"
+				},
+				{
 					"say": "rini",
 					"text": "story.story_final_family.03"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_shrug"
 				},
 				{
 					"say": "darto",
 					"text": "story.story_final_family.04"
 				},
 				{
+					"clip": "nisa",
+					"name": "sit_cheer"
+				},
+				{
 					"say": "nisa",
 					"text": "story.story_final_family.05"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_sigh"
 				},
 				{
 					"say": "darto",
@@ -1343,12 +1387,28 @@
 					"text": "story.story_final_family.07"
 				},
 				{
+					"clip": "darto",
+					"name": "sit_talk"
+				},
+				{
 					"say": "darto",
 					"text": "story.story_final_family.08"
 				},
 				{
+					"clip": "darto",
+					"name": "sit_lake"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_point"
+				},
+				{
 					"say": "rini",
 					"text": "story.story_final_family.09"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_shrug"
 				},
 				{
 					"say": "darto",
@@ -1356,10 +1416,18 @@
 				},
 				{
 					"clip": "nisa",
+					"name": "sit_giggle"
+				},
+				{
+					"clip": "rini",
 					"name": "laugh_small"
 				},
 				{
-					"pause": 0.8
+					"pause": 0.9
+				},
+				{
+					"clip": "nisa",
+					"name": "lean_forward"
 				},
 				{
 					"say": "nisa",
@@ -1369,23 +1437,47 @@
 					"cam": "water"
 				},
 				{
+					"clip": "darto",
+					"name": "sit_laugh"
+				},
+				{
 					"say": "darto",
 					"text": "story.story_final_family.12"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_giggle"
 				},
 				{
 					"say": "rini",
 					"text": "story.story_final_family.13"
 				},
 				{
+					"clip": "darto",
+					"name": "sit_talk"
+				},
+				{
 					"say": "darto",
 					"text": "story.story_final_family.14"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_lake"
 				},
 				{
 					"pause": 0.8
 				},
 				{
+					"clip": "nisa",
+					"name": "sit_cheer"
+				},
+				{
 					"say": "nisa",
 					"text": "story.story_final_family.15"
+				},
+				{
+					"clip": "darto",
+					"name": "sit_laugh"
 				},
 				{
 					"say": "darto",
@@ -1396,11 +1488,23 @@
 				},
 				{
 					"clip": "darto",
-					"name": "market_idle"
+					"name": "stand_shock"
+				},
+				{
+					"clip": "nisa",
+					"name": "sit_shock"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_point"
 				},
 				{
 					"say": "rini",
 					"text": "story.story_final_family.17"
+				},
+				{
+					"clip": "darto",
+					"name": "small_laugh"
 				},
 				{
 					"say": "darto",
@@ -1414,6 +1518,18 @@
 					"name": "fish_challenge"
 				},
 				{
+					"clip": "darto",
+					"name": "stand_shock"
+				},
+				{
+					"clip": "rini",
+					"name": "sit_shock"
+				},
+				{
+					"clip": "nisa",
+					"name": "sit_shock"
+				},
+				{
 					"sfx": "sfx_large_splash"
 				},
 				{
@@ -1421,7 +1537,7 @@
 					"text": "story.story_final_family.19"
 				},
 				{
-					"pause": 0.8
+					"pause": 0.9
 				},
 				{
 					"cut_black": true
@@ -1430,10 +1546,22 @@
 			"hour": 17.6
 		},
 		"story_postgame_unlock": {
-			"set": "none",
+			"set": "lake",
+			"hour": 18.0,
 			"ambience": "lake",
 			"music": "silence",
+			"cameras": {
+				"wide": {
+					"focus": "StoryWide"
+				}
+			},
 			"steps": [
+				{
+					"cam": "wide"
+				},
+				{
+					"fade": "in"
+				},
 				{
 					"unlock": "story.story_postgame_unlock.01",
 					"body": "story.story_postgame_unlock.02"
@@ -1442,6 +1570,9 @@
 					"unlock": "story.story_postgame_unlock.03",
 					"body": "story.story_postgame_unlock.04",
 					"button": "story.story_postgame_unlock.05"
+				},
+				{
+					"fade": "out"
 				}
 			]
 		},

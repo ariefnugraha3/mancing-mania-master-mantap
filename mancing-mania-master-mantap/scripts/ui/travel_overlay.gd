@@ -15,7 +15,7 @@ var _go_buttons: Dictionary[StringName, GameButton] = {}
 
 func build_content() -> void:
 	layer = 50
-	panel_width = 620.0
+	panel_width = 540.0
 	set_title(TextDb.t(&"travel.title"))
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", UiTokens.SPACE_12)
@@ -87,43 +87,87 @@ func _make_row(location_id: StringName, current: StringName) -> Control:
 	var card := PanelContainer.new()
 	card.name = String(location_id)
 	var here := location_id == current
-	card.add_theme_stylebox_override(&"panel", UiSkin.well(UiTokens.CREAM_50 if here else UiTokens.PAPER_200, 16, UiTokens.SPACE_12))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", UiTokens.SPACE_12)
-	card.add_child(row)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override(&"separation", 2)
-	row.add_child(text)
 	var unlocked := GameState.is_location_unlocked(location_id)
-	var name_label := make_label(TextDb.t(StringName("location.%s.name" % location_id)) if unlocked else TextDb.t(&"travel.locked_name"), UiTokens.TYPE_HEADER)
-	text.add_child(name_label)
-	var status := make_label(status_text(location_id))
-	status.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
-	text.add_child(status)
-	if unlocked:
-		var count := make_label(fish_count_text(location_id))
-		count.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
-		count.add_theme_color_override(&"font_color", UiTokens.INK_700)
-		text.add_child(count)
+	var travelable := not here and GameState.can_fish_at(location_id)
+	card.add_theme_stylebox_override(&"panel", _card_style(here, travelable))
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 6)
+	card.add_child(column)
+
+	# Header: full-width spot title + compact "YOU ARE HERE" badge when active.
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+	column.add_child(header)
+
+	var name_label := make_label(
+		TextDb.t(StringName("location.%s.name" % location_id)) if unlocked else TextDb.t(&"travel.locked_name"),
+		UiTokens.TYPE_HEADER)
+	name_label.name = "SpotName"
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(22))
+	name_label.add_theme_font_override(&"font", UiSkin.bold_font())
+	header.add_child(name_label)
+
 	if here:
 		var tag := Label.new()
+		tag.name = "HereTag"
 		tag.text = TextDb.t(&"travel.here")
 		tag.theme_type_variation = UiTokens.TYPE_NAME_TAG
+		tag.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(13))
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(tag)
-	elif GameState.can_fish_at(location_id):
-		var go := GameButton.new()
+		header.add_child(tag)
+
+	var status := make_label(status_text(location_id))
+	status.name = "StatusLabel"
+	status.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_SMALL))
+	status.add_theme_color_override(&"font_color", UiTokens.INK_900 if unlocked else UiTokens.INK_700)
+	column.add_child(status)
+
+	if unlocked:
+		var meta := HBoxContainer.new()
+		meta.add_theme_constant_override(&"separation", 6)
+		column.add_child(meta)
+		var fish_icon := UiIcon.new()
+		fish_icon.icon_id = IconPainter.FISH
+		fish_icon.icon_size = 18
+		fish_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		meta.add_child(fish_icon)
+		var count := make_label(fish_count_text(location_id))
+		count.name = "FishCountLabel"
+		count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		count.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_SMALL))
+		count.add_theme_color_override(&"font_color", UiTokens.INK_700)
+		meta.add_child(count)
+
+	if travelable:
+		var spacer := Control.new()
+		spacer.custom_minimum_size.y = 2.0
+		column.add_child(spacer)
+		var go := make_button(TextDb.t(&"travel.go"), UiTokens.TYPE_CTA_BUTTON)
 		go.name = "Go"
-		go.text = TextDb.t(&"travel.go")
 		go.icon_id = IconPainter.PLAY
-		go.theme_type_variation = UiTokens.TYPE_CTA_BUTTON
-		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		go.custom_minimum_size.x = 110.0
+		go.min_height = UiTokens.TOUCH_TARGET_MIN
 		go.pressed.connect(_on_go.bind(location_id))
-		row.add_child(go)
+		column.add_child(go)
 		_go_buttons[location_id] = go
+
 	return card
+
+
+func _card_style(here: bool, travelable: bool) -> StyleBoxFlat:
+	if here:
+		var active := UiSkin.pill(UiTokens.CREAM_50, 3, 16, Vector2(14.0, 12.0), 3)
+		active.border_color = UiTokens.TERRACOTTA_500
+		active.shadow_size = 3
+		active.shadow_offset = Vector2(0.0, 1.0)
+		return active
+	if travelable:
+		var ready := UiSkin.pill(UiTokens.CREAM_50, 3, 16, Vector2(14.0, 12.0), 2)
+		ready.shadow_size = 3
+		ready.shadow_offset = Vector2(0.0, 1.0)
+		return ready
+	return UiSkin.well(UiTokens.PAPER_200, 16, 12.0)
 
 
 func _on_go(location_id: StringName) -> void:

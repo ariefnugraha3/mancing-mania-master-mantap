@@ -710,7 +710,100 @@ func _build_darto_story_clips() -> Array:
 	var sitting := {"thigh_l": Vector3(84, 0, -8), "thigh_r": Vector3(84, 0, 8), "shin_l": Vector3(-82, 0, 0), "shin_r": Vector3(-82, 0, 0),
 		"upper_arm_r": Vector3(30, 0, 14), "forearm_r": Vector3(40, 0, 0), "upper_arm_l": Vector3(30, 0, -14), "forearm_l": Vector3(40, 0, 0),
 		"spine_lower": Vector3(-6, 0, 0), "spine_upper": Vector3(-4, 0, 0), "head": Vector3(-2, 0, 0)}
-	clips.append(_breathing_loop(&"sit_lake", DANCE_POSE, sitting, SIT_DROP))
+
+	# Lively seated lakeside idle: gentle sway, glances toward Nisa & Rini, relaxed hand shift.
+	var sit_idle := _clip(&"sit_lake", 3.6, true)
+	_key(sit_idle, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_idle, DANCE_POSE, 0.9, sitting.merged({
+		"spine_upper": Vector3(-2, 10, 3), "head": Vector3(2, 14, 4),
+		"upper_arm_r": Vector3(38, 0, 16), "forearm_r": Vector3(50, 0, 0)}, true), SIT_DROP + Vector3(0, 0.005, 0))
+	_key(sit_idle, DANCE_POSE, 1.8, sitting.merged({
+		"spine_upper": Vector3(-6, 0, 0), "head": Vector3(-4, 0, 0)}, true), SIT_DROP)
+	_key(sit_idle, DANCE_POSE, 2.7, sitting.merged({
+		"spine_upper": Vector3(-2, -10, -3), "head": Vector3(2, -14, -4),
+		"upper_arm_l": Vector3(38, 0, -16), "forearm_l": Vector3(50, 0, 0)}, true), SIT_DROP + Vector3(0, 0.005, 0))
+	_key(sit_idle, DANCE_POSE, 3.6, sitting, SIT_DROP)
+	clips.append(sit_idle)
+
+	# Expressive seated talking: leans in, gestures with both hands, animated head nods.
+	var sit_talk := _clip(&"sit_talk", 1.4, true)
+	_key(sit_talk, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_talk, DANCE_POSE, 0.35, sitting.merged({
+		"spine_upper": Vector3(-12, 8, 2), "head": Vector3(6, 8, 5),
+		"upper_arm_r": Vector3(68, 0, 26), "forearm_r": Vector3(62, 0, 0),
+		"upper_arm_l": Vector3(44, 0, -18), "forearm_l": Vector3(54, 0, 0)}, true), SIT_DROP + Vector3(0, 0.008, 0))
+	_key(sit_talk, DANCE_POSE, 0.7, sitting.merged({
+		"spine_upper": Vector3(-6, -4, -2), "head": Vector3(-4, -6, -3),
+		"upper_arm_r": Vector3(46, 0, 18), "forearm_r": Vector3(52, 0, 0),
+		"upper_arm_l": Vector3(72, 0, -28), "forearm_l": Vector3(66, 0, 0)}, true), SIT_DROP)
+	_key(sit_talk, DANCE_POSE, 1.05, sitting.merged({
+		"spine_upper": Vector3(-10, 4, 3), "head": Vector3(4, 6, 4),
+		"upper_arm_r": Vector3(62, 0, 24), "forearm_r": Vector3(56, 0, 0),
+		"upper_arm_l": Vector3(56, 0, -24), "forearm_l": Vector3(58, 0, 0)}, true), SIT_DROP + Vector3(0, 0.006, 0))
+	_key(sit_talk, DANCE_POSE, 1.4, sitting, SIT_DROP)
+	clips.append(sit_talk)
+
+	# Comical bewildered shrug while seated: spreads both arms wide, palms up, head tilt.
+	var sit_shrug := _clip(&"sit_shrug", 1.1)
+	var shrugged := sitting.merged({
+		"spine_upper": Vector3(8, 0, 6), "head": Vector3(8, 12, 16),
+		"upper_arm_r": Vector3(46, 0, 52), "forearm_r": Vector3(78, 0, 0),
+		"upper_arm_l": Vector3(46, 0, -52), "forearm_l": Vector3(78, 0, 0)}, true)
+	_key(sit_shrug, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_shrug, DANCE_POSE, 0.25, shrugged, SIT_DROP + Vector3(0, 0.014, 0))
+	_key(sit_shrug, DANCE_POSE, 0.72, shrugged.merged({"head": Vector3(8, -10, -14)}, true), SIT_DROP + Vector3(0, 0.010, 0))
+	_key(sit_shrug, DANCE_POSE, 1.1, sitting, SIT_DROP)
+	clips.append(sit_shrug)
+
+	# Exasperated seated facepalm & slow headshake ("Ilmu pengetahuan suka menghakimi...").
+	var sit_sigh := _clip(&"sit_sigh", 1.3)
+	var palm := sitting.merged({
+		"spine_lower": Vector3(-12, 0, 0), "spine_upper": Vector3(-18, 0, 0),
+		"upper_arm_r": Vector3(114, 0, 8), "forearm_r": Vector3(118, 0, -28),
+		"upper_arm_l": Vector3(24, 0, -22), "forearm_l": Vector3(26, 0, 0)}, true)
+	_key(sit_sigh, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_sigh, DANCE_POSE, 0.30, palm.merged({"head": Vector3(-18, -14, -6)}, true), SIT_DROP + Vector3(0, -0.008, 0))
+	_key(sit_sigh, DANCE_POSE, 0.65, palm.merged({"head": Vector3(-18, 16, 6)}, true), SIT_DROP + Vector3(0, -0.010, 0))
+	_key(sit_sigh, DANCE_POSE, 0.98, palm.merged({"head": Vector3(-16, -10, -4)}, true), SIT_DROP + Vector3(0, -0.006, 0))
+	_key(sit_sigh, DANCE_POSE, 1.3, sitting, SIT_DROP)
+	clips.append(sit_sigh)
+
+	# Warm seated belly laugh: leans back, bounces shoulders twice, slaps knees.
+	var sit_laugh := _clip(&"sit_laugh", 1.1)
+	_key(sit_laugh, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_laugh, DANCE_POSE, 0.25, sitting.merged({
+		"spine_upper": Vector3(14, 0, 4), "head": Vector3(18, 8, 6),
+		"upper_arm_r": Vector3(44, 0, 26), "forearm_r": Vector3(58, 0, 0),
+		"upper_arm_l": Vector3(44, 0, -26), "forearm_l": Vector3(58, 0, 0)}, true), SIT_DROP + Vector3(0, 0.016, 0))
+	_key(sit_laugh, DANCE_POSE, 0.52, sitting.merged({
+		"spine_upper": Vector3(-8, 0, -3), "head": Vector3(-4, -6, -4),
+		"upper_arm_r": Vector3(32, 0, 16), "forearm_r": Vector3(42, 0, 0),
+		"upper_arm_l": Vector3(32, 0, -16), "forearm_l": Vector3(42, 0, 0)}, true), SIT_DROP)
+	_key(sit_laugh, DANCE_POSE, 0.78, sitting.merged({
+		"spine_upper": Vector3(12, 0, -4), "head": Vector3(16, -8, -6),
+		"upper_arm_r": Vector3(46, 0, 24), "forearm_r": Vector3(60, 0, 0),
+		"upper_arm_l": Vector3(46, 0, -24), "forearm_l": Vector3(60, 0, 0)}, true), SIT_DROP + Vector3(0, 0.014, 0))
+	_key(sit_laugh, DANCE_POSE, 1.1, sitting, SIT_DROP)
+	clips.append(sit_laugh)
+
+	# Startled hop up off the chair into defensive hands-up protest!
+	var stand_shock := _clip(&"stand_shock", 1.0)
+	var alert := {
+		"spine_lower": Vector3(6, 0, 0), "spine_upper": Vector3(8, 0, 0), "head": Vector3(10, 0, 0),
+		"upper_arm_r": Vector3(96, 0, 32), "forearm_r": Vector3(72, 0, 0),
+		"upper_arm_l": Vector3(96, 0, -32), "forearm_l": Vector3(72, 0, 0),
+		"thigh_l": Vector3(12, 0, -6), "shin_l": Vector3(-16, 0, 0),
+		"thigh_r": Vector3(12, 0, 6), "shin_r": Vector3(-16, 0, 0)}
+	_key(stand_shock, DANCE_POSE, 0.0, sitting, SIT_DROP)
+	_key(stand_shock, DANCE_POSE, 0.22, alert, Vector3(0, 0.055, 0))
+	_key(stand_shock, DANCE_POSE, 0.55, alert.merged({
+		"upper_arm_r": Vector3(78, 0, 26), "forearm_r": Vector3(60, 0, 0),
+		"upper_arm_l": Vector3(78, 0, -26), "forearm_l": Vector3(60, 0, 0),
+		"head": Vector3(6, 12, 0)}, true), Vector3.ZERO)
+	_key(stand_shock, DANCE_POSE, 1.0, STANDING.merged({
+		"upper_arm_r": Vector3(62, 0, 22), "forearm_r": Vector3(54, 0, 0),
+		"upper_arm_l": Vector3(62, 0, -22), "forearm_l": Vector3(54, 0, 0)}, true), Vector3.ZERO)
+	clips.append(stand_shock)
 
 	# Phone in the right hand in front of the chest, head down to read it.
 	var holding := {"upper_arm_r": Vector3(54, 0, 6), "forearm_r": Vector3(96, 0, -50), "head": Vector3(-14, 0, 0),
@@ -810,7 +903,105 @@ func _build_family_clips() -> Array:
 
 	var sitting := {"thigh_l": Vector3(84, 0, -6), "thigh_r": Vector3(84, 0, 6), "shin_l": Vector3(-80, 0, 0), "shin_r": Vector3(-80, 0, 0),
 		"upper_arm_r": Vector3(30, 0, 12), "forearm_r": Vector3(40, 0, 0), "upper_arm_l": Vector3(30, 0, -12), "forearm_l": Vector3(40, 0, 0)}
-	clips.append(_breathing_loop(&"sit_lake", COUNTER_POSE, sitting, SIT_DROP))
+	# Lively lakeside picnic sitting idle: happy sway, head tilts & gentle swinging feet.
+	var sit_idle := _clip(&"sit_lake", 3.4, true)
+	_key(sit_idle, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_idle, COUNTER_POSE, 0.85, sitting.merged({
+		"spine_upper": Vector3(-4, 8, 4), "head": Vector3(4, 12, 6),
+		"shin_l": Vector3(-62, 0, 0), "shin_r": Vector3(-84, 0, 0),
+		"upper_arm_r": Vector3(38, 0, 16), "forearm_r": Vector3(50, 0, 0)}, true), SIT_DROP + Vector3(0, 0.005, 0))
+	_key(sit_idle, COUNTER_POSE, 1.7, sitting.merged({
+		"spine_upper": Vector3(-2, 0, 0), "head": Vector3(-2, 0, 0),
+		"shin_l": Vector3(-80, 0, 0), "shin_r": Vector3(-80, 0, 0)}, true), SIT_DROP)
+	_key(sit_idle, COUNTER_POSE, 2.55, sitting.merged({
+		"spine_upper": Vector3(-4, -8, -4), "head": Vector3(4, -10, -6),
+		"shin_l": Vector3(-84, 0, 0), "shin_r": Vector3(-62, 0, 0),
+		"upper_arm_l": Vector3(38, 0, -16), "forearm_l": Vector3(50, 0, 0)}, true), SIT_DROP + Vector3(0, 0.005, 0))
+	_key(sit_idle, COUNTER_POSE, 3.4, sitting, SIT_DROP)
+	clips.append(sit_idle)
+
+	# Expressive seated chatting: gesturing hands & cheerful nods.
+	var sit_talk := _clip(&"sit_talk", 1.3, true)
+	_key(sit_talk, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_talk, COUNTER_POSE, 0.35, sitting.merged({
+		"spine_upper": Vector3(-12, 8, 3), "head": Vector3(6, 8, 6),
+		"upper_arm_r": Vector3(70, 0, 22), "forearm_r": Vector3(60, 0, 0),
+		"upper_arm_l": Vector3(42, 0, -18), "forearm_l": Vector3(50, 0, 0)}, true), SIT_DROP + Vector3(0, 0.008, 0))
+	_key(sit_talk, COUNTER_POSE, 0.70, sitting.merged({
+		"spine_upper": Vector3(-6, -6, -3), "head": Vector3(-2, -6, -5),
+		"upper_arm_r": Vector3(42, 0, 16), "forearm_r": Vector3(48, 0, 0),
+		"upper_arm_l": Vector3(72, 0, -24), "forearm_l": Vector3(62, 0, 0)}, true), SIT_DROP)
+	_key(sit_talk, COUNTER_POSE, 1.0, sitting.merged({
+		"spine_upper": Vector3(-10, 4, 2), "head": Vector3(5, 6, 4),
+		"upper_arm_r": Vector3(62, 0, 20), "forearm_r": Vector3(54, 0, 0),
+		"upper_arm_l": Vector3(54, 0, -20), "forearm_l": Vector3(52, 0, 0)}, true), SIT_DROP + Vector3(0, 0.006, 0))
+	_key(sit_talk, COUNTER_POSE, 1.3, sitting, SIT_DROP)
+	clips.append(sit_talk)
+
+	# Playful teasing point toward Darto with a double-tap wag!
+	var sit_point := _clip(&"sit_point", 1.1)
+	var pointing := sitting.merged({
+		"spine_upper": Vector3(-14, 12, 4), "head": Vector3(4, 10, 8),
+		"upper_arm_r": Vector3(92, 0, 6), "forearm_r": Vector3(12, 0, 0),
+		"upper_arm_l": Vector3(34, 0, -18), "forearm_l": Vector3(52, 0, 0)}, true)
+	_key(sit_point, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_point, COUNTER_POSE, 0.25, pointing, SIT_DROP + Vector3(0, 0.010, 0))
+	_key(sit_point, COUNTER_POSE, 0.50, pointing.merged({"upper_arm_r": Vector3(80, 0, 6), "head": Vector3(0, 10, 4)}, true), SIT_DROP + Vector3(0, 0.004, 0))
+	_key(sit_point, COUNTER_POSE, 0.74, pointing.merged({"upper_arm_r": Vector3(96, 0, 6), "head": Vector3(6, 12, 10)}, true), SIT_DROP + Vector3(0, 0.012, 0))
+	_key(sit_point, COUNTER_POSE, 1.1, sitting, SIT_DROP)
+	clips.append(sit_point)
+
+	# Excited seated cheer: both arms raised high + happy alternating foot kicks!
+	var sit_cheer := _clip(&"sit_cheer", 1.2)
+	_key(sit_cheer, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_cheer, COUNTER_POSE, 0.26, sitting.merged({
+		"spine_upper": Vector3(8, 0, 5), "head": Vector3(12, 6, 8),
+		"upper_arm_r": Vector3(132, 0, 34), "forearm_r": Vector3(36, 0, 0),
+		"upper_arm_l": Vector3(132, 0, -34), "forearm_l": Vector3(36, 0, 0),
+		"shin_l": Vector3(-32, 0, 0), "shin_r": Vector3(-86, 0, 0)}, true), SIT_DROP + Vector3(0, 0.022, 0))
+	_key(sit_cheer, COUNTER_POSE, 0.60, sitting.merged({
+		"spine_upper": Vector3(6, 0, -5), "head": Vector3(10, -6, -8),
+		"upper_arm_r": Vector3(116, 0, 28), "forearm_r": Vector3(44, 0, 0),
+		"upper_arm_l": Vector3(116, 0, -28), "forearm_l": Vector3(44, 0, 0),
+		"shin_l": Vector3(-86, 0, 0), "shin_r": Vector3(-32, 0, 0)}, true), SIT_DROP + Vector3(0, 0.014, 0))
+	_key(sit_cheer, COUNTER_POSE, 0.90, sitting.merged({
+		"spine_upper": Vector3(10, 0, 4), "head": Vector3(14, 4, 6),
+		"upper_arm_r": Vector3(136, 0, 36), "forearm_r": Vector3(30, 0, 0),
+		"upper_arm_l": Vector3(136, 0, -36), "forearm_l": Vector3(30, 0, 0),
+		"shin_l": Vector3(-36, 0, 0), "shin_r": Vector3(-36, 0, 0)}, true), SIT_DROP + Vector3(0, 0.024, 0))
+	_key(sit_cheer, COUNTER_POSE, 1.2, sitting, SIT_DROP)
+	clips.append(sit_cheer)
+
+	# Hearty clapping giggle while seated: claps hands twice & rocks happily!
+	var sit_giggle := _clip(&"sit_giggle", 1.1)
+	var clap_in := sitting.merged({
+		"spine_upper": Vector3(-8, 0, 5), "head": Vector3(10, 8, 10),
+		"upper_arm_r": Vector3(68, 0, -14), "forearm_r": Vector3(84, 0, -26),
+		"upper_arm_l": Vector3(68, 0, 14), "forearm_l": Vector3(84, 0, 26)}, true)
+	var clap_out := sitting.merged({
+		"spine_upper": Vector3(6, 0, -5), "head": Vector3(14, -8, -10),
+		"upper_arm_r": Vector3(62, 0, 26), "forearm_r": Vector3(68, 0, 0),
+		"upper_arm_l": Vector3(62, 0, -26), "forearm_l": Vector3(68, 0, 0)}, true)
+	_key(sit_giggle, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_giggle, COUNTER_POSE, 0.22, clap_in, SIT_DROP + Vector3(0, 0.014, 0))
+	_key(sit_giggle, COUNTER_POSE, 0.44, clap_out, SIT_DROP + Vector3(0, 0.006, 0))
+	_key(sit_giggle, COUNTER_POSE, 0.66, clap_in.merged({"spine_upper": Vector3(-8, 0, -5), "head": Vector3(10, -8, -10)}, true), SIT_DROP + Vector3(0, 0.016, 0))
+	_key(sit_giggle, COUNTER_POSE, 0.88, clap_out, SIT_DROP + Vector3(0, 0.006, 0))
+	_key(sit_giggle, COUNTER_POSE, 1.1, sitting, SIT_DROP)
+	clips.append(sit_giggle)
+
+	# Startled chair hop with both hands thrown up when Don Arowana bursts out!
+	var sit_shock := _clip(&"sit_shock", 1.1)
+	var shocked := sitting.merged({
+		"spine_lower": Vector3(8, 0, 0), "spine_upper": Vector3(16, 0, 0), "head": Vector3(14, 0, 0),
+		"upper_arm_r": Vector3(108, 0, 32), "forearm_r": Vector3(96, 0, 0),
+		"upper_arm_l": Vector3(108, 0, -32), "forearm_l": Vector3(96, 0, 0),
+		"shin_l": Vector3(-42, 0, 0), "shin_r": Vector3(-42, 0, 0)}, true)
+	_key(sit_shock, COUNTER_POSE, 0.0, sitting, SIT_DROP)
+	_key(sit_shock, COUNTER_POSE, 0.20, shocked, SIT_DROP + Vector3(0, 0.036, 0))
+	_key(sit_shock, COUNTER_POSE, 0.68, shocked.merged({"spine_upper": Vector3(10, 0, 0)}, true), SIT_DROP + Vector3(0, 0.012, 0))
+	_key(sit_shock, COUNTER_POSE, 1.1, sitting, SIT_DROP)
+	clips.append(sit_shock)
 
 	var look := _clip(&"look_darto", 1.2)
 	_key(look, COUNTER_POSE, 0.0)
@@ -847,17 +1038,31 @@ func _build_family_clips() -> Array:
 	_key(phone, COUNTER_POSE, 3.0, holding)
 	clips.append(phone)
 
-	var lean := _clip(&"lean_forward", 0.8)
+	var lean := _clip(&"lean_forward", 1.0)
 	_key(lean, COUNTER_POSE, 0.0, sitting, SIT_DROP)
-	_key(lean, COUNTER_POSE, 0.4, sitting.merged({"spine_upper": Vector3(-16, 0, 0), "head": Vector3(6, 0, 0)}, true), SIT_DROP)
-	_key(lean, COUNTER_POSE, 0.8, sitting.merged({"spine_upper": Vector3(-14, 0, 0)}, true), SIT_DROP)
+	_key(lean, COUNTER_POSE, 0.35, sitting.merged({
+		"spine_lower": Vector3(-12, 0, 0), "spine_upper": Vector3(-22, 8, 0), "head": Vector3(12, 6, 6),
+		"upper_arm_r": Vector3(64, 0, 18), "forearm_r": Vector3(48, 0, 0),
+		"upper_arm_l": Vector3(64, 0, -18), "forearm_l": Vector3(48, 0, 0),
+		"shin_l": Vector3(-56, 0, 0), "shin_r": Vector3(-56, 0, 0)}, true), SIT_DROP + Vector3(0, 0.010, 0))
+	_key(lean, COUNTER_POSE, 0.72, sitting.merged({
+		"spine_lower": Vector3(-10, 0, 0), "spine_upper": Vector3(-18, 6, 0), "head": Vector3(10, 4, -4),
+		"upper_arm_r": Vector3(58, 0, 16), "forearm_r": Vector3(46, 0, 0),
+		"upper_arm_l": Vector3(58, 0, -16), "forearm_l": Vector3(46, 0, 0)}, true), SIT_DROP + Vector3(0, 0.006, 0))
+	_key(lean, COUNTER_POSE, 1.0, sitting, SIT_DROP)
 	clips.append(lean)
 
-	var laugh := _clip(&"laugh_small", 0.8)
+	var laugh := _clip(&"laugh_small", 1.0)
 	_key(laugh, COUNTER_POSE, 0.0, sitting, SIT_DROP)
-	for step: int in range(1, 4):
-		_key(laugh, COUNTER_POSE, 0.2 * float(step), sitting.merged({"spine_upper": Vector3(-6 if step % 2 == 1 else 2, 0, 0), "head": Vector3(-8 if step % 2 == 1 else 0, 0, 0)}, true), SIT_DROP + Vector3(0, 0.004 if step % 2 == 1 else 0.0, 0))
-	_key(laugh, COUNTER_POSE, 0.8, sitting, SIT_DROP)
+	for step: int in range(1, 5):
+		var up := step % 2 == 1
+		_key(laugh, COUNTER_POSE, 0.2 * float(step), sitting.merged({
+			"spine_upper": Vector3(12 if up else -6, 0, 5 if up else -4),
+			"head": Vector3(16 if up else -4, 6 if up else -6, 6 if up else -6),
+			"upper_arm_r": Vector3(54 if up else 36, 0, 22 if up else 14), "forearm_r": Vector3(66 if up else 46, 0, 0),
+			"upper_arm_l": Vector3(54 if up else 36, 0, -22 if up else -14), "forearm_l": Vector3(66 if up else 46, 0, 0)}, true),
+			SIT_DROP + Vector3(0, 0.016 if up else 0.0, 0))
+	_key(laugh, COUNTER_POSE, 1.0, sitting, SIT_DROP)
 	clips.append(laugh)
 	return clips
 

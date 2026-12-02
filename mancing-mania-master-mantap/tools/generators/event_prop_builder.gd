@@ -38,6 +38,13 @@ const DUCKLING := "prop_event_duckling"
 const CAT := "prop_event_cat"
 const COLLECTOR := "prop_event_collector"
 const NMAX := "prop_event_nmax"
+const BOAT := "prop_event_boat"
+const DOLPHIN := "prop_event_dolphin"
+const CRAB := "prop_event_crab"
+const FIN := "prop_event_fin"
+const JELLYFISH := "prop_event_jellyfish"
+const BUOY := "prop_event_buoy"
+const SPEEDBOAT := "prop_event_speedboat"
 
 const DARK := Color("4a3c33")
 const CREAM := Color("f6e7c8")
@@ -66,6 +73,13 @@ func build(manifest: RefCounted) -> PackedStringArray:
 		CAT: _build_cat,
 		COLLECTOR: _build_collector,
 		NMAX: _build_nmax,
+		BOAT: _build_boat,
+		DOLPHIN: _build_dolphin,
+		CRAB: _build_crab,
+		FIN: _build_fin,
+		JELLYFISH: _build_jellyfish,
+		BUOY: _build_buoy,
+		SPEEDBOAT: _build_speedboat,
 	}
 	for prop_id: String in props:
 		var root: Node3D = props[prop_id].call()
@@ -554,4 +568,326 @@ func _build_nmax() -> Node3D:
 
 	root.add_child(Kit.bake("Mesh", builder))
 	root.add_child(Kit.furniture_shadow(Vector2(0.92, 0.38)))
+	return root
+
+
+# --- Dermaga Mawar ocean & pier props -----------------------------------------
+
+## A colourful wooden Indonesian coastal fishing boat (perahu) facing +X with
+## waterline at y = 0, a small blue sun canopy, coiled net and a waving
+## fisherman in a conical straw hat (WaveArm pivots at his shoulder).
+func _build_boat() -> Node3D:
+	var root := Node3D.new()
+	var boat := SoftMesh.new()
+	var hull_wood := Color("c8935c")
+	var hull_dark := Color("8b5e38")
+	var stripe_blue := Color("4382b8")
+	var stripe_cream := CREAM
+	var canopy_blue := Color("3b73a8")
+
+	# Curved hull + bow/stern prow tips + colourful coastal stripe.
+	boat.color = hull_wood
+	boat.sphere(Vector3(0.0, 0.08, 0.0), Vector3(0.76, 0.15, 0.28), 16, 6)
+	boat.cone(Vector3(0.55, 0.15, 0.0), Vector3(0.92, 0.30, 0.0), 0.075, 8)
+	boat.cone(Vector3(-0.56, 0.14, 0.0), Vector3(-0.84, 0.24, 0.0), 0.07, 8)
+	boat.color = stripe_blue
+	boat.sphere(Vector3(0.0, 0.145, 0.0), Vector3(0.73, 0.052, 0.288), 16, 4)
+	boat.color = stripe_cream
+	boat.sphere(Vector3(0.0, 0.18, 0.0), Vector3(0.70, 0.022, 0.285), 14, 4)
+
+	# Inner deck planks, cross thwarts, fishing net bundle and outboard tiller.
+	boat.color = hull_dark
+	boat.rounded_slab(Vector3(1.16, 0.035, 0.42), Vector3(0.0, 0.175, 0.0), 0.014)
+	boat.color = hull_wood.lightened(0.08)
+	for x: float in [-0.26, 0.22]:
+		boat.rounded_slab(Vector3(0.11, 0.035, 0.46), Vector3(x, 0.22, 0.0), 0.012)
+	boat.color = Color("5a7d6c")
+	boat.sphere(Vector3(0.36, 0.26, 0.06), Vector3(0.12, 0.07, 0.12), 10, 4)
+	boat.color = DARK
+	boat.rounded_slab(Vector3(0.12, 0.16, 0.09), Vector3(-0.74, 0.18, 0.0), 0.025)
+	boat.capsule(Vector3(-0.72, 0.22, 0.0), Vector3(-0.46, 0.28, 0.05), 0.014, -1.0, 6, 2)
+
+	# Bamboo sun-canopy posts and tarp roof over the rear bench (clears straw hat).
+	boat.color = Style.PINE
+	for x: float in [-0.46, 0.02]:
+		for z: float in [-0.20, 0.20]:
+			boat.capsule(Vector3(x, 0.20, z), Vector3(x, 0.84, z), 0.014, -1.0, 6, 2)
+	boat.color = canopy_blue
+	boat.rounded_slab(Vector3(0.58, 0.04, 0.50), Vector3(-0.22, 0.86, 0.0), 0.016)
+	boat.color = FADED_RED
+	boat.capsule(Vector3(0.76, 0.24, 0.0), Vector3(0.76, 0.52, 0.0), 0.01, -1.0, 5, 2)
+	boat.rounded_slab(Vector3(0.14, 0.08, 0.012), Vector3(0.69, 0.47, 0.0), 0.005)
+
+	# Fisherman seated on the front-middle thwart in yellow shirt & conical straw hat.
+	var shirt := Color("e8b243")
+	boat.color = Color("475d78")
+	boat.sphere(Vector3(-0.18, 0.25, 0.0), Vector3(0.10, 0.055, 0.12), 8, 4)
+	boat.color = shirt
+	boat.capsule(Vector3(-0.18, 0.27, 0.0), Vector3(-0.16, 0.45, 0.0), 0.095, 0.085, 10, 3)
+	boat.capsule(Vector3(-0.16, 0.43, 0.09), Vector3(-0.36, 0.31, 0.08), 0.028, 0.024, 6, 2)
+	boat.color = SKIN_DARK
+	boat.sphere(Vector3(-0.38, 0.30, 0.08), Vector3.ONE * 0.028, 6, 3)
+	boat.sphere(Vector3(-0.14, 0.57, 0.0), Vector3(0.105, 0.10, 0.10), 10, 5)
+	boat.color = DARK
+	for z: float in [-0.035, 0.035]:
+		boat.sphere(Vector3(-0.045, 0.57, z), Vector3.ONE * 0.011, 6, 3)
+	# Wide conical woven straw hat (caping).
+	boat.color = Color("e3c57c")
+	boat.cone(Vector3(-0.14, 0.63, 0.0), Vector3(-0.14, 0.77, 0.0), 0.21, 12)
+	_part(root, "Boat", boat)
+
+	# Animated waving right arm (on -Z, facing the pier / camera side).
+	var arm := SoftMesh.new()
+	arm.color = shirt
+	arm.capsule(Vector3.ZERO, Vector3(0.02, 0.09, -0.04), 0.028, 0.025, 6, 2)
+	arm.color = SKIN_DARK
+	arm.capsule(Vector3(0.02, 0.09, -0.04), Vector3(0.04, 0.19, -0.06), 0.024, 0.022, 6, 2)
+	arm.sphere(Vector3(0.045, 0.21, -0.06), Vector3.ONE * 0.03, 6, 3)
+	_part(root, "WaveArm", arm, Vector3(-0.16, 0.43, -0.09))
+	return root
+
+
+## A chunky playful ocean dolphin facing +X, with curved dorsal fin, twin side
+## flippers and a separate Tail fluke that wags during leaps.
+func _build_dolphin() -> Node3D:
+	var root := Node3D.new()
+	var body := SoftMesh.new()
+	var blue := Color("568bb5")
+	var belly := Color("e6eff5")
+	var fin := Color("437299")
+
+	body.color = blue
+	body.sphere(Vector3(0.02, 0.02, 0.0), Vector3(0.28, 0.115, 0.105), 14, 6)
+	body.capsule(Vector3(-0.14, 0.01, 0.0), Vector3(-0.34, -0.01, 0.0), 0.09, 0.042, 10, 3)
+	# Rounded forehead melon + cute bottlenose snout.
+	body.sphere(Vector3(0.22, 0.035, 0.0), Vector3(0.10, 0.085, 0.08), 10, 5)
+	body.capsule(Vector3(0.27, 0.005, 0.0), Vector3(0.41, -0.01, 0.0), 0.042, 0.024, 8, 2)
+	# Cream-white belly.
+	body.color = belly
+	body.sphere(Vector3(0.06, -0.045, 0.0), Vector3(0.22, 0.062, 0.08), 12, 5)
+	# Eyes & soft blush cheeks.
+	body.color = DARK
+	for z: float in [-0.072, 0.072]:
+		body.sphere(Vector3(0.26, 0.045, z), Vector3.ONE * 0.015, 6, 3)
+	body.color = Style.BLUSH
+	for z: float in [-0.07, 0.07]:
+		body.sphere(Vector3(0.24, 0.015, z), Vector3(0.014, 0.01, 0.018), 6, 3)
+	# Curved dorsal fin + twin side flippers.
+	body.color = fin
+	body.puffy_outline(PackedVector2Array([
+		Vector2(-0.08, 0.09), Vector2(0.05, 0.10), Vector2(-0.02, 0.24), Vector2(-0.13, 0.21)
+	]), 0.018)
+	for side: float in [-1.0, 1.0]:
+		body.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(72.0 * side)) * Basis(Vector3.UP, deg_to_rad(-18.0 * side)), Vector3(0.08, -0.02, 0.085 * side))
+		body.puffy_outline(PackedVector2Array([
+			Vector2(0.05, 0.0), Vector2(0.02, 0.12), Vector2(-0.06, 0.15), Vector2(-0.07, 0.03)
+		]), 0.014)
+	body.transform = Transform3D.IDENTITY
+	_part(root, "Body", body)
+
+	var tail := SoftMesh.new()
+	tail.color = fin
+	tail.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(90.0)), Vector3.ZERO)
+	tail.puffy_outline(PackedVector2Array([
+		Vector2(0.02, 0.0), Vector2(-0.06, 0.15), Vector2(-0.13, 0.12),
+		Vector2(-0.07, 0.0), Vector2(-0.13, -0.12), Vector2(-0.06, -0.15)
+	]), 0.016)
+	_part(root, "Tail", tail, Vector3(-0.34, -0.01, 0.0))
+	return root
+
+
+## A plump crimson-orange pier crab facing +X: wide rounded shell, tall cute
+## eyestalks, animated scuttling legs (LegsL/LegsR) and two oversized snapping
+## pincers (ClawL/ClawR).
+func _build_crab() -> Node3D:
+	var root := Node3D.new()
+	var red := Color("dc5540")
+	var orange := Color("f08a5d")
+	var claw_tip := Color("f7e4c6")
+
+	var body := SoftMesh.new()
+	body.color = red
+	body.sphere(Vector3(0.0, 0.09, 0.0), Vector3(0.11, 0.068, 0.145), 14, 6)
+	body.color = orange
+	body.sphere(Vector3(0.01, 0.058, 0.0), Vector3(0.095, 0.042, 0.125), 10, 4)
+	# Tall playful eyestalks with cream eyes and dark pupils.
+	for z: float in [-0.048, 0.048]:
+		body.color = red
+		body.capsule(Vector3(0.07, 0.135, z), Vector3(0.085, 0.21, z * 1.1), 0.014, 0.012, 6, 2)
+		body.color = CREAM
+		body.sphere(Vector3(0.09, 0.22, z * 1.1), Vector3.ONE * 0.028, 8, 4)
+		body.color = DARK
+		body.sphere(Vector3(0.112, 0.222, z * 1.1), Vector3.ONE * 0.014, 6, 3)
+	_part(root, "Body", body)
+
+	# Side legs (left = -Z, right = +Z) so they wiggle as the crab scuttles.
+	for side: Array in [["LegsL", -1.0], ["LegsR", 1.0]]:
+		var legs := SoftMesh.new()
+		legs.color = orange
+		var s: float = float(side[1])
+		for x: float in [-0.055, 0.0, 0.05]:
+			legs.capsule(Vector3(x, 0.0, 0.0), Vector3(x - 0.01, 0.02, 0.075 * s), 0.015, 0.013, 6, 2)
+			legs.capsule(Vector3(x - 0.01, 0.02, 0.075 * s), Vector3(x - 0.015, -0.065, 0.105 * s), 0.013, 0.009, 6, 2)
+		_part(root, side[0], legs, Vector3(0.0, 0.07, 0.12 * s))
+
+	# Two oversized snapping pincers raised at the front shoulders.
+	for side: Array in [["ClawL", -1.0], ["ClawR", 1.0]]:
+		var claw := SoftMesh.new()
+		var s: float = float(side[1])
+		claw.color = orange
+		claw.capsule(Vector3.ZERO, Vector3(0.09, 0.04, 0.04 * s), 0.02, 0.024, 6, 2)
+		claw.color = red
+		claw.sphere(Vector3(0.13, 0.07, 0.05 * s), Vector3(0.055, 0.048, 0.042), 10, 5)
+		# Upper & lower pincer jaws.
+		claw.cone(Vector3(0.155, 0.095, 0.045 * s), Vector3(0.225, 0.115, 0.015 * s), 0.022, 6)
+		claw.color = claw_tip
+		claw.cone(Vector3(0.155, 0.05, 0.05 * s), Vector3(0.215, 0.045, 0.02 * s), 0.018, 6)
+		_part(root, side[0], claw, Vector3(0.07, 0.09, 0.11 * s))
+
+	root.add_child(Kit.character_shadow(0.16))
+	return root
+
+
+## A menacing cartoon shark dorsal fin slicing above the waterline (y = 0)
+## along +X, with a foamy white wake collar around its base.
+func _build_fin() -> Node3D:
+	var root := Node3D.new()
+	var fin := SoftMesh.new()
+	fin.color = Color("465766")
+	fin.puffy_outline(PackedVector2Array([
+		Vector2(-0.22, -0.04), Vector2(0.20, -0.04), Vector2(0.08, 0.18),
+		Vector2(-0.08, 0.36), Vector2(-0.18, 0.34), Vector2(-0.14, 0.18), Vector2(-0.20, 0.12)
+	]), 0.036)
+	# Subtle lighter sheen strip along leading edge.
+	fin.color = Color("647a8c")
+	fin.capsule(Vector3(0.14, 0.02, 0.0), Vector3(-0.05, 0.32, 0.0), 0.02, 0.012, 6, 2)
+	_part(root, "Fin", fin)
+
+	var foam := SoftMesh.new()
+	foam.color = Color("eef7fa")
+	foam.sphere(Vector3(0.18, 0.01, 0.0), Vector3(0.08, 0.026, 0.09), 8, 4)
+	for side: float in [-1.0, 1.0]:
+		foam.capsule(Vector3(0.15, 0.008, 0.05 * side), Vector3(-0.34, 0.005, 0.16 * side), 0.024, 0.012, 6, 2)
+	_part(root, "Foam", foam)
+	return root
+
+
+## A translucent glowing ocean jellyfish with a pulsing Bell dome and dangling
+## Tentacles that sway in the sea current.
+func _build_jellyfish() -> Node3D:
+	var root := Node3D.new()
+	var bell := SoftMesh.new()
+	# Warm glowing inner core visible through the glassy bell.
+	bell.color = Color("ffbed2")
+	bell.sphere(Vector3(0.0, 0.035, 0.0), Vector3(0.085, 0.06, 0.085), 10, 5)
+	bell.color = DARK
+	for z: float in [-0.032, 0.032]:
+		bell.sphere(Vector3(0.075, 0.04, z), Vector3.ONE * 0.011, 6, 3)
+	bell.select_surface(MaterialBuilder.SURFACE_GLASS)
+	bell.color = Color("f49ac1")
+	bell.lathe(PackedVector2Array([
+		Vector2(0.0, 0.135), Vector2(0.08, 0.125), Vector2(0.14, 0.075),
+		Vector2(0.155, 0.01), Vector2(0.12, -0.01), Vector2(0.0, 0.01)
+	]), 16)
+	_part(root, "Bell", bell)
+
+	var tentacles := SoftMesh.new()
+	tentacles.color = Color("b6e7f2")
+	for index: int in 5:
+		var angle := TAU * float(index) / 5.0
+		var r := 0.065 if index > 0 else 0.0
+		var ox := cos(angle) * r
+		var oz := sin(angle) * r
+		tentacles.capsule(Vector3(ox, 0.0, oz), Vector3(ox * 1.15 - 0.02, -0.10, oz * 1.15), 0.013, 0.01, 5, 2)
+		tentacles.capsule(Vector3(ox * 1.15 - 0.02, -0.10, oz * 1.15), Vector3(ox * 0.9 + 0.02, -0.20, oz * 0.9), 0.01, 0.006, 5, 2)
+	_part(root, "Tentacles", tentacles, Vector3(0.0, 0.0, 0.0))
+	return root
+
+
+## A high-visibility red-and-white striped coastal sea buoy with a bright yellow
+## flag and a tied-on message capsule, floating with waterline at y = 0.
+func _build_buoy() -> Node3D:
+	var root := Node3D.new()
+	var body := SoftMesh.new()
+	var red := Color("e25444")
+	var white := Color("faf6ee")
+
+	# Fat striped floating buoy float.
+	body.color_rule = func(point: Vector3, _base: Color) -> Color:
+		return white if absf(point.y - 0.04) < 0.042 else red
+	body.color = red
+	body.sphere(Vector3(0.0, 0.04, 0.0), Vector3(0.13, 0.125, 0.13), 14, 6)
+	body.color_rule = Callable()
+	# Rope collar + waterproof brass-corked glass treasure capsule strapped on the side.
+	body.color = Style.CARAMEL.lightened(0.25)
+	body.torus(Vector3(0.0, 0.05, 0.0), Vector3.UP, 0.132, 0.015, 14, 5)
+	body.color = Style.PINE
+	body.capsule(Vector3(0.0, 0.15, 0.0), Vector3(0.0, 0.37, 0.0), 0.012, 0.01, 6, 2)
+	body.color = Style.BUTTER
+	body.puffy_outline(PackedVector2Array([
+		Vector2(0.01, 0.36), Vector2(0.19, 0.31), Vector2(0.01, 0.25)
+	]), 0.009)
+	# Small rolled note capsule tied on the front.
+	body.color = Style.FLOUR
+	body.cylinder(Vector3(0.12, 0.04, -0.05), Vector3(0.12, 0.04, 0.05), 0.022, -1.0, 8)
+	body.color = Color("d8a040")
+	body.cylinder(Vector3(0.12, 0.04, 0.05), Vector3(0.12, 0.04, 0.075), 0.025, -1.0, 8)
+	body.select_surface(MaterialBuilder.SURFACE_GLASS)
+	body.color = Color("a6e0dc")
+	body.capsule(Vector3(0.12, 0.04, -0.07), Vector3(0.12, 0.04, 0.06), 0.036, -1.0, 10, 2)
+	_part(root, "Buoy", body)
+	return root
+
+
+## CepatCash collector's pearl-white sporty speedboat facing +X (sea counterpart
+## to his white NMAX): bright green racing stripe, smoked wraparound windshield,
+## padded cockpit seat (collector mounts at Vector3(-0.08, 0.25, 0.0)) and black
+## outboard motor with frothy wake.
+func _build_speedboat() -> Node3D:
+	var root := Node3D.new()
+	var boat := SoftMesh.new()
+	var white := Color("f7f5f0")
+	var green := Color("3d9b4a")
+	var dark := Color("2e343b")
+	var visor := Color("1f252b")
+	var silver := Color("bfc5cc")
+
+	# Sleek white speedboat hull + tapered nose + green CepatCash flank stripe.
+	boat.color = white
+	boat.sphere(Vector3(0.02, 0.08, 0.0), Vector3(0.74, 0.14, 0.30), 16, 6)
+	boat.cone(Vector3(0.45, 0.12, 0.0), Vector3(0.92, 0.18, 0.0), 0.14, 10)
+	boat.rounded_slab(Vector3(0.84, 0.13, 0.50), Vector3(-0.22, 0.16, 0.0), 0.055)
+	boat.color = green
+	for z: float in [-0.265, 0.265]:
+		boat.capsule(Vector3(0.76, 0.16, z * 0.42), Vector3(0.18, 0.17, z), 0.024, 0.03, 6, 2)
+		boat.capsule(Vector3(0.18, 0.17, z), Vector3(-0.62, 0.17, z * 0.96), 0.03, 0.026, 6, 2)
+
+	# Dark cockpit floor, padded seat & steering wheel pod.
+	boat.color = dark
+	boat.rounded_slab(Vector3(0.56, 0.04, 0.38), Vector3(-0.08, 0.18, 0.0), 0.015)
+	boat.rounded_slab(Vector3(0.24, 0.075, 0.36), Vector3(-0.14, 0.22, 0.0), 0.025)
+	boat.rounded_slab(Vector3(0.08, 0.16, 0.36), Vector3(-0.27, 0.29, 0.0), 0.025)
+	boat.rounded_slab(Vector3(0.16, 0.12, 0.34), Vector3(0.20, 0.26, 0.0), 0.03)
+	boat.torus(Vector3(0.10, 0.31, 0.08), Vector3(0.85, 0.5, 0.0).normalized(), 0.055, 0.012, 12, 5)
+
+	# Swept-back dark smoked wraparound windshield.
+	boat.color = visor
+	boat.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(32.0)), Vector3(0.26, 0.36, 0.0))
+	boat.rounded_slab(Vector3(0.025, 0.17, 0.42), Vector3.ZERO, 0.012)
+	boat.transform = Transform3D.IDENTITY
+
+	# Chrome bow rail and chunky black outboard motor at the stern.
+	boat.select_surface(MaterialBuilder.SURFACE_METAL)
+	boat.color = silver
+	for z: float in [-0.14, 0.14]:
+		boat.capsule(Vector3(0.32, 0.25, z * 1.45), Vector3(0.76, 0.23, z * 0.4), 0.011, -1.0, 5, 2)
+	boat.select_surface(MaterialBuilder.SURFACE_SOLID)
+	boat.color = dark
+	boat.rounded_slab(Vector3(0.18, 0.24, 0.14), Vector3(-0.72, 0.24, 0.0), 0.035)
+	boat.color = green
+	boat.rounded_slab(Vector3(0.19, 0.04, 0.15), Vector3(-0.72, 0.28, 0.0), 0.01)
+	boat.color = Color("eef7fa")
+	boat.sphere(Vector3(-0.84, 0.03, 0.0), Vector3(0.11, 0.045, 0.12), 8, 4)
+
+	_part(root, "Speedboat", boat)
 	return root

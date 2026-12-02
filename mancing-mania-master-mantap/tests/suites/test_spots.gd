@@ -230,6 +230,29 @@ func test_travel_overlay_lists_every_spot() -> bool:
 	GameState.record_encounter(&"baung_satpam")
 	GameState.record_fish_win(&"baung_satpam", 2.0, &"silat")
 	check_eq(TravelOverlay.fish_count_text(&"kenanga"), TextDb.tf(&"travel.fish_count", {"count": 1, "total": 5}), "a beaten fish counts")
+
+	# On a narrow portrait phone in Indonesian, every spot card gives full width
+	# to its title and description instead of squeezing them beside BERANGKAT.
+	var original_size := tree.root.size
+	var original_lang := TextDb.get_language()
+	tree.root.size = Vector2i(540, 960)
+	TextDb.set_language(TextDb.INDONESIAN)
+	GameState.debug_unlock_all_locations()
+	overlay.hide_overlay()
+	overlay.open()
+	await wait_frames(4)
+	for location_id: StringName in ContentIds.LOCATION_IDS:
+		var card := overlay.find_child(String(location_id), true, false) as Control
+		if not check(card != null, "%s card exists" % location_id):
+			continue
+		var title := card.find_child("SpotName", true, false) as Label
+		var status := card.find_child("StatusLabel", true, false) as Label
+		if check(title != null, "%s has SpotName label" % location_id):
+			check_eq(title.get_line_count(), 1, "%s title stays on one clean line (no mid-word wrap)" % location_id)
+		if check(status != null, "%s has StatusLabel" % location_id):
+			check(status.size.x >= 260.0, "%s description gets full card width (%.1f px)" % [location_id, status.size.x])
+	TextDb.set_language(original_lang)
+	tree.root.size = original_size
 	overlay.hide_overlay()
 	overlay.queue_free()
 	await wait_frames(1)
@@ -443,4 +466,70 @@ func test_duel_rules() -> bool:
 		pinang.advance(TICK * 6.0)
 	check(slips.has(PinangController.SLIP_GREASE), "tapping too fast greases the pole")
 	pinang.free()
+	return true
+
+
+func test_spot_duel_cinematic_animations_and_reduced_motion() -> bool:
+	var duels: Array[Dictionary] = [
+		{"id": &"silat", "fish": &"baung_satpam", "trigger": func(w: Node, h: Node) -> void:
+			(w as SilatWorld).show_move(SilatController.UP)
+			(w as SilatWorld).show_answer(SilatController.RIGHT, true)
+			(w as SilatWorld).show_round(SilatController.OUTCOME_COUNTER)
+			(h as SpotDuelHud).show_callout("JEDERR!!", "DRAGON PALM!!", UiTokens.SUN_500)
+			(h as SpotDuelHud).pulse_drama(0.9, UiTokens.SUN_500)},
+		{"id": &"tambang", "fish": &"patin_stempel", "trigger": func(w: Node, h: Node) -> void:
+			(w as TambangWorld).set_rope(0.75)
+			(w as TambangWorld).show_pull(true)
+			(w as TambangWorld).show_slip()
+			(h as SpotDuelHud).show_callout("BETOT MANG!!", "MEGA YANK!!", UiTokens.SUN_500)
+			(h as SpotDuelHud).pulse_drama(0.85, UiTokens.SUN_500)},
+		{"id": &"gasing", "fish": &"buntal_pemarah", "trigger": func(w: Node, h: Node) -> void:
+			(w as GasingWorld).show_throw(90.0, 85.0, 100.0)
+			(w as GasingWorld).set_ring(0.1, true)
+			(w as GasingWorld).show_clash(GasingController.HIT_PERFECT)
+			(h as SpotDuelHud).show_callout("KLOTAK DUAR!!", "SUPER CLASH!!", UiTokens.SUN_500)
+			(h as SpotDuelHud).pulse_drama(0.9, UiTokens.SUN_500)},
+		{"id": &"pinang", "fish": &"tongkol_ojol", "trigger": func(w: Node, h: Node) -> void:
+			(w as PinangWorld).set_heights(0.85, 0.72)
+			(w as PinangWorld).show_climb()
+			(w as PinangWorld).show_slip()
+			(h as SpotDuelHud).show_callout("LICIN WOI!!", "SO GREASY!!", UiTokens.SUN_500)
+			(h as SpotDuelHud).pulse_drama(0.8, UiTokens.SUN_500)},
+	]
+	for spec: Dictionary in duels:
+		GameState.set_setting(&"reduced_motion", false)
+		GameState.current_fish = spec["fish"]
+		var scene: Node = (load(SceneRouter.SCENE_PATHS[spec["id"]]) as PackedScene).instantiate()
+		tree.root.add_child(scene)
+		await wait_frames(3)
+		var world := scene.get_node("World") as SpotDuelWorld
+		var hud := scene.get_node("Canvas") as SpotDuelHud
+		var camera := world.get_node("DuelCamera") as DioramaCamera
+		camera.reset_cinematic_pose()
+		var base_width := camera.get_frame_width()
+		var base_xform := camera.global_transform
+
+		(spec["trigger"] as Callable).call(world, hud)
+		for _step: int in 6:
+			world._process(0.05)
+			hud._process(0.05)
+		check_near(camera.get_frame_width(), base_width, 0.001, "%s keeps fixed camera zoom during action (%.2f == %.2f)" % [spec["id"], camera.get_frame_width(), base_width])
+		check(camera.global_transform.origin.distance_to(base_xform.origin) < 0.001, "%s never shakes or shifts camera position" % spec["id"])
+		check(camera.global_transform.basis.is_equal_approx(base_xform.basis), "%s never tilts or rotates camera angle" % spec["id"])
+		var callout := hud.find_child("ComicCallout", true, false) as Label
+		var lines := hud.find_child("SpeedLines", true, false) as Control
+		check(callout != null and callout.visible, "%s shows slapstick comic callout" % spec["id"])
+		check(lines != null and lines.visible, "%s renders radial manga speed-lines" % spec["id"])
+
+		# Reduced Motion still disables speed-lines cleanly while camera stays fixed.
+		GameState.set_setting(&"reduced_motion", true)
+		for _step: int in 6:
+			world._process(0.05)
+			hud._process(0.05)
+		check_near(camera.get_frame_width(), base_width, 0.001, "%s keeps fixed framing with Reduced Motion" % spec["id"])
+		check(not lines.visible, "%s hides speed-lines with Reduced Motion" % spec["id"])
+
+		scene.queue_free()
+		await wait_frames(2)
+	GameState.set_setting(&"reduced_motion", false)
 	return true

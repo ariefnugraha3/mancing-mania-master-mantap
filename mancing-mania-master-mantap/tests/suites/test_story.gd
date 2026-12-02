@@ -319,6 +319,7 @@ func test_lines_wait_for_the_player_and_advance_on_tap() -> bool:
 	return true
 
 
+
 ## A tap on the speech card itself, its TAP TO CONTINUE prompt included, moves
 ## the story on like a tap anywhere else; the card used to swallow it.
 func test_a_tap_on_the_story_card_moves_the_story_on() -> bool:
@@ -363,6 +364,7 @@ func test_a_tap_on_the_story_card_moves_the_story_on() -> bool:
 	return true
 
 
+
 ## The prologue's title shot on the lake road: Darto alone at the lake.
 ## Rini stays home (she was once re-spawned there, on top of Darto).
 func test_prologue_title_shot_leaves_rini_at_home() -> bool:
@@ -387,6 +389,7 @@ func test_prologue_title_shot_leaves_rini_at_home() -> bool:
 	scene.queue_free()
 	await wait_frames(2)
 	return true
+
 
 
 ## The story phone is a chat app (GDD 168.3): the prologue opens the CepatCash
@@ -581,6 +584,7 @@ func test_paying_the_debt_runs_the_ending_into_the_postgame() -> bool:
 	var story_ui := tree.current_scene.get_node("StoryCanvas/StoryUI") as StoryUi
 	if check(await wait_until(story_ui.is_unlock_visible, 5.0), "the unlock card shows"):
 		await wait_frames(2)
+		check(story_ui.get_fade_alpha() <= 0.05, "FadeLayer is transparent so the post-game unlock card is visible")
 		var card := (story_ui.get_node("UnlockPanel") as Control).get_global_rect()
 		var screen := tree.root.get_visible_rect().size
 		check_near(card.get_center().x, screen.x * 0.5, 0.5, "the unlock card is centred across the screen")
@@ -591,6 +595,7 @@ func test_paying_the_debt_runs_the_ending_into_the_postgame() -> bool:
 
 	check(bool(GameState.get_story_value(&"ending_completed")), "the ending is recorded")
 	check(bool(GameState.get_story_value(&"postgame_unlocked")), "the post-game is open")
+	check(bool(GameState.get_story_value(&"fish_book_unlocked")), "Fish Book stays unlocked even if 600k milestone was superseded")
 	check_eq(GameState.get_story_value(&"chapter"), "postgame", "the story is in its post-game")
 	for event_id: StringName in [&"story_debt_paid", &"story_final_family", &"story_postgame_unlock"]:
 		check(StoryDirector.is_event_seen(event_id), "%s is seen" % event_id)
@@ -623,3 +628,105 @@ func test_story_text_aliases_resolve_to_the_line() -> bool:
 	check(checked > 50, "every story line was checked")
 	check_eq(TextDb.t(&"story.story_debt_300k.02"), TextDb.t(&"story.story_debt_300k.01"), "an alias shows the line it names")
 	return true
+
+
+func test_ending_cutscene_animates_every_character_and_never_freezes() -> bool:
+	var timeline := StoryTimelines.get_timeline(&"story_final_family")
+	var clips_by_actor: Dictionary = {}
+	for step: Dictionary in timeline.get("steps", []):
+		if step.has("clip"):
+			var who := str(step["clip"])
+			if not clips_by_actor.has(who):
+				clips_by_actor[who] = {}
+			clips_by_actor[who][str(step["name"])] = true
+	for person: String in ["darto", "rini", "nisa"]:
+		check(clips_by_actor.has(person) and (clips_by_actor[person] as Dictionary).size() >= 3,
+			"%s performs multiple expressive clips in the ending cutscene (%s)" % [person, clips_by_actor.get(person, {})])
+
+	var scene: Node = (load(STORY_SCENE) as PackedScene).instantiate()
+	var controller := scene.get_node("StoryController") as StoryController
+	var ui := scene.get_node("StoryCanvas/StoryUI") as StoryUi
+	scene.set_script(null)
+	tree.root.add_child(scene)
+	controller.setup(scene.get_node("StageRoot"), ui)
+	controller.play(&"story_final_family")
+	await wait_frames(5)
+
+	# One-shot clip auto-queues idle so no character freezes after finishing a gesture.
+	controller._play_clip("darto", &"sit_sigh")
+	var darto_player := controller.get_actor("darto").get_node("AnimationPlayer") as AnimationPlayer
+	check_eq(StringName(darto_player.current_animation), &"sit_sigh", "Darto plays facepalm/sigh gesture")
+	check(darto_player.get_queue().has("sit_lake"), "Darto queues lively sit_lake idle after one-shot gesture")
+
+	controller._play_clip("nisa", &"sit_cheer")
+	var nisa_player := controller.get_actor("nisa").get_node("AnimationPlayer") as AnimationPlayer
+	check_eq(StringName(nisa_player.current_animation), &"sit_cheer", "Nisa plays excited cheer clip")
+	check(nisa_player.get_queue().has("sit_lake"), "Nisa queues lively sit_lake idle after cheer")
+
+	controller._play_clip("rini", &"sit_point")
+	var rini_player := controller.get_actor("rini").get_node("AnimationPlayer") as AnimationPlayer
+	check_eq(StringName(rini_player.current_animation), &"sit_point", "Rini plays teasing point clip")
+	check(rini_player.get_queue().has("sit_lake"), "Rini queues lively sit_lake idle after point")
+
+	controller.skip()
+	await wait_frames(3)
+	scene.queue_free()
+	await wait_frames(2)
+	return true
+
+
+## Finishing the ending transitions visibly through both Free Fishing Mode cards
+## into debt-free fishing and Market selling (even if entered with leftover debt
+## from Debug Mode): no blank FadeLayer curtain, no debt chip, no collector fees,
+## no Pay Debt prompt, and Debt Ledger becomes optional Family Savings.
+func test_postgame_free_mode_starts_visibly_and_has_no_debt_obligations() -> bool:
+	StoryDirector.complete_event(&"story_prologue_zero", true)
+	StoryDirector.play_event(&"story_postgame_unlock")
+	if not check(await _wait_for_scene(&"story"), "postgame unlock scene opens"):
+		return true
+	var story_ui := tree.current_scene.get_node("StoryCanvas/StoryUI") as StoryUi
+	if not check(await wait_until(story_ui.is_unlock_visible, 5.0), "first Free Fishing card appears"):
+		return true
+	await wait_frames(2)
+	check(story_ui.get_fade_alpha() <= 0.05, "FadeLayer does not obscure first unlock card")
+	# Advance Card 1 -> Card 2 ("BACK TO THE LAKE") -> Fishing.
+	story_ui.advanced.emit()
+	await wait_frames(3)
+	check(story_ui.is_unlock_visible(), "second Free Fishing card appears")
+	check(story_ui.get_fade_alpha() <= 0.05, "FadeLayer does not obscure second unlock card")
+	story_ui.advanced.emit()
+	if not check(await _wait_for_scene(&"fishing"), "finishing unlock cards enters Free Fishing Mode at the lake"):
+		return true
+
+	check(GameState.is_postgame(), "postgame mode is active")
+	check_eq(GameState.get_debt_remaining(), 0, "no remaining debt obligations in Free Fishing Mode")
+	check(bool(GameState.get_story_value(&"fish_book_unlocked")), "Fish Book is unlocked in Free Fishing Mode")
+	var fishing_hud := tree.current_scene.get_node("FishingCanvas") as FishingHud
+	check(not fishing_hud.get_debt_widget().visible, "debt chip is hidden in Free Fishing Mode")
+	CePatCash.reset()
+	CePatCash.poll(0.0)
+	check(CePatCash.poll(CePatCash.MAX_INTERVAL_SEC * 3.0).is_empty(), "CepatCash stays completely silent in Free Fishing Mode")
+
+	# Sell repeatedly at the Market with zero collector fee or debt prompts.
+	SceneRouter.goto_market()
+	if not check(await _wait_for_scene(&"market"), "open Warung Bu Yati in Free Fishing Mode"):
+		return true
+	var market := tree.current_scene
+	var market_ctrl := market.get_node("MarketController") as MarketController
+	var market_hud := market.get_node("MarketCanvas") as MarketHud
+	var receipt := market.get_node("ReceiptOverlay") as ReceiptOverlay
+	market_ctrl.transaction_lock_enabled = false
+	(market.get_node("DialogueBox") as DialogueBox).skip()
+	for i: int in 4:
+		GameState.add_bucket_item(&"catfish_bruiser", 1)
+		var sale := market_ctrl.sell_all()
+		check_eq(int(sale["collector_fee"]), 0, "sale %d charges zero collector fee" % (i + 1))
+		check_eq(int(sale["unpaid_sales"]), 0, "sale %d tracks zero unpaid sales" % (i + 1))
+		check(not receipt.get_pay_debt_button().visible, "receipt %d hides Pay Debt button" % (i + 1))
+		receipt.hide_overlay()
+	check(not GameState.is_debt_overdue() and not GameState.is_debt_fee_active(), "never overdue in Free Fishing Mode")
+	check(MarketDebtPanel.is_savings_mode(), "Debt tab operates in optional Family Savings mode")
+	check_eq(market_hud.get_tab_button(MarketHud.TAB_DEBT).text, TextDb.t(&"market.tab.savings"), "Debt tab label reads Savings")
+	check(not GameState.is_upgrade_locked_by_debt(&"rod"), "upgrades have no debt lock in Free Fishing Mode")
+	return true
+

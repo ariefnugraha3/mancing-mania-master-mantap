@@ -184,6 +184,8 @@ func complete_event(event_id: StringName, skipped: bool) -> void:
 	var event := get_event(event_id)
 	if event != null:
 		for obsolete: StringName in event.supersedes:
+			if UNLOCKS.has(obsolete):
+				GameState.set_story_value(UNLOCKS[obsolete], true)
 			if not is_event_seen(obsolete):
 				mark_event_seen(obsolete)
 	GameLog.info(&"STORY", "event completed", {"event": event_id, "skipped": skipped})

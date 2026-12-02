@@ -127,6 +127,7 @@ func set_tide(shown: bool, high: bool) -> void:
 	# The arrow says which way the water is, so the chip reads without colour.
 	var icon := _tide_widget.find_child("Badge", true, false).get_child(0) as UiIcon
 	icon.icon_id = IconPainter.ARROW_UP if high else IconPainter.ARROW_DOWN
+	_layout.call_deferred()
 
 
 func get_map_widget() -> GameButton:
@@ -146,7 +147,7 @@ func set_cash(cash: int) -> void:
 func set_debt(_paid: int, remaining: int) -> void:
 	if _debt_widget == null:
 		return
-	var active := remaining > 0
+	var active := remaining > 0 and not GameState.is_postgame()
 	_debt_widget.visible = active
 	if active:
 		var overdue := GameState.is_debt_overdue()
@@ -227,6 +228,7 @@ func set_market_available(available: bool) -> void:
 
 
 func set_state(state: StringName) -> void:
+	var reeling_changed := (state == FishingController.STATE_REELING) != (_state == FishingController.STATE_REELING)
 	_state = state
 	if state != FishingController.STATE_IDLE and _info_popover != null:
 		_info_popover.hide_info()
@@ -238,6 +240,8 @@ func set_state(state: StringName) -> void:
 	if state != FishingController.STATE_LANDED and state != FishingController.STATE_ESCAPED:
 		_banner_left = 0.0
 	_hint_left = 0.0
+	if reeling_changed and _has_action_home:
+		_layout_prompt()
 	_refresh_prompt()
 	_refresh_buttons()
 
@@ -519,14 +523,14 @@ func _show(title: String, subtitle: String, accent: bool) -> void:
 	_sub_label.visible = subtitle != ""
 
 
-func _fit_prompt() -> void:
+func _fit_prompt(max_width: float = -1.0) -> void:
 	if _prompt_label == null or _safe_root == null:
 		return
-	var width := minf(_safe_root.size.x, 560.0)
+	var width := max_width if max_width > 0.0 else (_prompt.size.x if _prompt != null and _prompt.size.x > 0.0 else minf(_safe_root.size.x, 560.0))
 	if width <= 0.0:
 		_prompt_label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(_prompt_base_size))
 		return
-	UiSkin.fit_wrapped(_prompt_label, maxf(width - float(UiTokens.SPACE_24), 1.0), _prompt_base_size, 18, 2)
+	UiSkin.fit_wrapped(_prompt_label, maxf(width - float(UiTokens.SPACE_24), 1.0), _prompt_base_size, 16, 3)
 
 
 func _by_device(keyboard_key: StringName, touch_key: StringName) -> StringName:
@@ -715,24 +719,74 @@ func _layout() -> void:
 	_has_action_home = true
 	_action_button.pivot_offset = _action_button.size * 0.5
 
-	# Prompt: a centred column under the top bar.
+	# Reel read-out: right edge, centred in the space above the thumb row.
+	# Only clear chips that actually reach the reel's right-hand column (plus
+	# Pause), so left-stacked chips (debt, map, tide at Muara Anggrek) never
+	# push the reel track down into the thumb row.
+	var target_track := TRACK_HEIGHT_TABLET if tablet else TRACK_HEIGHT_PHONE
+	_reel_hud.set_track_height(target_track)
+	var reel_width := _reel_hud.custom_minimum_size.x
+	var reel_left := area.x - reel_width - 20.0
+	var right_obstacle := maxf(_pause_button.position.y + _pause_button.size.y, _top_bar_bottom_at_x(reel_left, chips_width))
+	var free_top := right_obstacle + UiTokens.SPACE_16
+	var free_bottom := row.position.y - UiTokens.SPACE_16
+	var max_track := maxf(free_bottom - free_top - 92.0, 140.0)
+	if max_track < target_track:
+		_reel_hud.set_track_height(max_track)
+	var reel_size := _reel_hud.custom_minimum_size
+	var reel_y := clampf((free_top + free_bottom - reel_size.y) * 0.5, free_top, maxf(free_top, free_bottom - reel_size.y))
+	_place_event_card(row.position.y)
+	_reel_hud.set_home(Vector2(area.x - reel_size.x, reel_y))
+
+	# Prompt: centred under the top bar, or tucked beside the reel bar while reeling.
+	_layout_prompt()
+	if _info_popover != null:
+		_info_popover.reposition()
+
+
+func _layout_prompt() -> void:
+	if _safe_root == null or _prompt == null:
+		return
+	var area := _safe_root.size
+	var row_top := area.y - THUMB_ROW_HEIGHT
 	var prompt_width := minf(area.x, 560.0)
-	_fit_prompt()
+	var prompt_x := (area.x - prompt_width) * 0.5
+	if _state == FishingController.STATE_REELING and _reel_hud != null:
+		var reel_left := area.x - _reel_hud.custom_minimum_size.x - 20.0
+		prompt_width = maxf(reel_left - float(UiTokens.SPACE_8), 120.0)
+		prompt_x = 0.0
+	_fit_prompt(prompt_width)
 	_prompt.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_prompt.position = Vector2((area.x - prompt_width) * 0.5, _top_bar.size.y + UiTokens.SPACE_16)
+	_prompt.position = Vector2(prompt_x, minf(_top_bar.size.y + UiTokens.SPACE_16, maxf(0.0, row_top - 140.0)))
 	_prompt.size = Vector2(prompt_width, 180.0)
 	_prompt_home = _prompt.position
 	_prompt.pivot_offset = _prompt.size * 0.5
 
-	# Reel read-out: right edge, centred in the space above the thumb row.
-	_reel_hud.set_track_height(TRACK_HEIGHT_TABLET if tablet else TRACK_HEIGHT_PHONE)
-	var reel_size := _reel_hud.custom_minimum_size
-	var free_top := _top_bar.size.y + UiTokens.SPACE_16
-	var free_bottom := row.position.y - UiTokens.SPACE_16
-	_place_event_card(row.position.y)
-	_reel_hud.set_home(Vector2(area.x - reel_size.x, maxf(free_top, (free_top + free_bottom - reel_size.y) * 0.5)))
-	if _info_popover != null:
-		_info_popover.reposition()
+
+## Lowest bottom Y among visible top-bar chips whose right edge reaches `min_x`.
+## Computes flow synchronously from children's minimum sizes so layout is exact
+## even before HFlowContainer finishes its deferred child sort.
+func _top_bar_bottom_at_x(min_x: float, max_width: float) -> float:
+	var h_sep := float(UiTokens.SPACE_8)
+	var v_sep := float(UiTokens.SPACE_8)
+	var x := 0.0
+	var y := 0.0
+	var row_height := 0.0
+	var bottom := 0.0
+	for child: Node in _top_bar.get_children():
+		var ctrl := child as Control
+		if ctrl == null or not ctrl.visible:
+			continue
+		var sz := ctrl.get_combined_minimum_size()
+		if x > 0.0 and x + sz.x > max_width:
+			x = 0.0
+			y += row_height + v_sep
+			row_height = 0.0
+		row_height = maxf(row_height, sz.y)
+		if x + sz.x > min_x:
+			bottom = maxf(bottom, y + sz.y)
+		x += sz.x + h_sep
+	return bottom
 
 
 func _on_cash_chip_input(event: InputEvent) -> void:

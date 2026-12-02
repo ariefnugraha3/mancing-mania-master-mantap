@@ -32,6 +32,13 @@ const SCALE_KITE := 1.6
 const SCALE_CHILD := 1.25
 const SCALE_DUCK := 2.2
 const SCALE_CAT := 2.0
+const SCALE_BOAT := 1.08
+const SCALE_DOLPHIN := 1.75
+const SCALE_CRAB := 1.60
+const SCALE_FIN := 1.65
+const SCALE_JELLYFISH := 1.85
+const SCALE_BUOY := 1.95
+const SCALE_SPEEDBOAT := 1.08
 const RAIN_RIPPLES := 10
 
 var _world: FishingWorld
@@ -78,6 +85,7 @@ func interrupt() -> void:
 func clear() -> void:
 	for actor: Dictionary in _actors.duplicate():
 		_end(actor)
+	_reset_rain()
 
 
 # --- Places ------------------------------------------------------------------
@@ -298,6 +306,7 @@ func collect(item: Node3D) -> void:
 
 ## A light drizzle: rain over the water and rings on it, for `seconds`.
 func drizzle(seconds: float) -> float:
+	_reset_rain()
 	_rain.global_position = place(0.0, 2.6, 4.5)
 	_rain.emitting = true
 	AudioManager.play_sfx(&"event_rain")
@@ -562,6 +571,449 @@ func cat(on_pier: bool) -> float:
 			face_along(animal, start - sniff))
 
 
+# --- Dermaga Mawar ocean & pier happenings -----------------------------------
+
+const PIER_BOAT_SEC := 10.5
+const PIER_DOLPHIN_SEC := 5.8
+const PIER_CRAB_SEC := 7.4
+const PIER_GULL_SEC := 7.2
+const PIER_SHARK_FIN_SEC := 9.2
+const PIER_JELLYFISH_SEC := 9.0
+
+
+## A colourful wooden Indonesian fishing boat (perahu) cruises across the open
+## sea in front of the pier while the fisherman waves and calls out.
+func pier_boat() -> float:
+	var boat := _prop("prop_event_boat")
+	boat.scale = Vector3.ONE * SCALE_BOAT
+	var wave_arm := boat.get_node_or_null("WaveArm") as Node3D
+	var side := 1.0 if _random.randf() < 0.5 else -1.0
+	var depth := _random.randf_range(1.90, 2.08)
+	var from := place(5.2 * side, depth, -0.02)
+	var to := place(-5.2 * side, depth + 0.15, -0.02)
+	var travel := (to - from).normalized()
+	var yaw := atan2(-travel.z, travel.x)
+	return _add(FishingEvents.PIER_BOAT, [boat], PIER_BOAT_SEC, func(actor: Dictionary, delta: float) -> void:
+		var t := float(actor["t"])
+		var frac := clampf(t / PIER_BOAT_SEC, 0.0, 1.0)
+		boat.position = from.lerp(to, frac) + Vector3(0.0, sin(t * 3.2) * 0.028, 0.0)
+		boat.rotation = Vector3(sin(t * 2.5) * 0.055, yaw, sin(t * 3.2 + 0.7) * 0.045)
+		if wave_arm != null:
+			wave_arm.rotation.z = sin(t * 9.5) * 0.42 if (t > 1.8 and t < 8.4) else 0.0
+		actor["wake_left"] = float(actor.get("wake_left", 0.0)) - delta
+		if float(actor["wake_left"]) <= 0.0:
+			actor["wake_left"] = 0.48
+			_spawn_ripple(boat.position - travel * 0.75)
+		if not actor.has("horn") and t > 2.0:
+			actor["horn"] = true
+			AudioManager.play_sfx(&"event_horn", -2.0))
+
+
+## Two playful ocean dolphins leap in tandem arcs across the deep sea with
+## double splashes and ripples.
+func pier_dolphin() -> float:
+	var side := 1.0 if _random.randf() < 0.5 else -1.0
+	var dir := DioramaStyle.screen_right() * -side
+	var yaw := atan2(-dir.z, dir.x)
+	var dolphins: Array[Node3D] = []
+	var tails: Array[Node3D] = []
+	var scales: Array[float] = [SCALE_DOLPHIN, SCALE_DOLPHIN * 0.84]
+	var depths: Array[float] = [_random.randf_range(3.5, 3.9), _random.randf_range(4.1, 4.5)]
+	var lags: Array[float] = [0.0, 0.65]
+	for index: int in 2:
+		var dolphin := _prop("prop_event_dolphin")
+		dolphin.visible = false
+		dolphins.append(dolphin)
+		tails.append(dolphin.get_node_or_null("Tail") as Node3D)
+	return _add(FishingEvents.PIER_DOLPHIN, dolphins, PIER_DOLPHIN_SEC, func(actor: Dictionary, _delta: float) -> void:
+		var t := float(actor["t"])
+		for index: int in 2:
+			var dolphin := dolphins[index]
+			var local_t := t - lags[index]
+			var s := scales[index]
+			var depth := depths[index]
+			# Two graceful leaps per dolphin (0.0..1.35 and 2.15..3.50).
+			var leap_idx := -1
+			var frac := 0.0
+			if local_t >= 0.0 and local_t <= 1.35:
+				leap_idx = 0
+				frac = local_t / 1.35
+			elif local_t >= 2.15 and local_t <= 3.50:
+				leap_idx = 1
+				frac = (local_t - 2.15) / 1.35
+			if leap_idx < 0:
+				if dolphin.visible:
+					dolphin.visible = false
+					var splash_key := "in_%d_%d" % [index, 0 if local_t < 2.15 else 1]
+					if not actor.has(splash_key):
+						actor[splash_key] = true
+						var end_x := (0.4 if local_t < 2.15 else -2.5) * side
+						var at := place(end_x, depth)
+						_world.splash_at(at, index == 0)
+						_world.ripple_at(at)
+						AudioManager.play_sfx(&"sfx_float_plip", -3.0)
+				continue
+			var from_x := (2.6 if leap_idx == 0 else -0.2) * side
+			var to_x := (0.4 if leap_idx == 0 else -2.5) * side
+			var out_key := "out_%d_%d" % [index, leap_idx]
+			if not actor.has(out_key):
+				actor[out_key] = true
+				var at := place(from_x, depth)
+				_world.splash_at(at, true)
+				_world.ripple_at(at)
+				AudioManager.play_sfx(&"sfx_large_splash", -9.0 if index == 0 else -12.0)
+			dolphin.visible = true
+			var arc_height := 1.15 if index == 0 else 0.95
+			dolphin.position = place(lerpf(from_x, to_x, frac), depth, sin(frac * PI) * arc_height - 0.16)
+			var pitch := lerpf(0.82, -0.88, frac)
+			dolphin.basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, pitch)).scaled(Vector3.ONE * s)
+			if tails[index] != null:
+				tails[index].rotation.z = sin(t * 17.0 + float(index)) * 0.35)
+
+
+## A cheeky crimson sea crab climbs onto the wooden pier planks beside Darto's
+## bucket, snaps both claws fiercely, and scuttles sideways back into the sea.
+func pier_crab(on_pier: bool) -> float:
+	var crab := _prop("prop_event_crab")
+	crab.scale = Vector3.ONE * SCALE_CRAB
+	var claw_l := crab.get_node_or_null("ClawL") as Node3D
+	var claw_r := crab.get_node_or_null("ClawR") as Node3D
+	var legs_l := crab.get_node_or_null("LegsL") as Node3D
+	var legs_r := crab.get_node_or_null("LegsR") as Node3D
+	var bucket := _world.get_bucket_position()
+	var edge := ground_point(1.06 if on_pier else 2.2, -0.18)
+	edge.y = bucket.y
+	var water_spot := place(1.48 if on_pier else 2.6, 0.25, -0.22)
+	var inspect := bucket + DioramaStyle.screen_right() * 0.20 + DioramaStyle.screen_in() * 0.28
+	inspect.y = bucket.y
+	var look_darto := ((_darto - inspect) * Vector3(1.0, 0.0, 1.0)).normalized() - DioramaStyle.screen_in() * 0.75
+	var look_yaw := atan2(-look_darto.z, look_darto.x)
+	return _add(FishingEvents.PIER_CRAB, [crab], PIER_CRAB_SEC, func(actor: Dictionary, _delta: float) -> void:
+		var t := float(actor["t"])
+		var scuttling := false
+		var snapping := false
+		if t < 0.85:
+			var frac := t / 0.85
+			crab.position = water_spot.lerp(edge, frac) + Vector3(0.0, sin(frac * PI) * 0.35, 0.0)
+			crab.rotation = Vector3(0.0, look_yaw, 0.0)
+			scuttling = true
+			if not actor.has("climb_splash") and t > 0.05:
+				actor["climb_splash"] = true
+				_world.splash_at(water_spot)
+				AudioManager.play_sfx(&"sfx_float_plip", -4.0)
+		elif t < 2.2:
+			var frac := (t - 0.85) / 1.35
+			crab.position = edge.lerp(inspect, frac) + Vector3(0.0, absf(sin(t * 22.0)) * 0.025, 0.0)
+			crab.rotation = Vector3(sin(t * 22.0) * 0.08, look_yaw, 0.0)
+			scuttling = true
+		elif t < 5.5:
+			var hop := maxf(sin((t - 2.2) * 8.0), 0.0) * 0.045 if (t > 2.3 and t < 3.6) else 0.0
+			crab.position = inspect + Vector3(0.0, hop, 0.0)
+			crab.rotation = Vector3(0.0, look_yaw + sin(t * 3.0) * 0.14, 0.0)
+			snapping = true
+			if not actor.has("snap1") and t > 2.35:
+				actor["snap1"] = true
+				AudioManager.play_sfx(&"sfx_reel_tick", 2.0)
+			if not actor.has("snap2") and t > 2.75:
+				actor["snap2"] = true
+				AudioManager.play_sfx(&"sfx_reel_tick", 2.0)
+		elif t < 6.6:
+			var frac := (t - 5.5) / 1.1
+			crab.position = inspect.lerp(edge, frac) + Vector3(0.0, absf(sin(t * 24.0)) * 0.025, 0.0)
+			crab.rotation = Vector3(sin(t * 24.0) * 0.09, look_yaw, 0.0)
+			scuttling = true
+		elif t < 7.2:
+			var frac := (t - 6.6) / 0.6
+			crab.position = edge.lerp(water_spot, frac) + Vector3(0.0, sin(frac * PI) * 0.42, 0.0)
+			crab.rotation = Vector3(0.0, look_yaw, -frac * 0.6)
+		else:
+			if crab.visible:
+				crab.visible = false
+				_world.splash_at(water_spot)
+				_world.ripple_at(water_spot)
+				AudioManager.play_sfx(&"sfx_float_plip")
+		if legs_l != null and legs_r != null:
+			var w := sin(t * 30.0) * 0.35 if scuttling else 0.0
+			legs_l.rotation.x = w
+			legs_r.rotation.x = -w
+		if claw_l != null and claw_r != null:
+			if snapping:
+				var snap := absf(sin(t * 14.0)) * 0.55
+				claw_l.rotation.z = 0.25 + snap
+				claw_r.rotation.z = 0.25 + absf(cos(t * 14.0)) * 0.55
+			else:
+				claw_l.rotation.z = 0.05
+				claw_r.rotation.z = 0.05)
+
+
+## A cheeky coastal seagull swoops down onto the pier's left bollard, squawks
+## while eyeing Darto's bucket, then dives over the waves to snatch a fish.
+func pier_gull(on_pier: bool) -> float:
+	var bird := _prop("prop_event_gull")
+	bird.scale = Vector3.ONE * (SCALE_GULL * 0.82)
+	var catch := bird.get_node("Catch") as Node3D
+	catch.visible = false
+	var perch := ground_point(-0.74, 0.48) + Vector3(0.0, 0.19, 0.0) if on_pier else ground_point(-0.85, 0.35)
+	var from := place(-5.2, 2.2, 2.5)
+	var dive_target := place(1.35, 1.95, 0.06)
+	var away := place(5.8, 3.0, 2.4)
+	var toward_bucket := ((_world.get_bucket_position() - perch) * Vector3(1.0, 0.0, 1.0)).normalized()
+	AudioManager.play_sfx(&"event_gull_call")
+	return _add(FishingEvents.PIER_GULL, [bird], PIER_GULL_SEC, func(actor: Dictionary, _delta: float) -> void:
+		var t := float(actor["t"])
+		var wing := 0.0
+		if t < 1.35:
+			var along := ease(t / 1.35, 0.6)
+			bird.position = from.lerp(perch, along) + Vector3(0.0, sin(along * PI) * 0.35, 0.0)
+			face_along(bird, perch - from)
+			wing = 0.65 * sin(t * 18.0) * (1.0 - along * 0.6)
+		elif t < 4.6:
+			var ruff := maxf(sin((t - 1.55) * 14.0), 0.0) * 0.06 if (t > 1.55 and t < 2.65) else 0.0
+			var shoo_hop := maxf(sin((t - 3.2) * 12.0), 0.0) * 0.08 if (t > 3.2 and t < 4.2) else 0.0
+			bird.position = perch + Vector3(0.0, ruff + shoo_hop, 0.0)
+			face_along(bird, toward_bucket)
+			wing = 0.38 * sin(t * 22.0) if (ruff > 0.005 or shoo_hop > 0.005) else -0.25
+			if not actor.has("squawk2") and t > 1.6:
+				actor["squawk2"] = true
+				AudioManager.play_sfx(&"event_gull_call", -2.0)
+		elif t < 5.75:
+			var along := ease((t - 4.6) / 1.15, 1.3)
+			bird.position = perch.lerp(dive_target, along) + Vector3(0.0, sin(along * PI) * 0.4, 0.0)
+			face_along(bird, dive_target - perch)
+			wing = 0.55 * sin(t * 20.0)
+		else:
+			if not catch.visible:
+				catch.visible = true
+				_world.splash_at(dive_target)
+				_world.ripple_at(dive_target)
+				AudioManager.play_sfx(&"sfx_float_plip")
+			var along := ease((t - 5.75) / (PIER_GULL_SEC - 5.75), 0.7)
+			bird.position = dive_target.lerp(away, along)
+			face_along(bird, away - dive_target)
+			wing = 0.72 * sin(t * 20.0)
+		(bird.get_node("WingL") as Node3D).rotation.x = -wing
+		(bird.get_node("WingR") as Node3D).rotation.x = wing)
+
+
+## A menacing dark shark fin slices past the pier... then ducks under and one
+## of Dermaga Mawar's own sea fish pops up smugly to laugh at Darto.
+func pier_shark_fin(fish: FishData, reveal_at: float) -> float:
+	var fin := _prop("prop_event_fin")
+	fin.scale = Vector3.ONE * SCALE_FIN
+	var model: Node3D = null
+	var player: AnimationPlayer = null
+	var nodes: Array = [fin]
+	if fish != null and fish.model_scene != null:
+		model = fish.model_scene.instantiate() as Node3D
+		add_child(model)
+		var gloves := model.get_node_or_null("AccessoryMeshes/Gloves") as Node3D
+		if gloves != null:
+			gloves.visible = false
+		player = model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		model.scale = Vector3.ONE * SCALE_FISH * 1.75
+		model.visible = false
+		nodes.append(model)
+	var side := 1.0 if _random.randf() < 0.5 else -1.0
+	var start_x := -2.5 * side
+	var stop_x := 0.85 * side
+	var base_depth := _random.randf_range(1.75, 2.05)
+	var stop_spot := place(stop_x, base_depth)
+	var look := ((_darto - stop_spot) * Vector3(1.0, 0.0, 1.0)).normalized() - DioramaStyle.screen_in()
+	if model != null:
+		face_along(model, look)
+	return _add(FishingEvents.PIER_SHARK_FIN, nodes, PIER_SHARK_FIN_SEC, func(actor: Dictionary, delta: float) -> void:
+		var t := float(actor["t"])
+		if t < reveal_at:
+			var frac := t / reveal_at
+			var cur_x := lerpf(start_x, stop_x, ease(frac, 0.8))
+			var cur_depth := base_depth + sin(frac * PI * 1.5) * 0.35
+			var rise := clampf(t / 0.45, 0.0, 1.0)
+			var duck := clampf((t - (reveal_at - 0.35)) / 0.35, 0.0, 1.0)
+			var pos := place(cur_x, cur_depth, lerpf(-0.35, 0.02, rise) - duck * 0.42)
+			fin.position = pos
+			var dir := DioramaStyle.screen_right() * side + DioramaStyle.screen_in() * (cos(frac * PI * 1.5) * 0.35)
+			face_along(fin, dir)
+			fin.rotation.x = sin(t * 5.0) * 0.08
+			actor["wake_left"] = float(actor.get("wake_left", 0.0)) - delta
+			if float(actor["wake_left"]) <= 0.0 and duck < 0.5:
+				actor["wake_left"] = 0.36
+				_spawn_ripple(pos)
+		else:
+			if fin.visible:
+				fin.visible = false
+				_world.splash_at(stop_spot)
+				_world.ripple_at(stop_spot)
+				AudioManager.play_sfx(&"sfx_float_plip")
+			if model != null:
+				var ft := t - reveal_at
+				var dive_at := PIER_SHARK_FIN_SEC - reveal_at - 0.75
+				var rise := clampf(ft / 0.38, 0.0, 1.0)
+				var sink := clampf((ft - dive_at) / 0.5, 0.0, 1.0)
+				model.visible = sink < 1.0
+				model.position = stop_spot + Vector3(0.0, lerpf(-0.52, -0.05, rise) - sink * 0.6 + sin(t * 3.5) * 0.018, 0.0)
+				if not actor.has("popped"):
+					actor["popped"] = true
+					_play(player, &"suwit_win")
+					_world.splash_at(stop_spot, true)
+					_world.ripple_at(stop_spot)
+					AudioManager.play_sfx(&"sfx_large_splash", -10.0)
+				if not actor.has("dived") and ft >= dive_at:
+					actor["dived"] = true
+					_play(player, &"fish_escape_jump")
+					_world.splash_at(stop_spot, true)
+					_world.ripple_at(stop_spot)
+					AudioManager.play_sfx(&"sfx_large_splash", -9.0))
+
+
+## A glowing trio of pastel ocean jellyfish pulses lazily past the pier planks.
+func pier_jellyfish() -> float:
+	var side := 1.0 if _random.randf() < 0.5 else -1.0
+	var jellies: Array[Node3D] = []
+	var bells: Array[Node3D] = []
+	var tentacles: Array[Node3D] = []
+	var specs: Array = [
+		[1.0, 0.0, 1.85, 0.0],
+		[0.84, 0.72, 2.25, 1.8],
+		[0.74, -0.64, 1.55, 3.6],
+	]
+	for spec: Array in specs:
+		var jelly := _prop("prop_event_jellyfish")
+		jelly.scale = Vector3.ONE * SCALE_JELLYFISH * float(spec[0])
+		jellies.append(jelly)
+		bells.append(jelly.get_node_or_null("Bell") as Node3D)
+		tentacles.append(jelly.get_node_or_null("Tentacles") as Node3D)
+	return _add(FishingEvents.PIER_JELLYFISH, jellies, PIER_JELLYFISH_SEC, func(actor: Dictionary, delta: float) -> void:
+		var t := float(actor["t"])
+		var frac := t / PIER_JELLYFISH_SEC
+		for index: int in jellies.size():
+			var spec: Array = specs[index]
+			var offset_x: float = float(spec[1])
+			var depth: float = float(spec[2])
+			var phase: float = float(spec[3])
+			var across := lerpf(3.4 * side, -3.5 * side, frac) + offset_x * side + sin(t * 1.1 + phase) * 0.14
+			var pulse := sin(t * 3.8 + phase)
+			var jelly := jellies[index]
+			jelly.position = place(across, depth + sin(t * 0.9 + phase) * 0.08, 0.05 + pulse * 0.03)
+			jelly.rotation.y = atan2(DioramaStyle.screen_in().x, -DioramaStyle.screen_in().z) + sin(t + phase) * 0.15
+			if bells[index] != null:
+				bells[index].scale = Vector3(1.0 + pulse * 0.15, 1.0 - pulse * 0.14, 1.0 + pulse * 0.15)
+			if tentacles[index] != null:
+				tentacles[index].rotation.z = sin(t * 3.8 + phase - 0.8) * 0.25
+		actor["ring_left"] = float(actor.get("ring_left", 0.0)) - delta
+		if float(actor["ring_left"]) <= 0.0:
+			actor["ring_left"] = 1.1
+			_spawn_ripple(jellies[0].position))
+
+
+## A red-and-white coastal buoy with a message capsule drifts past the pier
+## within reach. Returns the drifting node so GRAB IT can track it.
+func pier_buoy() -> Node3D:
+	var item := _prop("prop_event_buoy")
+	item.scale = Vector3.ONE * SCALE_BUOY
+	var depth := _random.randf_range(1.48, 1.78)
+	var side := 1.0 if _random.randf() < 0.5 else -1.0
+	var from := place(3.9 * side, depth)
+	var to := place(-4.1 * side, depth + 0.22)
+	var duration := 12.0
+	_add(FishingEvents.PIER_BUOY, [item], duration, func(actor: Dictionary, _delta: float) -> void:
+		var t := float(actor["t"])
+		if actor.has("collected_at"):
+			var along := clampf((t - float(actor["collected_at"])) / 0.6, 0.0, 1.0)
+			item.position = (actor["collected_from"] as Vector3).lerp(_world.get_bank_spot(), along) + Vector3(0.0, sin(along * PI) * 0.65, 0.0)
+			item.scale = Vector3.ONE * SCALE_BUOY * (1.0 - along * 0.6)
+			if along >= 1.0:
+				actor["duration"] = t
+			return
+		item.position = from.lerp(to, t / duration) + Vector3(0.0, sin(t * 2.6) * 0.035 - 0.01, 0.0)
+		item.rotation = Vector3(sin(t * 2.1) * 0.18, sin(t * 0.7) * 0.45, cos(t * 1.9) * 0.16))
+	return item
+
+
+## A brisk ocean squall: stronger wind-slanted rain over the pier and choppy
+## sea ripples, cleanly restoring the rain emitter afterward.
+func pier_squall(seconds: float) -> float:
+	_rain.global_position = place(0.0, 2.4, 4.6)
+	_rain.direction = Vector3(0.45, -1.0, 0.08).normalized()
+	_rain.initial_velocity_min = 10.5
+	_rain.initial_velocity_max = 12.5
+	_rain.emitting = true
+	AudioManager.play_sfx(&"event_rain", 1.5)
+	return _add(FishingEvents.PIER_SQUALL, [], seconds, func(actor: Dictionary, delta: float) -> void:
+		var t := float(actor["t"])
+		if t > seconds - 1.0:
+			_rain.emitting = false
+		elif not actor.has("second_rain") and t > 5.5:
+			actor["second_rain"] = true
+			AudioManager.play_sfx(&"event_rain", 1.5)
+		actor["ring_left"] = float(actor.get("ring_left", 0.0)) - delta
+		if float(actor["ring_left"]) <= 0.0 and t < seconds - 1.0:
+			actor["ring_left"] = 0.08
+			_spawn_ripple(place(_random.randf_range(-3.8, 3.8), _random.randf_range(0.85, 5.5)))
+		if t >= seconds - 0.05:
+			_reset_rain())
+
+
+## CepatCash's debt collector zooms right up to the front of the pier on a
+## pearl-white speedboat in his green jacket with a megaphone, holds for
+## `hold` seconds, and revs back out to sea.
+func pier_collector(hold: float) -> float:
+	var boat := _prop("prop_event_speedboat")
+	boat.scale = Vector3.ONE * SCALE_SPEEDBOAT
+	var rider := _prop("prop_event_collector")
+	remove_child(rider)
+	boat.add_child(rider)
+	rider.position = Vector3(-0.08, 0.25, 0.0)
+	var from := place(-5.6, 1.92, -0.02)
+	var stop := place(-1.75, 1.92, -0.02)
+	var to := place(5.6, 1.92, -0.02)
+	var arrive := 2.1
+	var depart := 2.0
+	var length := arrive + hold + depart
+	var toward_darto := (_darto - stop) * Vector3(1.0, 0.0, 1.0)
+	var arrive_yaw := atan2(-(stop - from).z, (stop - from).x)
+	var hold_yaw := atan2(-toward_darto.z, toward_darto.x)
+	var depart_yaw := atan2(-(to - stop).z, (to - stop).x)
+	return _add(FishingEvents.PIER_COLLECTOR, [boat], length, func(actor: Dictionary, delta: float) -> void:
+		var t := float(actor["t"])
+		if t < arrive:
+			var frac := ease(t / arrive, 0.45)
+			boat.position = from.lerp(stop, frac) + Vector3(0.0, sin(t * 6.0) * 0.02, 0.0)
+			boat.rotation = Vector3(sin(t * 5.0) * 0.04, lerp_angle(arrive_yaw, hold_yaw, clampf((frac - 0.65) / 0.35, 0.0, 1.0)), lerpf(0.08, 0.0, frac))
+			actor["wake_left"] = float(actor.get("wake_left", 0.0)) - delta
+			if float(actor["wake_left"]) <= 0.0:
+				actor["wake_left"] = 0.24
+				_spawn_ripple(boat.position - (stop - from).normalized() * 0.75)
+		elif t < arrive + hold:
+			boat.position = stop + Vector3(0.0, sin(t * 3.0) * 0.03, 0.0)
+			boat.rotation = Vector3(sin(t * 2.4) * 0.055, hold_yaw, sin(t * 3.0 + 0.6) * 0.045)
+			if not actor.has("honk"):
+				actor["honk"] = true
+				_world.splash_at(stop)
+				_world.ripple_at(stop)
+				AudioManager.play_sfx(&"event_horn")
+		else:
+			var along := ease((t - arrive - hold) / depart, 1.7)
+			if not actor.has("rev"):
+				actor["rev"] = true
+				_world.splash_at(stop, true)
+				AudioManager.play_sfx(&"sfx_large_splash", -10.0)
+			boat.position = stop.lerp(to, along) + Vector3(0.0, sin(t * 6.0) * 0.02, 0.0)
+			boat.rotation = Vector3(sin(t * 5.0) * 0.04, lerp_angle(hold_yaw, depart_yaw, clampf(along * 2.5, 0.0, 1.0)), 0.09 * along)
+			actor["wake_left"] = float(actor.get("wake_left", 0.0)) - delta
+			if float(actor["wake_left"]) <= 0.0:
+				actor["wake_left"] = 0.22
+				_spawn_ripple(boat.position - (to - stop).normalized() * 0.75))
+
+
+func _reset_rain() -> void:
+	if _rain == null:
+		return
+	_rain.emitting = false
+	_rain.direction = Vector3(0.05, -1.0, 0.0)
+	_rain.initial_velocity_min = 8.0
+	_rain.initial_velocity_max = 9.0
+
+
 func _play(player: AnimationPlayer, animation: StringName) -> void:
 	if player != null and player.has_animation(animation):
 		player.play(animation, 0.15)
@@ -584,6 +1036,8 @@ func _add(event_id: StringName, nodes: Array, duration: float, update: Callable)
 
 func _end(actor: Dictionary) -> void:
 	_actors.erase(actor)
+	if actor["id"] == FishingEvents.PIER_SQUALL or actor["id"] == FishingEvents.DRIZZLE:
+		_reset_rain()
 	for node: Variant in actor["nodes"]:
 		if is_instance_valid(node):
 			(node as Node).queue_free()

@@ -26,9 +26,7 @@ func _ready() -> void:
 
 func _on_finished(event_id: StringName, _skipped: bool) -> void:
 	if event_id == &"story_postgame_unlock":
-		GameState.set_story_value(&"postgame_unlocked", true)
-		GameState.set_story_value(&"ending_completed", true)
-		GameState.set_story_value(&"chapter", "postgame")
+		GameState.enter_postgame()
 	SaveManager.save_game(&"story")
 	var next: StringName = NEXT_EVENT.get(event_id, &"")
 	if next != &"":

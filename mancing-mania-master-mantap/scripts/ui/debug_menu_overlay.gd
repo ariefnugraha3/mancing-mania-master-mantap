@@ -41,6 +41,18 @@ const FISHING_EVENT_ORDER: Array[StringName] = [
 	FishingEvents.CAT,
 ]
 
+const PIER_EVENT_ORDER: Array[StringName] = [
+	FishingEvents.PIER_BOAT,
+	FishingEvents.PIER_DOLPHIN,
+	FishingEvents.PIER_CRAB,
+	FishingEvents.PIER_GULL,
+	FishingEvents.PIER_SHARK_FIN,
+	FishingEvents.PIER_JELLYFISH,
+	FishingEvents.PIER_BUOY,
+	FishingEvents.PIER_SQUALL,
+	FishingEvents.PIER_COLLECTOR,
+]
+
 var _status_label: Label
 var _dirty_label: Label
 var _feedback_label: Label
@@ -190,6 +202,17 @@ func _build_event_section() -> void:
 	for event_id: StringName in FISHING_EVENT_ORDER:
 		_add_grid_button(
 			grid,
+			"DebugEvent_%s" % event_id,
+			TextDb.t(StringName("debug.event.%s" % event_id)),
+			&"",
+			_on_trigger_event.bind(event_id)
+		)
+
+	_add_section_header(TextDb.t(&"debug.section.pier_events"))
+	var pier_grid := _make_grid()
+	for event_id: StringName in PIER_EVENT_ORDER:
+		_add_grid_button(
+			pier_grid,
 			"DebugEvent_%s" % event_id,
 			TextDb.t(StringName("debug.event.%s" % event_id)),
 			&"",

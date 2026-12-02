@@ -83,15 +83,16 @@ func open(sale: Dictionary) -> void:
 	if fee > 0:
 		_fee_label.text = "-%s" % Money.format_rp(fee)
 	_cash_label.text = TextDb.tf(&"market.receipt.cash", {"cash": Money.format_rp(cash_after)})
+	var has_debt := GameState.get_debt_remaining() > 0 and not GameState.is_postgame()
 	if fee > 0:
 		_warning_label.text = TextDb.tf(&"market.receipt.fee_note", {"relief": Money.format_rp(ContentIds.DEBT_MIN_RELIEF_PAYMENT)})
 		_warning_label.visible = true
-	elif unpaid >= ContentIds.DEBT_HARASS_AFTER_SALES and GameState.get_debt_remaining() > 0:
+	elif unpaid >= ContentIds.DEBT_HARASS_AFTER_SALES and has_debt:
 		_warning_label.text = TextDb.tf(&"market.receipt.overdue_note", {"fee": Money.format_rp(ContentIds.DEBT_REMINDER_FEE)})
 		_warning_label.visible = true
 	else:
 		_warning_label.visible = false
-	var show_pay := GameState.get_debt_remaining() > 0 and cash_after > 0
+	var show_pay := has_debt and cash_after > 0
 	_pay_debt_button.visible = show_pay
 	_close_button.theme_type_variation = &"" if show_pay else UiTokens.TYPE_CTA_BUTTON
 	show_overlay()

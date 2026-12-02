@@ -17,24 +17,33 @@ static var enabled: bool = true
 ## How long one line stays in the speech card.
 const LINE_SEC := 2.6
 const DRIZZLE_SEC := 14.0
+const PIER_SQUALL_SEC := 12.5
 const BOTTLE_SEC := 11.5
 ## What a bottle holds: money (one of these amounts) or a note.
 const BOTTLE_CASH_CHANCE := 0.65
 const BOTTLE_CASH: Array[int] = [500, 1000, 1500, 2000]
+const PIER_BUOY_CASH: Array[int] = [1000, 1500, 2000, 3000]
 const BOTTLE_NOTES := 4
+const PIER_BUOY_NOTES := 4
 ## Lines per happening (text keys fishing.event.<id>.<n>).
 const DARTO_LINES: Dictionary = {
 	FishingEvents.FISH_JUMP: 3, &"bird": 3, &"gull": 3, FishingEvents.FROG: 2, FishingEvents.DRAGONFLY: 3,
 	FishingEvents.SANDAL: 3, FishingEvents.DRIZZLE: 3, FishingEvents.DUCKS: 3,
+	FishingEvents.PIER_DOLPHIN: 3, FishingEvents.PIER_GULL: 3, FishingEvents.PIER_JELLYFISH: 3,
+	FishingEvents.PIER_SQUALL: 3,
 }
 ## The comic ones: a fish's taunts (.them, then Darto's .darto), the
 ## collector's visits (.them, .darto, .them2; "free" once the debt is gone),
-## and Darto's word to the cat (an empty or a full bucket).
+## and Darto's word to the cat/crab (an empty or a full bucket).
 const HECKLES := 4
 const COLLECTOR_VISITS := 3
 const COLLECTOR_OVERDUE_VISITS := 2
+const PIER_COLLECTOR_VISITS := 2
+const PIER_COLLECTOR_OVERDUE_VISITS := 2
+const PIER_SHARK_PRANKS := 3
 const CAT_LINES := 2
-## Exchanges with a neighbour or the children (keys .<n>.them / .<n>.darto).
+const PIER_CRAB_LINES := 2
+## Exchanges with a neighbour, the children, or a passing fisherman (keys .<n>.them / .<n>.darto).
 const EXCHANGES := 3
 ## The family's texts follow the story: who sends each one, per stage.
 const FAMILY: Dictionary = {
@@ -54,6 +63,7 @@ var _interrupted: bool = false
 var _bottle: Node3D
 var _bottle_open: bool = false
 var _bottle_taken: bool = false
+var _bottle_is_pier: bool = false
 ## The fishing scene's dialogue box: the family's texts and what a bottle
 ## holds read there, like a fish's lines. A bite closes it.
 var _dialogue: DialogueBox
@@ -156,6 +166,24 @@ func _run(event_id: StringName, serial: int = -1) -> void:
 			await _ducks(serial)
 		FishingEvents.CAT:
 			await _cat(serial)
+		FishingEvents.PIER_BOAT:
+			await _exchange(_stage.pier_boat(), 2.2, &"pier_boat", &"fisherman", serial)
+		FishingEvents.PIER_DOLPHIN:
+			await _pier_dolphin(serial)
+		FishingEvents.PIER_CRAB:
+			await _pier_crab(serial)
+		FishingEvents.PIER_GULL:
+			await _pier_gull(serial)
+		FishingEvents.PIER_SHARK_FIN:
+			await _pier_shark_fin(serial)
+		FishingEvents.PIER_JELLYFISH:
+			await _pier_jellyfish(serial)
+		FishingEvents.PIER_BUOY:
+			await _pier_buoy_drift(serial)
+		FishingEvents.PIER_SQUALL:
+			await _pier_squall(serial)
+		FishingEvents.PIER_COLLECTOR:
+			await _pier_collector(serial)
 	if is_inside_tree() and serial == _run_serial:
 		_events.finish()
 
@@ -217,6 +245,7 @@ func _sandal(serial: int) -> void:
 ## or gone.
 func _bottle_drift(serial: int) -> void:
 	_bottle = _stage.drift(FishingEvents.BOTTLE)
+	_bottle_is_pier = false
 	_bottle_open = true
 	_bottle_taken = false
 	_say(_darto_name(), TextDb.t(&"fishing.event.bottle.spotted"), LINE_SEC, serial)
@@ -246,21 +275,24 @@ func _on_tapped() -> void:
 	_open_bottle()
 
 
-## What the bottle held: money (kept, and saved) or a note, read in the
-## dialogue box.
+## What the bottle or sea buoy held: money (kept, and saved) or a note, read
+## in the dialogue box.
 func _open_bottle() -> void:
-	var title := TextDb.t(&"fishing.event.bottle.title")
+	var prefix := "fishing.event.pier_buoy" if _bottle_is_pier else "fishing.event.bottle"
+	var cash_pool := PIER_BUOY_CASH if _bottle_is_pier else BOTTLE_CASH
+	var note_count := PIER_BUOY_NOTES if _bottle_is_pier else BOTTLE_NOTES
+	var title := TextDb.t(StringName("%s.title" % prefix))
 	var text := ""
 	if _random.randf() < BOTTLE_CASH_CHANCE:
-		var amount: int = BOTTLE_CASH[_random.randi() % BOTTLE_CASH.size()]
+		var amount: int = cash_pool[_random.randi() % cash_pool.size()]
 		GameState.add_cash(amount)
 		AudioManager.play_sfx(&"event_coin")
 		SaveManager.save_game(&"bottle")
-		GameLog.info(&"EVENT", "bottle held money", {"amount": amount})
-		text = TextDb.tf(&"fishing.event.bottle.cash", {"amount": Money.format_rp(amount)})
+		GameLog.info(&"EVENT", "drift treasure held money", {"amount": amount, "pier": _bottle_is_pier})
+		text = TextDb.tf(StringName("%s.cash" % prefix), {"amount": Money.format_rp(amount)})
 	else:
 		AudioManager.play_ui(&"ui_click")
-		text = TextDb.t(StringName("fishing.event.bottle.note.%d" % (1 + _random.randi() % BOTTLE_NOTES)))
+		text = TextDb.t(StringName("%s.note.%d" % [prefix, 1 + _random.randi() % note_count]))
 	_read(title, text)
 
 
@@ -402,6 +434,147 @@ func _cat(serial: int) -> void:
 		return
 	_say(TextDb.t(&"speaker.cat"), TextDb.t(&"fishing.event.cat.meow"), LINE_SEC, serial)
 	await _wait(maxf(length - 4.3 - LINE_SEC, 0.0))
+
+
+# --- Dermaga Mawar ocean & pier happenings -----------------------------------
+
+func _pier_dolphin(serial: int) -> void:
+	var length := _stage.pier_dolphin()
+	await _wait(1.0)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.PIER_DOLPHIN, serial)
+	await _wait(maxf(length - 1.0 - LINE_SEC, 0.0))
+
+
+## A cheeky sea crab scuttles along the pier planks to inspect Darto's bucket
+## and snaps its claws before hopping back into the waves.
+func _pier_crab(serial: int) -> void:
+	var length := _stage.pier_crab(_location == &"mawar")
+	await _wait(2.3)
+	if serial != _run_serial:
+		return
+	_say(TextDb.t(&"speaker.crab"), TextDb.t(&"fishing.event.pier_crab.snap"), 1.3, serial)
+	await _wait(1.4)
+	if serial != _run_serial:
+		return
+	var kind := "full" if GameState.get_bucket_total_count() > 0 else "empty"
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.pier_crab.%s.%d" % [kind, 1 + _random.randi() % PIER_CRAB_LINES])), serial)
+	await _wait(maxf(length - 3.7 - LINE_SEC, 0.0))
+
+
+## A bold seagull perches on the pier bollard eyeing Darto's bucket, squawks,
+## and swoops off over the ocean grabbing a fish on the way out.
+func _pier_gull(serial: int) -> void:
+	var length := _stage.pier_gull(_location == &"mawar")
+	await _wait(1.6)
+	if serial != _run_serial:
+		return
+	_say(TextDb.t(&"speaker.gull"), TextDb.t(&"fishing.event.pier_gull.squawk"), 1.3, serial)
+	await _wait(1.4)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.PIER_GULL, serial)
+	await _wait(maxf(length - 3.0 - LINE_SEC, 0.0))
+
+
+## A menacing shark fin slices past the pier... then ducks under so one of
+## Mawar Pier's own sea fish pops up laughing at Darto's panic.
+func _pier_shark_fin(serial: int) -> void:
+	var pool := GameData.get_location_fish(&"mawar")
+	if pool.is_empty():
+		pool = GameData.get_location_fish(_location)
+	if pool.is_empty():
+		return
+	var fish: FishData = pool[_random.randi() % pool.size()]
+	var prank := 1 + _random.randi() % PIER_SHARK_PRANKS
+	var reveal_at := 2.9
+	var length := _stage.pier_shark_fin(fish, reveal_at)
+	await _wait(0.6)
+	if serial != _run_serial:
+		return
+	_say(_darto_name(), TextDb.t(StringName("fishing.event.pier_shark_fin.panic.%d" % prank)), 2.1, serial)
+	await _wait(reveal_at - 0.6 + 0.25)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(FishDialogue.speaker_name(fish.id), TextDb.t(StringName("fishing.event.pier_shark_fin.prank.%d.them" % prank)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.pier_shark_fin.prank.%d.darto" % prank)), serial)
+	await _wait(maxf(length - (reveal_at + 0.25) - LINE_SEC * 2.0, 0.0))
+
+
+## Glowing pastel jellyfish drift lazily past the pier planks.
+func _pier_jellyfish(serial: int) -> void:
+	var length := _stage.pier_jellyfish()
+	await _wait(1.6)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.PIER_JELLYFISH, serial)
+	await _wait(maxf(length - 1.6 - LINE_SEC, 0.0))
+
+
+## A red-and-white coastal buoy with a strapped message capsule drifts past
+## the pier: GRAB IT follows it until tapped or carried out to sea.
+func _pier_buoy_drift(serial: int) -> void:
+	_bottle = _stage.pier_buoy()
+	_bottle_is_pier = true
+	_bottle_open = true
+	_bottle_taken = false
+	_say(_darto_name(), TextDb.t(&"fishing.event.pier_buoy.spotted"), LINE_SEC, serial)
+	var left := BOTTLE_SEC
+	while left > 0.0 and _bottle_open and serial == _run_serial and is_inside_tree():
+		await get_tree().process_frame
+		if is_inside_tree() and not get_tree().paused:
+			left -= get_process_delta_time()
+	if serial != _run_serial:
+		return
+	if _bottle_taken:
+		await _wait(0.2)
+		await _until_read()
+		return
+	_close_bottle()
+	if not _interrupted and serial == _run_serial:
+		await _say_and_wait(_darto_name(), TextDb.t(&"fishing.event.pier_buoy.missed"), serial)
+
+
+## A brisk ocean squall sweeps wind-slanted rain across the pier and waves.
+func _pier_squall(serial: int) -> void:
+	_stage.pier_squall(PIER_SQUALL_SEC)
+	_hud.set_gloom(0.22, 1.4)
+	await _wait(2.0)
+	if serial != _run_serial:
+		return
+	await _darto(FishingEvents.PIER_SQUALL, serial)
+	await _wait(PIER_SQUALL_SEC - 2.0 - LINE_SEC - 1.4)
+	if serial != _run_serial:
+		return
+	_hud.set_gloom(0.0, 1.4)
+	await _wait(1.4)
+
+
+## CepatCash's collector pulls right up beside the pier on a pearl-white
+## speedboat with a megaphone. Overdue debt brings him out to sea far more often.
+func _pier_collector(serial: int) -> void:
+	var visit := "free"
+	if GameState.get_debt_remaining() > 0:
+		if GameState.is_debt_overdue():
+			visit = "overdue.%d" % (1 + _random.randi() % PIER_COLLECTOR_OVERDUE_VISITS)
+		else:
+			visit = str(1 + _random.randi() % PIER_COLLECTOR_VISITS)
+	var length := _stage.pier_collector(LINE_SEC * 3.0 + 0.4)
+	var collector := TextDb.t(&"speaker.collector")
+	await _wait(2.1)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.pier_collector.%s.them" % visit)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(_darto_name(), TextDb.t(StringName("fishing.event.pier_collector.%s.darto" % visit)), serial)
+	if serial != _run_serial:
+		return
+	await _say_and_wait(collector, TextDb.t(StringName("fishing.event.pier_collector.%s.them2" % visit)), serial)
+	await _wait(maxf(length - 2.1 - LINE_SEC * 3.0, 0.0))
 
 
 # --- Words -------------------------------------------------------------------

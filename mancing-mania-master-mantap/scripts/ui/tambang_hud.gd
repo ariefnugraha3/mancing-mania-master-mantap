@@ -82,6 +82,10 @@ func _keys_bottom(area: Vector2) -> float:
 	return area.y - _pull_height(area)
 
 
+func _callout_y(area: Vector2) -> float:
+	return area.y * 0.12
+
+
 func _arrange(area: Vector2, _top: float) -> void:
 	var row := float(UiTokens.TOUCH_TARGET_PREFERRED)
 	_place(_timer_chip, Rect2((area.x - 88.0) * 0.5, 0.0, 88.0, row))

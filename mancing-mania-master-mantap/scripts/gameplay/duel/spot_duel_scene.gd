@@ -109,12 +109,18 @@ func _update_world(_snapshot: Dictionary) -> void:
 	pass
 
 
+func _on_finished_fx(_player_won: bool) -> void:
+	pass
+
+
 # --- Ending ---------------------------------------------------------------------
 
 func _on_duel_finished(result: Dictionary) -> void:
 	_resolving = true
 	_hud.refresh(_controller.get_snapshot())
-	_world.show_end(bool(result.get("player_won", false)))
+	var won := bool(result.get("player_won", false))
+	_world.show_end(won)
+	_on_finished_fx(won)
 	await get_tree().create_timer(RESULT_DELAY_SEC).timeout
 	if _leaving:
 		return
