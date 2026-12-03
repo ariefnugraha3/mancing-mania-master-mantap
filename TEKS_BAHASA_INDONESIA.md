@@ -159,18 +159,18 @@
 ---
 
 - **BU YATI:** Bapak mertuamu jual kepiting ke sini selama dua puluh tahun.
-- **DARTO:** Dua puluh tahun di warung yang sama?
-- **BU YATI:** Timbangan kami nggak pernah curang. Dia nggak pernah jual ke tempat lain.
-- **DARTO:** Pantas semuanya ujungnya ke sini.
+- **DARTO:** Dua puluh tahun ke warung ini terus?
+- **BU YATI:** Timbangan di sini nggak pernah curang. Dia nggak pernah jual ke tempat lain.
+- **DARTO:** Pantas semua ikan ujungnya ke sini.
 - **BU YATI:** Sepatu botnya di rak.
 
 ---
 
-- **BU YATI:** Bapak yang punya rumah makan itu nanyain ikanmu lagi.
+- **BU YATI:** Bapak yang punya rumah makan itu nanyain ikan kamu lagi.
 - **DARTO:** Yang mobil boks putih itu?
 - **BU YATI:** Iya.
 - **DARTO:** Terus gimana?
-- **BU YATI:** Dia bayar.
+- **BU YATI:** Dia mau beli ikan kamu.
 - **DARTO:** Informasi yang luar biasa jelas.
 - **BU YATI:** Dia mau pasokan rutin kalau kamu terus bawa ikan yang layak.
 - **DARTO:** Rutin?
@@ -178,23 +178,23 @@
 - **DARTO:** Kayak... kerja?
 - **BU YATI:** Nggak usah sok dramatis. Bawa ikan aja.
 - **DARTO:** Siap.
-- **BU YATI:** Ikan seger.
-- **DARTO:** Secara emosional?
+- **BU YATI:** Ikannya harus seger.
+- **DARTO:** Secara fisik atau mental?
 - **BU YATI:** Terserah.
 
 ---
 
-- **BU YATI:** Mengenai pasokan rutin. Bapak mobil boks setuju.
-- **DARTO:** Jadi saya punya pekerjaan dong.
-- **BU YATI:** Kamu punya kontrak. Bulan depan ada hajatan. Dia mau ikan laut.
+- **BU YATI:** Pasokan rutin yang kemarin kita omongin. Bapak mobil boks udah setuju.
+- **DARTO:** Jadi saya punya pekerjaan dong sekarang, gak nganggur lagi.
+- **BU YATI:** Kamu juga punya kontrak. Bulan depan dia ada hajatan. Dia mau ikan laut.
 - **DARTO:** Dermaga Mawar? Jauh banget itu.
-- **BU YATI:** Motormu harusnya masih bisa sampai. Mungkin.
-- **DARTO:** Tapi di dermaga ada pelelangan ikan.
-- **BU YATI:** Untuk pemilik kapal. Dan juru lelangnya pingsan kalau ikannya ngajak berantem.
-- **DARTO:** Ikan saya selalu ngajak berantem.
-- **BU YATI:** Saya tahu. Makanya kamu jual ke saya.
+- **BU YATI:** Motor kamu harusnya masih bisa sampai. Semoga.
+- **DARTO:** Tapi di dermaga kan ada pelelangan ikan.
+- **BU YATI:** Untuk nelayan yang punya kapal. Dan juru lelangnya pingsan kalau ikannya ngajak berantem.
+- **DARTO:** Bener juga, ikan saya pasti ngajak berantem mulu.
+- **BU YATI:** Saya tahu. Makanya kamu jual ke saya aja.
 - **DARTO:** Cuma Ibu yang nggak keberatan.
-- **BU YATI:** Saya keberatan. Cuma nggak pingsan. Beli joran laut dulu saja.
+- **BU YATI:** Saya keberatan. Cuma nggak pingsan. Beli joran laut dulu aja.
 
 ---
 
@@ -205,12 +205,12 @@
 ---
 
 - **DON ARWANA:** Nikmati kemenanganmu.
-- **DARTO:** Memang mau saya nikmati.
+- **DARTO:** Memang mau saya nikmati kok.
 - **DON ARWANA:** Danau ini akan mengingatnya.
-- **DARTO:** Nggak masalah.
-- **DARTO:** Danaunya bayar tiga ratus ribu nggak?
+- **DARTO:** Nggak masalah, aman aja.
+- **DARTO:** Danaunya bayarin tiga ratus ribu nggak?
 - **DON ARWANA:** Kamu menyebalkan.
-- **DARTO:** Berarti iya.
+- **DARTO:** Berarti enggak.
 
 ---
 
@@ -218,42 +218,42 @@
 - **CEPATCASH:** Terima kasih.
 - **DARTO:** ...Udah, gitu aja?
 - **DARTO:** Nggak ada bos terakhir?
-- **DARTO:** Bagus deh.
+- **DARTO:** Bagus deh kalo gitu.
 
 ---
 
-- **RINI:** Aku lihat.
-- **DARTO:** Udah beres.
-- **RINI:** Pulang kalau urusan kamu di sana sudah selesai.
-- **DARTO:** Sebentar lagi.
+- **RINI:** Aku barusan lihat pelunasannya.
+- **DARTO:** Iya, udah beres.
+- **RINI:** Pulang kalau urusan kamu di sana sudah beres ya mas.
+- **DARTO:** Sebentar lagi ya.
 - **RINI:** Yaudah iya.
 
 ---
 
 - **NISA:** Jadi yang mana yang ninju Ayah?
-- **DARTO:** Si lele.
-- **RINI:** Ayah kalah {catfish_losses} kali.
+- **DARTO:** Si lele itu.
+- **RINI:** Tapi ayah kalah {catfish_losses} kali.
 - **DARTO:** Kenapa malah dibikin statistik?
 - **NISA:** Demi ilmu pengetahuan dong.
 - **DARTO:** Ilmu pengetahuan sekarang suka menghakimi juga ya.
 - **NISA:** Ayah nulis kalau si nila bilang postur Ayah lemah.
 - **DARTO:** Catatan yang akurat itu penting.
 - **RINI:** Postur kamu memang lemah, mas.
-- **DARTO:** Keluarga ini kayaknya penuh ceplas-ceplos ya.
+- **DARTO:** Keluarga ini kayaknya suka ceplas-ceplos ya.
 - **NISA:** Ayah masih mau ke sini?
-- **DARTO:** Kayaknya.
-- **RINI:** Ayah memang suka dibentak-bentak ikan.
-- **DARTO:** Ayah suka bagian yang tenangnya.
-- **NISA:** Dan uangnya.
-- **DARTO:** Dan sebagian uangnya.
+- **DARTO:** Kayaknya iya.
+- **RINI:** Ayah memang suka dibentak-bentak ikan ya.
+- **DARTO:** Ayah suka bagian yang tenangnya aja, rasanya syahdu.
+- **NISA:** Sama uangnya juga kan.
+- **DARTO:** Iya sebagian uangnya.
 - **RINI:** Jangan cari ribut lagi.
-- **DARTO:** Aku nggak pernah mulai duluan.
+- **DARTO:** Aku nggak pernah mulai ngajak ribut duluan.
 - **DON ARWANA:** ITU BOHONG.
 
 ---
 
 - **BU YATI:** Ikannya seger?
-- **DARTO:** Pertanyaan itu sekarang kedengarannya jadi terasa mengancam.
+- **DARTO:** Pertanyaan itu sekarang kedengarannya jadi kayak mengancam.
 
 ---
 
@@ -265,32 +265,32 @@
 ---
 
 - **BU YATI:** Kamu dapat sandal lagi.
-- **DARTO:** Danaunya banyak barang berharga.
-- **BU YATI:** Danaunya perlu dibersihkan.
+- **DARTO:** Karena danaunya banyak barang berharga.
+- **BU YATI:** Karena danaunya perlu dibersihin.
 
 ---
 
 - **CEPATCASH:** Tunggakan Anda masih menunggak.
-- **CEPATCASH:** Kami menghargai pembayaran terakhir Anda. Kami akan lebih menghargai sisanya.
+- **CEPATCASH:** Kami menghargai pembayaran terakhir Anda. Kami akan lebih menghargai pelunasan sisanya.
 - **CEPATCASH:** Kemajuan terdeteksi. Antusiasme masih dibatasi prosedur.
 - **CEPATCASH:** Ini adalah versi ramah dari pengingatnya.
 - **CEPATCASH:** Masih belum nol. Sudah kami cek dua kali.
-- **DARTO:** Informatif sekali.
-- **DARTO:** Makasih, komputer kecil penuh stres.
+- **DARTO:** Informatif banget.
+- **DARTO:** Makasih, komputer kecil yang bikin stres.
 - **DARTO:** Pelan-pelan asalkan lunas.
 - **DARTO:** Saya tahu.
 
 ---
 
-- **DARTO:** Kali Kenanga. Arusnya deras hari ini.
-- **DARTO:** Pembeli di jembatan itu. Timbangannya miring, senyumnya lebar.
-- **DARTO:** Nggak, makasih. Semua saya jual ke Bu Yati.
+- **DARTO:** Kali Kenanga. Arusnya deras juga hari ini.
+- **DARTO:** Pembeli di jembatan itu. Timbangannya miring tapi senyumnya lebar.
+- **DARTO:** Nggak, makasih. Semua mau saya jual ke Bu Yati.
 
 ---
 
 - **DARTO:** Waduk Melati. Sekolah Nisa ada di sebelah sana.
 - **DARTO:** Kantor koperasi ada antrean. Tapi sekarang kan hari Minggu.
-- **DARTO:** Mancing aja. Formulirnya bisa nunggu selamanya.
+- **DARTO:** Mancing aja. Formulirnya bisa nunggu sampai kiamat.
 
 ---
 
@@ -308,7 +308,7 @@
 
 - **DARTO:** Dasar tukang pamer.
 - **DARTO:** Coba lompat lagi. Dekat kail pancingan saya.
-- **DARTO:** Kayaknya dia mengejek saya.
+- **DARTO:** Kayaknya dia ngejek saya.
 
 ---
 
@@ -331,19 +331,19 @@
 ---
 
 - **DARTO:** Bukan ikan. Bukan ikan.
-- **DARTO:** Turun dari pelampung saya.
-- **DARTO:** Kalau ikannya kabur, kamu yang bayar.
+- **DARTO:** Turun dari pelampung saya!
+- **DARTO:** Kalau ikannya kabur, kamu yang bayar!
 
 ---
 
 - **DARTO:** Ada yang pulang pakai sandal cuma sebelah.
 - **DARTO:** Hari ini jangan sandal. Jangan hari ini.
-- **DARTO:** Sepertinya yang itu pernah saya tangkap.
+- **DARTO:** Kayaknya yang itu pernah saya tangkap.
 
 ---
 
 - **DARTO:** Ada botol! Ambil sebelum hanyut.
-- **DARTO:** ...Dan hanyut.
+- **DARTO:** ...Yah hanyut.
 - **PESAN DALAM BOTOL:** Tergulung di dalamnya: {amount}. Rezeki nggak ke mana.
 - **PESAN DALAM BOTOL:** "Utang Rp 50.000. Tertanda, danau."
 - **PESAN DALAM BOTOL:** "Siapa pun yang menemukan ini: si lele curang."
