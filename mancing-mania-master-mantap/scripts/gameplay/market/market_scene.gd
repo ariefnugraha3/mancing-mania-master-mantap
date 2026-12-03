@@ -24,6 +24,7 @@ const BANTER_EVERY_VISITS := 3
 
 var _dialog: ModalDialog
 var _leaving: bool = false
+var _ad_busy: bool = false
 var _save_prompt_open: bool = false
 var _refresh_queued: bool = false
 var _talk: DialogueBox
@@ -51,6 +52,8 @@ func _ready() -> void:
 	_hud.tab_changed.connect(_on_tab_changed)
 	_hud.sell_panel.sell_all_requested.connect(_controller.sell_all)
 	_hud.sell_panel.sell_category_requested.connect(_controller.sell_category)
+	_hud.sell_panel.ad_sale_bonus_requested.connect(_on_ad_sale_bonus_requested)
+	_hud.sell_panel.ad_fee_waiver_requested.connect(_on_ad_fee_waiver_requested)
 	_hud.upgrade_panel.upgrade_requested.connect(_controller.purchase_upgrade)
 	_hud.upgrade_panel.gear_requested.connect(_controller.purchase_gear)
 	_hud.debt_panel.payment_requested.connect(_controller.pay_debt)
@@ -64,11 +67,13 @@ func _ready() -> void:
 	GameState.bucket_changed.connect(_queue_refresh)
 	GameState.upgrade_changed.connect(_queue_refresh)
 	GameState.locations_changed.connect(_queue_refresh)
+	AdManager.rewarded_availability_changed.connect(_queue_refresh)
 
 	var reload_ctx := SceneRouter.consume_reload_context()
 	var preserve_visit := bool(reload_ctx.get("preserve_visit", false))
 	if not preserve_visit:
 		StoryDirector.begin_market_visit()
+		AdManager.begin_market_visit()
 	AudioManager.set_ambience_state(&"market")
 	AudioManager.set_music_state(&"market")
 	AudioManager.prewarm_sfx(AudioManager.MARKET_SFX_IDS)
@@ -78,6 +83,11 @@ func _ready() -> void:
 	_hud.focus_default()
 	if not preserve_visit:
 		_open_conversation()
+
+
+func _exit_tree() -> void:
+	if AdManager.rewarded_availability_changed.is_connected(_queue_refresh):
+		AdManager.rewarded_availability_changed.disconnect(_queue_refresh)
 
 
 ## Preserves the active visit and tab when reloading the Market (e.g. after a
@@ -122,12 +132,14 @@ func _notification(what: int) -> void:
 		return
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
-			# Web tab or desktop window lost focus (GDD 176.4).
-			_pause.open(true)
+			# Web tab or desktop window lost focus (GDD 176.4); ignore while an ad overlay owns focus.
+			if not AdManager.is_showing_ad():
+				_pause.open(true)
 		NOTIFICATION_APPLICATION_PAUSED:
 			# Android sent the app to the background: save first (GDD 176.5).
 			SaveManager.save_game(&"background")
-			_pause.open(true)
+			if not AdManager.is_showing_ad():
+				_pause.open(true)
 
 
 # --- Showing state ----------------------------------------------------------
@@ -159,6 +171,36 @@ func _on_tab_changed(_tab_id: StringName) -> void:
 
 func _on_receipt_pay_debt() -> void:
 	_hud.select_tab(MarketHud.TAB_DEBT)
+
+
+func _on_ad_sale_bonus_requested() -> void:
+	if _leaving or _ad_busy or not AdManager.can_offer_sale_bonus():
+		return
+	_ad_busy = true
+	_hud.sell_panel.set_ad_buttons_busy(true)
+	var earned := await AdManager.show_rewarded(&"market_sale_bonus")
+	if not is_inside_tree():
+		return
+	_ad_busy = false
+	if earned:
+		AdManager.activate_sale_bonus()
+		AudioManager.play_ui(&"ui_purchase")
+	_refresh()
+
+
+func _on_ad_fee_waiver_requested() -> void:
+	if _leaving or _ad_busy or not _controller.will_incur_collector_fee() or not AdManager.can_offer_fee_waiver():
+		return
+	_ad_busy = true
+	_hud.sell_panel.set_ad_buttons_busy(true)
+	var earned := await AdManager.show_rewarded(&"market_fee_waiver")
+	if not is_inside_tree():
+		return
+	_ad_busy = false
+	if earned:
+		AdManager.activate_fee_waiver()
+		AudioManager.play_ui(&"ui_purchase")
+	_refresh()
 
 
 ## Several values can change in one transaction; the pages refresh once, on
@@ -244,6 +286,10 @@ func _on_market_left(event_id: StringName) -> void:
 		await _dialog.prompt(TextDb.t(title_key), TextDb.t(StringName("story.notice.%s.body" % event_id)), [
 			ModalDialog.option(&"ok", TextDb.t(&"common.ok"), UiTokens.TYPE_CTA_BUTTON, true),
 		])
+	elif event_id == &"" and AdManager.is_ads_enabled():
+		await AdManager.maybe_show_interstitial(&"market_exit")
+		if not is_inside_tree():
+			return
 	SceneRouter.goto_fishing()
 
 

@@ -20,6 +20,7 @@ const POLICY_KEYS: Array[StringName] = [
 
 var _page: StringName = &"summary"
 var _body: VBoxContainer
+var _ad_options_button: GameButton
 var _full_button: GameButton
 var _licenses_button: GameButton
 var _close_button: GameButton
@@ -33,6 +34,11 @@ func build_content() -> void:
 	_body.name = "PrivacyText"
 	_body.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
 	content.add_child(_body)
+	_ad_options_button = make_button(TextDb.t(&"privacy.ad_options"))
+	_ad_options_button.name = "AdPrivacyOptionsButton"
+	_ad_options_button.visible = false
+	_ad_options_button.pressed.connect(func() -> void: AdManager.show_privacy_options_form())
+	footer.add_child(_ad_options_button)
 	_full_button = make_button(TextDb.t(&"privacy.read_full"))
 	_full_button.name = "ReadFullPolicy"
 	_full_button.pressed.connect(func() -> void: show_page(&"policy"))
@@ -46,6 +52,17 @@ func build_content() -> void:
 	_close_button.click_sfx = &"ui_back"
 	_close_button.pressed.connect(hide_overlay)
 	footer.add_child(_close_button)
+	AdManager.privacy_options_changed.connect(_on_privacy_options_changed)
+
+
+func _exit_tree() -> void:
+	if AdManager.privacy_options_changed.is_connected(_on_privacy_options_changed):
+		AdManager.privacy_options_changed.disconnect(_on_privacy_options_changed)
+
+
+func _on_privacy_options_changed(_required: bool) -> void:
+	if is_instance_valid(_ad_options_button):
+		_ad_options_button.visible = _page == &"summary" and AdManager.is_privacy_options_required()
 
 
 func open() -> void:
@@ -99,6 +116,8 @@ func show_page(page: StringName) -> void:
 			_body.add_child(make_label(TextDb.t(&"privacy.licenses.fonts")))
 			for license_path: String in [UiTokens.FONT_BODY_LICENSE_FILE, UiTokens.FONT_DISPLAY_LICENSE_FILE]:
 				_body.add_child(make_label(_reflow(FileAccess.get_file_as_string(license_path)), UiTokens.TYPE_SMALL))
+			_body.add_child(make_label(TextDb.t(&"privacy.licenses.admob"), UiTokens.TYPE_SMALL))
+	_ad_options_button.visible = page == &"summary" and AdManager.is_privacy_options_required()
 	_full_button.visible = page == &"summary"
 	_licenses_button.visible = page == &"summary"
 	fit_to_screen.call_deferred()

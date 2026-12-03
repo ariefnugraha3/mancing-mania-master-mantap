@@ -24,8 +24,8 @@ const LICENSED_FONTS: Dictionary[String, String] = {
 const IMAGE_EXTENSIONS: Array[String] = ["png", "jpg", "jpeg", "webp", "svg", "bmp", "tga", "gif", "exr", "hdr", "dds", "ktx"]
 const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "obj", "blend", "dae"]
 
-## Build output and engine caches are not source assets.
-const SKIPPED_DIRECTORIES: Array[String] = [".godot", ".git", ".import", "build", "export", "android"]
+## Build output, engine caches, and third-party SDK plugins are not game assets.
+const SKIPPED_DIRECTORIES: Array[String] = [".godot", ".git", ".import", "build", "export", "android", "addons"]
 
 
 ## Returns one message per violation under `root`; empty means the tree is clean.

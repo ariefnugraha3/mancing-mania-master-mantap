@@ -53,6 +53,7 @@ func _run() -> void:
 
 	await _step(&"boot.status.audio", 0.85)
 	AudioManager.initialize_procedural_audio()
+	AdManager.initialize_ads()
 
 	await _step(&"boot.status.done", 1.0)
 	SceneRouter.goto_main_menu()

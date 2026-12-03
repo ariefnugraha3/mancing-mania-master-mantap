@@ -46,7 +46,20 @@ lalu buka `http://localhost:8000`. Membuka `index.html` langsung dari disk tidak
 
 ## Android / Google Play
 
-Preset `Android` sudah ada: App Bundle (`build/android/CatchAndBrawl.aab`), application ID `com.catchandbrawl.game`, min SDK 24, target SDK 36, hanya `arm64-v8a`, portrait, tanpa permission.
+Preset `Android` sudah ada: App Bundle (`build/android/CatchAndBrawl.aab`), application ID `com.catchandbrawl.game`, min SDK 24, target SDK 36, `arm64-v8a` + `armeabi-v7a`, portrait, Gradle build aktif (`gradle_build/use_gradle_build=true`), dan hanya permission `INTERNET` (khusus Google AdMob).
+
+### Konfigurasi Google AdMob
+
+Project ini sudah terpasang **Poing Studios Godot AdMob Plugin v5.1.0** (lengkap dengan biner core Android untuk Godot 4.7.2) dan sudah dikonfigurasi dengan **AdMob App ID** (`project.godot` → `admob/general/android/app_id`) serta **6 Ad Unit ID produksi per-penempatan** di `data/monetization/admob_config.tres`:
+
+- **App ID Android**: `ca-app-pub-4245861986187797~8592962307`
+- **Interstitial**: `Interstitial_close_warung` (`market_exit`) & `Interstitial_duel_finish` (`result_exit`)
+- **Rewarded**: `reward_rematch` (`duel_rematch`), `reward_respin` (`wheel_respin`), `reward_warung` (`market_sale_bonus`), `reward_cepatcash` (`market_fee_waiver`)
+
+**Keamanan Testing:**
+- Build debug (`--export-debug` atau Godot Editor) **selalu otomatis memakai Google Test Ad Unit IDs** (`ca-app-pub-3940256099942544/...`) agar tidak pernah melanggar kebijakan invalid traffic.
+- Build rilis (`--export-release`) otomatis memakai 6 Ad Unit ID produksi di atas. Jika ingin mengetes build `--export-release` di HP sendiri sebelum publish, ubah sementara `force_test_ads = true` atau masukkan device ID Anda ke `test_device_ids` di `data/monetization/admob_config.tres`.
+- Di **Google Play Console**: nyatakan **Contains ads = Yes**, aktifkan deklarasi **Advertising ID**, sesuaikan formulir **Data Safety** (lihat `docs/store_compliance_report.md`), dan buat **GDPR/UMP message** di dasbor AdMob (*Privacy & messaging*).
 
 Yang harus disiapkan pemilik di mesin build (sekali saja):
 

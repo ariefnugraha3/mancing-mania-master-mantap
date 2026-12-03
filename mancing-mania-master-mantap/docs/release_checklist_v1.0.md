@@ -50,7 +50,7 @@ Salinan GDD Section 195. `[x]` = diverifikasi untuk build `1.0.0-rc.1` pada 14 N
 - [x] Wheel 25/25/25/25 (100.000 putaran, `docs/balance_report.md`).
 - [x] harga jual, Arowana Rp300.000, harga dan efek upgrade, hutang awal Rp2.000.000 (revisi 6.12), hutang tidak pernah negatif (`market` suite).
 - [x] hutang bisa lunas tanpa Arowana (`story` dan `market` suite, simulasi).
-- [x] tidak ada gameplay uang judi; tidak ada kode IAP/iklan.
+- [x] tidak ada gameplay uang judi; tidak ada kode IAP; iklan memakai Google AdMob (Rewarded opsional + Interstitial terbatas, dengan UMP consent dan fallback 100% offline).
 
 ## 195.6 Save & story
 
@@ -103,7 +103,8 @@ Salinan GDD Section 195. `[x]` = diverifikasi untuk build `1.0.0-rc.1` pada 14 N
 - [ ] **[CRITICAL]** export Android, AAB ditandatangani kunci produksi pemilik, versionCode — preset siap; build butuh SDK, template, keystore (`README_BUILD.md`).
 - [x] versionName dan versionCode konsisten dengan versi project (`release` suite).
 - [x] target API dicek ulang (API 36, 14 November 2026).
-- [x] min SDK 24, arm64-v8a, portrait, tanpa permission (`release` suite).
+- [x] min SDK 24, arm64-v8a + armeabi-v7a, portrait, Gradle build aktif, hanya permission `INTERNET` untuk Google AdMob (`release` suite).
+- [x] AdMob App ID (`ca-app-pub-4245861986187797~8592962307`) dan 6 Ad Unit IDs produksi per-penempatan sudah terkonfigurasi di `project.godot` dan `data/monetization/admob_config.tres` (debug build otomatis pakai Google Test IDs; diverifikasi oleh `ads` suite).
 - [ ] gesture back, install bersih, update, ikon adaptive di perangkat — belum.
 
 ## 195.13 Store metadata
@@ -119,7 +120,7 @@ Salinan GDD Section 195. `[x]` = diverifikasi untuk build `1.0.0-rc.1` pada 14 N
 - [x] **[CRITICAL]** perilaku runtime sesuai kontrak tanpa pengumpulan data (`release` suite).
 - [ ] **[CRITICAL]** jawaban Data Safety di Play Console — draf di `docs/store_compliance_report.md`.
 - [ ] **[CRITICAL]** kebijakan privasi tanpa placeholder — email dukungan belum diisi.
-- [x] layar Privacy di game; tanpa SDK analitik/iklan, tanpa advertising ID, tanpa akun.
+- [x] layar Privacy di game sudah diperbarui dengan keterbukaan Google AdMob, tombol UMP Ad Privacy Options, dan atribusi Poing AdMob; tanpa analitik pengembang dan tanpa akun.
 
 ## 195.15–195.19
 

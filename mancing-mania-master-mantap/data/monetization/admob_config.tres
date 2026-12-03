@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="AdConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ad_config.gd" id="1_adcfg"]
+
+[resource]
+script = ExtResource("1_adcfg")
+enabled = true
+force_test_ads = true
+test_device_ids = PackedStringArray()
+android_rewarded_rematch_unit_id = "ca-app-pub-4245861986187797/5919319629"
+android_rewarded_respin_unit_id = "ca-app-pub-4245861986187797/6894149082"
+android_rewarded_warung_unit_id = "ca-app-pub-4245861986187797/3605640762"
+android_rewarded_cepatcash_unit_id = "ca-app-pub-4245861986187797/2292559094"
+android_rewarded_unit_id = "ca-app-pub-4245861986187797/5919319629"
+android_interstitial_close_warung_unit_id = "ca-app-pub-4245861986187797/1317107513"
+android_interstitial_duel_finish_unit_id = "ca-app-pub-4245861986187797/7690944178"
+android_interstitial_unit_id = "ca-app-pub-4245861986187797/1317107513"
+ios_rewarded_unit_id = ""
+ios_interstitial_unit_id = ""
+max_ad_content_rating = "PG"
+interstitial_cooldown_sec = 210.0
+interstitial_after_rewarded_grace_sec = 180.0
+interstitial_min_play_time_sec = 180.0
+interstitial_min_transitions = 2
+market_sale_bonus_rate = 0.25

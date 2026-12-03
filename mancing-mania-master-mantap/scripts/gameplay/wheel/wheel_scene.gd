@@ -6,6 +6,8 @@ extends Node
 
 const POINTER_SIZE := 54.0
 const MAX_TIME_STEP_SEC := 0.1
+const RESPIN_REVEAL_SEC := 3.6
+const AD_BAR_HEIGHT := 52.0
 
 @onready var _controller: WheelController = $WheelController
 @onready var _fish_anchor: Node3D = $World/FishDisplayAnchor
@@ -18,10 +20,16 @@ const MAX_TIME_STEP_SEC := 0.1
 @onready var _skip: ProgressBar = $WheelCanvas/SafeRoot/SkipHoldIndicator
 
 var _fish_id: StringName
+var _catch_seed: int = 0
 var _hold: float = 0.0
 var _touch_held: bool = false
 var _leaving: bool = false
 var _last_segment: int = -1
+var _respin_used: bool = false
+var _ad_busy: bool = false
+var _ad_bar: HBoxContainer
+var _respin_button: GameButton
+var _fight_button: GameButton
 
 
 func _ready() -> void:
@@ -48,6 +56,7 @@ func _ready() -> void:
 	_skip.show_percentage = false
 	_skip.max_value = WheelController.SKIP_HOLD_SEC
 	_skip.visible = false
+	_build_ad_bar()
 	_safe_root.resized.connect(_layout)
 	_layout.call_deferred()
 	_controller.wheel_resolved.connect(_on_resolved)
@@ -58,12 +67,13 @@ func _ready() -> void:
 	var seed := int(GameState.current_catch.get("seed", 0))
 	if seed == 0:
 		seed = RNGService.next_duel_seed()
+	_catch_seed = seed
 	_controller.start_wheel(_fish_id, seed, allow_skip)
 	_wheel.segments = _controller.segments
 
 
 func _process(delta: float) -> void:
-	if _leaving:
+	if _leaving or _ad_busy:
 		return
 	_wheel.turns = _controller.get_rotation_turns()
 	var segment := _controller.get_segment_under_pointer()
@@ -86,6 +96,7 @@ func _process(delta: float) -> void:
 		_fit_labels()
 		_result.visible = true
 		AudioManager.play_ui(&"ui_purchase")
+		_maybe_offer_respin()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -95,9 +106,113 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_resolved(duel_id: StringName) -> void:
 	_leaving = true
+	if is_instance_valid(_ad_bar):
+		_ad_bar.visible = false
 	GameState.set_tutorial_seen(&"wheel_seen")
 	GameState.current_duel = duel_id
 	SceneRouter.goto_duel(duel_id, _fish_id)
+
+
+func _build_ad_bar() -> void:
+	_ad_bar = HBoxContainer.new()
+	_ad_bar.name = "WheelAdBar"
+	_ad_bar.visible = false
+	_ad_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_ad_bar.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+	_safe_root.add_child(_ad_bar)
+
+	_respin_button = GameButton.new()
+	_respin_button.name = "RespinAdButton"
+	_respin_button.text = TextDb.t(&"wheel.ad.respin")
+	_respin_button.theme_type_variation = UiTokens.TYPE_ACCENT_BUTTON
+	_respin_button.icon_id = IconPainter.RETRY
+	_respin_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_respin_button.size_flags_stretch_ratio = 1.65
+	_respin_button.custom_minimum_size = Vector2(0.0, AD_BAR_HEIGHT)
+	_respin_button.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
+	_make_compact_button(_respin_button, 10)
+	_respin_button.pressed.connect(_on_respin_pressed)
+	_ad_bar.add_child(_respin_button)
+
+	_fight_button = GameButton.new()
+	_fight_button.name = "FightNowButton"
+	_fight_button.text = TextDb.t(&"wheel.ad.fight")
+	_fight_button.theme_type_variation = UiTokens.TYPE_CTA_BUTTON
+	_fight_button.icon_id = IconPainter.PLAY
+	_fight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fight_button.size_flags_stretch_ratio = 1.0
+	_fight_button.custom_minimum_size = Vector2(0.0, AD_BAR_HEIGHT)
+	_fight_button.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
+	_make_compact_button(_fight_button, 10)
+	_fight_button.pressed.connect(_on_fight_pressed)
+	_ad_bar.add_child(_fight_button)
+
+
+static func _make_compact_button(button: Button, side_margin: int) -> void:
+	var type_name := button.theme_type_variation if button.theme_type_variation != &"" else &"Button"
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var box := button.get_theme_stylebox(state, type_name)
+		if box is StyleBoxFlat:
+			var copy := box.duplicate() as StyleBoxFlat
+			copy.content_margin_left = side_margin
+			copy.content_margin_right = side_margin
+			button.add_theme_stylebox_override(state, copy)
+
+
+func _can_offer_respin() -> bool:
+	if _respin_used or not GameState.is_tutorial_seen(&"wheel_seen"):
+		return false
+	if WheelController.distinct_duel_count(_fish_id) < 2:
+		return false
+	return AdManager.can_offer_wheel_respin(_catch_seed)
+
+
+func _maybe_offer_respin() -> void:
+	if not _can_offer_respin():
+		return
+	_ad_bar.visible = true
+	_respin_button.disabled = false
+	_fight_button.disabled = false
+	_controller.extend_reveal(RESPIN_REVEAL_SEC)
+	_layout()
+
+
+func _on_respin_pressed() -> void:
+	if _leaving or _ad_busy or not _can_offer_respin():
+		return
+	_ad_busy = true
+	_touch_held = false
+	_respin_button.disabled = true
+	_fight_button.disabled = true
+	_controller.set_reveal_paused(true)
+	var earned := await AdManager.show_rewarded(&"wheel_respin")
+	if not is_inside_tree():
+		return
+	_ad_busy = false
+	if not earned:
+		_respin_button.disabled = false
+		_fight_button.disabled = false
+		_controller.set_reveal_paused(false)
+		_controller.extend_reveal(2.0)
+		return
+	_respin_used = true
+	AdManager.mark_wheel_respin_used(_catch_seed)
+	_ad_bar.visible = false
+	_result.visible = false
+	_wheel.highlight = -1
+	_last_segment = -1
+	_controller.set_reveal_paused(false)
+	var prev_duel := _controller.get_preselected_duel_id()
+	_controller.respin(_fish_id, RNGService.next_duel_seed(), true, prev_duel)
+	_wheel.segments = _controller.segments
+	_layout()
+
+
+func _on_fight_pressed() -> void:
+	if _leaving or _ad_busy:
+		return
+	_ad_bar.visible = false
+	_controller.finish_reveal_now()
 
 
 ## A crust pin pointing down into the wheel: a round head and a tip, with a
@@ -132,15 +247,20 @@ func _layout() -> void:
 	var margin := float(UiTokens.SPACE_12)
 	var text_width := maxf(area.x - margin * 2.0, 1.0)
 	# The fish stands in the upper part of the screen; the wheel fills the
-	# lower part, big and within thumb reach of the hold-to-skip.
-	var diameter := minf(minf(area.x * 0.94, area.y * 0.52), 560.0)
-	var centre := Vector2(area.x * 0.5, area.y - diameter * 0.5 - 48.0)
+	# lower part, leaving room at the bottom for the optional re-spin bar.
+	var has_ad_bar := is_instance_valid(_ad_bar) and _ad_bar.visible
+	var bottom_reserve := AD_BAR_HEIGHT + 22.0 if has_ad_bar else 48.0
+	var diameter := minf(minf(area.x * (0.90 if has_ad_bar else 0.94), area.y * (0.48 if has_ad_bar else 0.52)), 540.0)
+	var centre := Vector2(area.x * 0.5, area.y - diameter * 0.5 - bottom_reserve)
 	_fit_labels(text_width)
 	_place(_wheel, Rect2(centre - Vector2.ONE * diameter * 0.5, Vector2.ONE * diameter))
 	_place(_pointer, Rect2(centre.x - POINTER_SIZE * 0.5, centre.y - diameter * 0.5 - POINTER_SIZE * 0.45, POINTER_SIZE, POINTER_SIZE))
 	_place(_title, Rect2(margin, 0.0, text_width, 96.0))
 	_place(_result, Rect2(margin, centre.y - diameter * 0.5 - POINTER_SIZE - 108.0, text_width, 100.0))
 	_place(_skip, Rect2(centre.x - 110.0, area.y - 20.0, 220.0, 14.0))
+	if is_instance_valid(_ad_bar):
+		var bar_w := minf(text_width, 420.0)
+		_place(_ad_bar, Rect2((area.x - bar_w) * 0.5, area.y - AD_BAR_HEIGHT - 12.0, bar_w, AD_BAR_HEIGHT))
 
 
 func _fit_labels(width: float = -1.0) -> void:

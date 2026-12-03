@@ -16,6 +16,10 @@ const FIRST_BOSS_WIN_KEY := &"arowana_first_win_seen"
 @onready var _continue: GameButton = $ResultCanvas/SafeRoot/ContinueButton
 
 var _dialogue: DialogueBox
+var _rematch_button: GameButton
+var _result_data: Dictionary = {}
+var _dialogue_done: bool = false
+var _ad_busy: bool = false
 var _water_spot: Vector3 = Vector3.ZERO
 var _escape_dir: Vector3 = Vector3.ZERO
 var _toward_dir: Vector3 = Vector3.ZERO
@@ -25,6 +29,7 @@ func _ready() -> void:
 	var result: Dictionary = SceneRouter.get_context().get("result", {})
 	if result.is_empty():
 		result = {"duel_id": &"boxing", "fish_id": &"catfish_bruiser", "player_won": true, "duration_sec": 0.0, "seed": 0, "metrics": {}}
+	_result_data = result
 	_controller.setup_result(result)
 	_dialogue = DialogueBox.new()
 	_dialogue.name = "DialogueBox"
@@ -46,8 +51,20 @@ func _ready() -> void:
 	_continue.text = TextDb.t(&"duel.result.continue")
 	_continue.theme_type_variation = UiTokens.TYPE_CTA_BUTTON
 	_continue.icon_id = IconPainter.PLAY
-	_continue.pressed.connect(_controller.continue_from_result)
+	_continue.pressed.connect(_on_continue_pressed)
 	_continue.disabled = true
+
+	_rematch_button = GameButton.new()
+	_rematch_button.name = "RematchAdButton"
+	_rematch_button.text = TextDb.t(&"result.ad.rematch")
+	_rematch_button.theme_type_variation = UiTokens.TYPE_ACCENT_BUTTON
+	_rematch_button.icon_id = IconPainter.RETRY
+	_rematch_button.visible = false
+	_rematch_button.disabled = true
+	_rematch_button.pressed.connect(_on_rematch_pressed)
+	_safe_root.add_child(_rematch_button)
+	AdManager.rewarded_availability_changed.connect(_on_rewarded_availability_changed)
+
 	_safe_root.resized.connect(_layout)
 	_layout.call_deferred()
 
@@ -80,8 +97,92 @@ func _ready() -> void:
 		# The exchange is the story event (GDD 173.8), so it never plays twice.
 		StoryDirector.complete_event(&"story_arowana_first_win", false)
 		SaveManager.save_game(&"story")
+	_dialogue_done = true
 	_continue.disabled = false
+	_refresh_rematch_button()
+	_layout()
 	InputManager.give_focus(_continue)
+
+
+func _exit_tree() -> void:
+	if AdManager.rewarded_availability_changed.is_connected(_on_rewarded_availability_changed):
+		AdManager.rewarded_availability_changed.disconnect(_on_rewarded_availability_changed)
+
+
+func _result_catch_seed() -> int:
+	var catch_info: Dictionary = _result_data.get("catch", {})
+	if catch_info.has("seed"):
+		return int(catch_info["seed"])
+	return int(_result_data.get("seed", 0))
+
+
+func _can_offer_rematch() -> bool:
+	if bool(_result_data.get("player_won", false)):
+		return false
+	if bool(_result_data.get("rematch_used", false)):
+		return false
+	var duel_id: StringName = _result_data.get("duel_id", &"")
+	var fish_id: StringName = _result_data.get("fish_id", &"")
+	if not ContentIds.DUEL_IDS.has(duel_id) or GameData.get_fish(fish_id) == null:
+		return false
+	return AdManager.can_offer_rematch(_result_catch_seed())
+
+
+func _refresh_rematch_button() -> void:
+	if not is_instance_valid(_rematch_button):
+		return
+	var show_rematch := _dialogue_done and not _ad_busy and _can_offer_rematch()
+	_rematch_button.visible = show_rematch
+	_rematch_button.disabled = not show_rematch
+
+
+func _on_rewarded_availability_changed(_ready: bool) -> void:
+	_refresh_rematch_button()
+	_layout()
+
+
+func _on_rematch_pressed() -> void:
+	if _ad_busy or not _can_offer_rematch():
+		return
+	_ad_busy = true
+	_continue.disabled = true
+	_rematch_button.disabled = true
+	var earned := await AdManager.show_rewarded(&"duel_rematch")
+	if not is_inside_tree():
+		return
+	_ad_busy = false
+	if not earned:
+		_continue.disabled = false
+		_refresh_rematch_button()
+		return
+	var catch_seed := _result_catch_seed()
+	var fish_id: StringName = _result_data.get("fish_id", &"")
+	var duel_id: StringName = _result_data.get("duel_id", &"")
+	AdManager.mark_rematch_used(catch_seed)
+	var restored_catch: Dictionary = _result_data.get("catch", {}).duplicate(true)
+	restored_catch["fish_id"] = fish_id
+	restored_catch["rematch_used"] = true
+	if not restored_catch.has("seed"):
+		restored_catch["seed"] = catch_seed
+	GameState.current_catch = restored_catch
+	GameState.current_fish = fish_id
+	GameState.current_duel = duel_id
+	SceneRouter.goto_duel(duel_id, fish_id)
+
+
+func _on_continue_pressed() -> void:
+	if _ad_busy:
+		return
+	if AdManager.is_ads_enabled():
+		_ad_busy = true
+		_continue.disabled = true
+		if is_instance_valid(_rematch_button):
+			_rematch_button.disabled = true
+		await AdManager.maybe_show_interstitial(&"result_exit")
+		if not is_inside_tree():
+			return
+		_ad_busy = false
+	_controller.continue_from_result()
 
 
 ## Darto stands at his fishing spot facing the camera, the bucket on his
@@ -500,10 +601,14 @@ func _layout() -> void:
 	_place_wrapped(_title, Vector2(margin, area.y * 0.06), width, 64.0)
 	_place_wrapped(_detail, Vector2(margin, _title.position.y + _title.size.y + 4.0), width, 64.0)
 	_detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var button_width := minf(400.0, area.x)
+	var button_width := minf(400.0, area.x - margin * 2.0)
+	var button_x := (area.x - button_width) * 0.5
 	# CONTINUE takes the dialogue box's place once the talking is done.
-	var button_y := area.y - UiTokens.TOUCH_TARGET_PREFERRED - 40.0
-	_place(_continue, Rect2((area.x - button_width) * 0.5, button_y, button_width, UiTokens.TOUCH_TARGET_PREFERRED))
+	var button_y := area.y - UiTokens.TOUCH_TARGET_PREFERRED - 32.0
+	_place(_continue, Rect2(button_x, button_y, button_width, UiTokens.TOUCH_TARGET_PREFERRED))
+	if is_instance_valid(_rematch_button):
+		var rematch_y := button_y - UiTokens.TOUCH_TARGET_PREFERRED - float(UiTokens.SPACE_12)
+		_place(_rematch_button, Rect2(button_x, rematch_y, button_width, UiTokens.TOUCH_TARGET_PREFERRED))
 
 
 ## Places a wrapped label: width first, then height. A wrapped label's

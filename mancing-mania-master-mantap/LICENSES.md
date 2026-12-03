@@ -1,8 +1,13 @@
 # Licenses
 
-Catch and Brawl tidak memakai aset, musik, atau kode pihak ketiga selain Godot Engine dan dua font berlisensi terbuka di bawah (GDD Section 184.12, 187.8). Semua model, tekstur, UI, ikon, dan suara dibuat oleh generator di `tools/generators/` dan kode di repository ini.
+Catch and Brawl tidak memakai aset visual, musik, atau audio pihak ketiga. Kode dan pustaka pihak ketiga yang dipakai terbatas pada Godot Engine, dua font berlisensi terbuka di bawah (GDD Section 184.12, 187.8), serta plugin Poing Studios Godot AdMob (MIT) dan Google Mobile Ads SDK untuk iklan mobile (Android/iOS). Semua model 3D, tekstur, UI, ikon, dan suara dibuat oleh generator di `tools/generators/` dan kode di repository ini.
 
-Di dalam game, teks lisensi engine, daftar komponennya, dan lisensi lengkap kedua font bisa dibuka lewat **Settings → PRIVACY AND LICENSES → LICENSES**.
+Di dalam game, teks lisensi engine, daftar komponennya, atribusi plugin AdMob, dan lisensi lengkap kedua font bisa dibuka lewat **Settings → PRIVACY AND LICENSES → LICENSES**.
+
+## Plugin Iklan Mobile (Android/iOS)
+
+- **Poing Studios Godot AdMob Plugin (`v5.1.0`)**: MIT License, Copyright (c) 2023-present Poing Studios (`addons/admob/LICENSE`).
+- **Google Mobile Ads SDK & User Messaging Platform (UMP)**: ditambahkan saat Gradle build Android melalui dependensi resmi Google Maven (`com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk`).
 
 ## Font
 

@@ -152,13 +152,15 @@ func make_button(text: String, type_variation: StringName = &"") -> GameButton:
 
 ## Narrows a button's side padding so several fit on one row.
 func make_compact(button: Button, side_margin: int = UiTokens.SPACE_8) -> void:
+	var type_name := button.theme_type_variation if button.theme_type_variation != &"" else &"Button"
 	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
-		var box := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		var box := button.get_theme_stylebox(state, type_name) as StyleBoxFlat
 		if box == null:
 			continue
-		box.content_margin_left = side_margin
-		box.content_margin_right = side_margin
-		button.add_theme_stylebox_override(state, box)
+		var copy := box.duplicate() as StyleBoxFlat
+		copy.content_margin_left = side_margin
+		copy.content_margin_right = side_margin
+		button.add_theme_stylebox_override(state, copy)
 
 
 func clear_children(container: Node) -> void:

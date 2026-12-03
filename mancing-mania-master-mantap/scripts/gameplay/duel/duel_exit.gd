@@ -8,6 +8,14 @@ extends RefCounted
 ## Commits `result`, then routes on. Await it; it returns when the scene is
 ## on its way out.
 static func leave(result: Dictionary, overlay: DuelResultOverlay, dialog: ModalDialog) -> void:
+	# Preserve the catch snapshot before DuelOutcome.commit() clears it so a
+	# voluntary rewarded-ad rematch on loss keeps the original weight and caps
+	# rematches to once per catch.
+	var catch_snapshot := GameState.current_catch.duplicate(true)
+	if not catch_snapshot.is_empty():
+		if not result.has("catch"):
+			result["catch"] = catch_snapshot
+		result["rematch_used"] = bool(result.get("rematch_used", false)) or bool(catch_snapshot.get("rematch_used", false))
 	if not DuelOutcome.commit(result):
 		await report_save_failure(dialog)
 	if SceneRouter.has_scene(SceneRouter.SCENE_RESULT):

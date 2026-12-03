@@ -8,6 +8,11 @@
 
 config_version=5
 
+[admob]
+
+general/android/app_id="ca-app-pub-4245861986187797~8592962307"
+general/ios/enabled=false
+
 [application]
 
 config/name="Catch and Brawl"
@@ -32,6 +37,7 @@ GameState="*res://autoload/game_state.gd"
 SaveManager="*res://autoload/save_manager.gd"
 AudioManager="*res://autoload/audio_manager.gd"
 InputManager="*res://autoload/input_manager.gd"
+AdManager="*res://autoload/ad_manager.gd"
 SceneRouter="*res://autoload/scene_router.gd"
 StoryDirector="*res://autoload/story_director.gd"
 DebugService="*res://autoload/debug_service.gd"
@@ -49,6 +55,10 @@ window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg")
 
 [gui]
 

@@ -8,8 +8,11 @@ signal pay_debt_requested()
 
 var _rows: VBoxContainer
 var _total_label: Label
+var _bonus_row: HBoxContainer
+var _bonus_label: Label
 var _fee_row: HBoxContainer
 var _fee_label: Label
+var _waiver_label: Label
 var _cash_label: Label
 var _warning_label: Label
 var _pay_debt_button: GameButton
@@ -34,6 +37,20 @@ func build_content() -> void:
 	_total_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	total_row.add_child(_total_label)
 
+	var boost_color := UiTokens.GRASS_500.darkened(0.24)
+	_bonus_row = HBoxContainer.new()
+	_bonus_row.name = "AdBonusRow"
+	_bonus_row.visible = false
+	content.add_child(_bonus_row)
+	var bonus_name := make_label(TextDb.t(&"market.receipt.ad_bonus"), UiTokens.TYPE_SMALL)
+	bonus_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bonus_name.add_theme_color_override(&"font_color", boost_color)
+	_bonus_row.add_child(bonus_name)
+	_bonus_label = make_label("", UiTokens.TYPE_SMALL)
+	_bonus_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_bonus_label.add_theme_color_override(&"font_color", boost_color)
+	_bonus_row.add_child(_bonus_label)
+
 	var alert_color := UiTokens.RED_500.darkened(0.18)
 	_fee_row = HBoxContainer.new()
 	_fee_row.name = "CollectorFeeRow"
@@ -47,6 +64,12 @@ func build_content() -> void:
 	_fee_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_fee_label.add_theme_color_override(&"font_color", alert_color)
 	_fee_row.add_child(_fee_label)
+
+	_waiver_label = make_label(TextDb.t(&"market.receipt.fee_waived"), UiTokens.TYPE_SMALL)
+	_waiver_label.name = "FeeWaivedLabel"
+	_waiver_label.add_theme_color_override(&"font_color", boost_color)
+	_waiver_label.visible = false
+	content.add_child(_waiver_label)
 
 	_cash_label = make_label("", UiTokens.TYPE_SMALL)
 	content.add_child(_cash_label)
@@ -76,12 +99,18 @@ func open(sale: Dictionary) -> void:
 	for line: Dictionary in sale["lines"]:
 		_rows.add_child(MarketSellPanel.make_sale_line(line))
 	var cash_after := int(sale.get("cash_after", 0))
+	var ad_bonus := int(sale.get("ad_bonus", 0))
 	var fee := int(sale.get("collector_fee", 0))
+	var fee_waived := bool(sale.get("fee_waived", false))
 	var unpaid := int(sale.get("unpaid_sales", 0))
 	_total_label.text = Money.format_rp(int(sale["total"]))
+	_bonus_row.visible = ad_bonus > 0
+	if ad_bonus > 0:
+		_bonus_label.text = "+%s" % Money.format_rp(ad_bonus)
 	_fee_row.visible = fee > 0
 	if fee > 0:
 		_fee_label.text = "-%s" % Money.format_rp(fee)
+	_waiver_label.visible = fee_waived
 	_cash_label.text = TextDb.tf(&"market.receipt.cash", {"cash": Money.format_rp(cash_after)})
 	var has_debt := GameState.get_debt_remaining() > 0 and not GameState.is_postgame()
 	if fee > 0:

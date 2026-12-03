@@ -155,6 +155,11 @@ func is_leaving() -> bool:
 	return _leaving
 
 
+## True when the very next Warung sale would trigger CepatCash's reminder fee.
+func will_incur_collector_fee() -> bool:
+	return not GameState.is_postgame() and GameState.get_debt_remaining() > 0 and (GameState.get_unpaid_sales() + 1) >= ContentIds.DEBT_FEE_AFTER_SALES
+
+
 # --- Internals --------------------------------------------------------------
 
 func _sell(item_ids: Array[StringName]) -> Dictionary:
@@ -168,20 +173,32 @@ func _sell(item_ids: Array[StringName]) -> Dictionary:
 	var total := 0
 	for item_id: StringName in removed:
 		total += int(removed[item_id]) * GameData.get_item_sale_value(item_id)
+	var ad_bonus := 0
+	if total > 0 and AdManager.is_sale_bonus_active():
+		ad_bonus = roundi(float(total) * AdManager.get_sale_bonus_rate())
+		AdManager.consume_sale_bonus()
 	var unpaid_sales := GameState.record_unpaid_sale()
 	var collector_fee := 0
+	var fee_waived := false
 	if unpaid_sales >= ContentIds.DEBT_FEE_AFTER_SALES:
-		# Cap at half the sale so tiny trash-only sales never leave Darto with nothing.
-		collector_fee = mini(ContentIds.DEBT_REMINDER_FEE, total / 2)
-	var net_total := maxi(total - collector_fee, 0)
+		if AdManager.is_fee_waiver_active():
+			fee_waived = true
+			AdManager.consume_fee_waiver()
+		else:
+			# Cap at half the sale so tiny trash-only sales never leave Darto with nothing.
+			collector_fee = mini(ContentIds.DEBT_REMINDER_FEE, total / 2)
+	var gross_total := total + ad_bonus
+	var net_total := maxi(gross_total - collector_fee, 0)
 	sale["total"] = total
+	sale["ad_bonus"] = ad_bonus
 	sale["collector_fee"] = collector_fee
+	sale["fee_waived"] = fee_waived
 	sale["net_total"] = net_total
 	sale["unpaid_sales"] = unpaid_sales
 	sale["cash_before"] = GameState.get_cash()
 	GameState.add_cash(net_total)
 	sale["cash_after"] = GameState.get_cash()
-	GameState.increment_stat(&"lifetime_sales", total)
+	GameState.increment_stat(&"lifetime_sales", gross_total)
 	_finish_transaction(KIND_SELL, sale, &"sale")
 	return sale
 
@@ -213,6 +230,15 @@ func _build_sale(item_ids: Array[StringName]) -> Dictionary:
 		sale["items_sold"] = int(sale["items_sold"]) + quantity
 		var category_total := "fish_total" if is_fish else "trash_total"
 		sale[category_total] = int(sale[category_total]) + int(line["subtotal"])
+	var base_total := int(sale["total"])
+	var ad_bonus := roundi(float(base_total) * AdManager.get_sale_bonus_rate()) if (base_total > 0 and AdManager.is_sale_bonus_active()) else 0
+	var expected_fee := mini(ContentIds.DEBT_REMINDER_FEE, base_total / 2) if (base_total > 0 and will_incur_collector_fee()) else 0
+	var fee_waived := expected_fee > 0 and AdManager.is_fee_waiver_active()
+	sale["ad_bonus"] = ad_bonus
+	sale["expected_collector_fee"] = expected_fee
+	sale["fee_waived"] = fee_waived
+	sale["collector_fee"] = 0 if fee_waived else expected_fee
+	sale["net_total"] = maxi(base_total + ad_bonus - int(sale["collector_fee"]), 0)
 	sale["cash_before"] = GameState.get_cash()
 	sale["cash_after"] = GameState.get_cash()
 	return sale
@@ -220,7 +246,8 @@ func _build_sale(item_ids: Array[StringName]) -> Dictionary:
 
 func _empty_sale() -> Dictionary:
 	return {
-		"lines": [], "total": 0, "collector_fee": 0, "net_total": 0, "unpaid_sales": 0,
+		"lines": [], "total": 0, "ad_bonus": 0, "collector_fee": 0,
+		"expected_collector_fee": 0, "fee_waived": false, "net_total": 0, "unpaid_sales": 0,
 		"items_sold": 0, "fish_total": 0, "trash_total": 0,
 		"cash_before": GameState.get_cash(), "cash_after": GameState.get_cash(),
 	}

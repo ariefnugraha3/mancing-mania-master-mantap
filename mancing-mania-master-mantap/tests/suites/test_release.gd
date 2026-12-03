@@ -39,16 +39,27 @@ func test_privacy_screen_is_in_settings() -> bool:
 	var privacy := settings.find_child("Privacy", true, false) as PrivacyOverlay
 	privacy.open()
 	await wait_frames(2)
-	for line: String in ["NO ACCOUNT REQUIRED", "NO ADS", "NO ANALYTICS", "NO PERSONAL DATA COLLECTION BY THE GAME", "SAVE DATA STAYS ON THIS DEVICE/BROWSER"]:
+	for line: String in [
+		"NO ACCOUNT REQUIRED",
+		"OPTIONAL REWARDED & LIMITED ADS (GOOGLE ADMOB)",
+		"NO DEVELOPER ANALYTICS OR TRACKING",
+		"PLAYABLE FULLY OFFLINE",
+		"SAVE DATA STAYS ON THIS DEVICE/BROWSER",
+	]:
 		check(privacy.get_page_text().contains(line), "summary: %s" % line)
+	var ad_opt_btn := privacy.find_child("AdPrivacyOptionsButton", true, false) as BaseButton
+	check(ad_opt_btn != null, "Privacy has AdPrivacyOptionsButton for UMP regions")
+	check_eq(ad_opt_btn.visible, AdManager.is_privacy_options_required(), "AdPrivacyOptionsButton follows UMP requirement")
 	(privacy.find_child("ReadFullPolicy", true, false) as BaseButton).pressed.emit()
 	await wait_frames(2)
 	check_eq(privacy.get_page(), &"policy", "READ FULL PRIVACY POLICY opens the policy")
+	check(privacy.get_page_text().contains("Google AdMob"), "the full policy discloses Google AdMob offline")
 	check(privacy.get_page_text().contains("does not collect, sell, or share personal information"), "the full policy text is shown offline")
 	privacy.on_cancel()
 	(privacy.find_child("Licenses", true, false) as BaseButton).pressed.emit()
 	await wait_frames(2)
 	check(privacy.get_page_text().contains("MIT"), "the engine licence is shown")
+	check(privacy.get_page_text().contains("Poing Studios Godot AdMob Plugin"), "AdMob plugin MIT attribution is shown")
 	# The font licences travel with the fonts (GDD 184.12, 187.8).
 	check(privacy.get_page_text().contains("SIL OPEN FONT LICENSE Version 1.1"), "Fredoka's OFL text is shown in full")
 	check(privacy.get_page_text().contains("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION"), "Chewy's Apache License text is shown in full")
@@ -95,6 +106,7 @@ func test_export_presets_follow_the_release_contract() -> bool:
 	var apk: String = by_name.get("Android APK (test)", "")
 	if apk != "":
 		check_eq(int(presets.get_value(apk + ".options", "gradle_build/export_format")), 0, "it exports an APK")
+		check(bool(presets.get_value(apk + ".options", "gradle_build/use_gradle_build")), "APK preset uses Gradle build for Poing AdMob")
 		check_eq(presets.get_value(apk, "export_path"), "build/android/CatchAndBrawl-test.apk", "into build/android")
 		check_eq(presets.get_value(apk + ".options", "package/unique_name"), "com.catchandbrawl.game", "same application ID")
 		check_eq(presets.get_value(apk, "exclude_filter"), presets.get_value(android, "exclude_filter"), "same package contents")
@@ -104,8 +116,10 @@ func test_export_presets_follow_the_release_contract() -> bool:
 		for key: String in presets.get_section_keys(section):
 			if key.begins_with("keystore/"):
 				check_eq(str(presets.get_value(section, key)), "", "%s %s is empty" % [presets.get_value(section.trim_suffix(".options"), "name", section), key])
+	check(bool(presets.get_value(android + ".options", "gradle_build/use_gradle_build")), "Android AAB preset uses Gradle build for Poing AdMob")
+	check(bool(presets.get_value(android + ".options", "permissions/internet")), "Android enables INTERNET solely for Google AdMob")
 	for key: String in presets.get_section_keys(android + ".options"):
-		if key.begins_with("permissions/") and key != "permissions/custom_permissions":
+		if key.begins_with("permissions/") and key != "permissions/custom_permissions" and key != "permissions/internet":
 			check(not bool(presets.get_value(android + ".options", key)), "no %s" % key)
 	check((presets.get_value(android + ".options", "permissions/custom_permissions") as PackedStringArray).is_empty(), "no custom permission")
 	for section: String in [web, android, ios]:

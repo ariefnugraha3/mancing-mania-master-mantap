@@ -40,6 +40,7 @@ var _elapsed: float = 0.0
 var _total_turn: float = 0.0
 var _allow_skip: bool = false
 var _reveal_left: float = 0.0
+var _reveal_paused: bool = false
 var _skipped: bool = false
 
 
@@ -65,9 +66,68 @@ func start_wheel(fish_id: StringName, seed: int, allow_skip: bool) -> void:
 	_total_turn = float(turns) + segment_angle(_segment) / TAU
 	_elapsed = 0.0
 	_allow_skip = allow_skip
+	_reveal_paused = false
 	_skipped = false
 	_state = STATE_SPINNING
 	GameLog.info(&"WHEEL", "spin", {"fish": fish_id, "duel": _duel, "segment": _segment})
+
+
+## Voluntary rewarded-ad re-spin: spins again and guarantees a different duel
+## whenever the spot's wheel contains at least two distinct duels.
+func respin(fish_id: StringName, seed: int, allow_skip: bool, exclude_duel: StringName = &"") -> void:
+	segments = segments_for(fish_id)
+	_duel = pick_duel_excluding(fish_id, seed, exclude_duel)
+	var choices: Array[int] = []
+	for index: int in segments.size():
+		if segments[index] == _duel:
+			choices.append(index)
+	_segment = choices[RNGService.choose_index(&"wheel_segment", seed, choices.size())]
+	_spin_sec = lerpf(MIN_SPIN_SEC, MAX_SPIN_SEC, RNGService.roll_float(&"wheel_time", seed))
+	var turns := MIN_TURNS + RNGService.choose_index(&"wheel_turns", seed, 2)
+	_total_turn = float(turns) + segment_angle(_segment) / TAU
+	_elapsed = 0.0
+	_allow_skip = allow_skip
+	_reveal_paused = false
+	_skipped = false
+	_state = STATE_SPINNING
+	GameLog.info(&"WHEEL", "respin", {"fish": fish_id, "duel": _duel, "excluded": exclude_duel, "segment": _segment})
+
+
+func set_reveal_paused(paused: bool) -> void:
+	_reveal_paused = paused
+
+
+func extend_reveal(seconds: float) -> void:
+	if _state == STATE_REVEAL:
+		_reveal_left = maxf(_reveal_left, seconds)
+
+
+func finish_reveal_now() -> void:
+	if _state != STATE_REVEAL:
+		return
+	_reveal_paused = false
+	_reveal_left = 0.0
+	_state = STATE_DONE
+	wheel_resolved.emit(_duel)
+
+
+static func distinct_duel_count(fish_id: StringName) -> int:
+	var duels: Array[StringName] = []
+	for duel_id: StringName in segments_for(fish_id):
+		if not duels.has(duel_id):
+			duels.append(duel_id)
+	return duels.size()
+
+
+static func pick_duel_excluding(fish_id: StringName, seed: int, exclude_duel: StringName) -> StringName:
+	var wheel := segments_for(fish_id)
+	var candidates: Array[StringName] = []
+	for duel_id: StringName in wheel:
+		if duel_id != exclude_duel and not candidates.has(duel_id):
+			candidates.append(duel_id)
+	if candidates.is_empty():
+		return pick_duel(fish_id, seed)
+	return candidates[RNGService.choose_index(&"wheel_respin", seed, candidates.size())]
 
 
 ## Jumps to the reveal. Only allowed after the first Wheel has been seen.
@@ -155,6 +215,8 @@ func advance(delta: float) -> void:
 				_elapsed = _spin_sec
 				_begin_reveal(REVEAL_SEC)
 		STATE_REVEAL:
+			if _reveal_paused:
+				return
 			_reveal_left -= minf(maxf(delta, 0.0), 0.1)
 			if _reveal_left <= 0.0:
 				_state = STATE_DONE

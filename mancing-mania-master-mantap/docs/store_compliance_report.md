@@ -38,26 +38,34 @@ Smoke test Chromium (Chrome headless, WebGL 2 lewat SwiftShader): halaman memuat
 | Label launcher | Catch and Brawl (Section 186.4). Launcher ponsel bisa memotong label panjang; cek di perangkat. |
 | Versi | 1.0.0-rc.1, versionCode 9901 |
 | Orientasi Android | portrait |
-| Arsitektur | arm64-v8a |
-| Permission | tidak ada |
+| Arsitektur | arm64-v8a, armeabi-v7a |
+| Permission | `INTERNET` (khusus Google AdMob; `com.google.android.gms.permission.AD_ID` digabung otomatis oleh SDK GMA saat Gradle build). Semua permission lain (kamera, mikrofon, lokasi, kontak, getar) tetap mati. |
 
-Teks listing Google Play dan itch.io dipakai apa adanya dari Section 186.7 dan 186.8 (pendek, panjang, tag). Tidak ada klaim yang tidak ada di game: semua fitur yang disebut sudah ada di build ini, termasuk Free Fishing setelah cerita dan tanpa iklan/IAP.
+Teks listing Google Play dan itch.io harus konsisten dengan build ini: semua fitur yang disebut sudah ada, termasuk Free Fishing setelah cerita, tanpa IAP/pembelian dalam aplikasi, serta iklan Rewarded opsional & Interstitial terbatas di versi mobile (Google AdMob).
 
 Data publisher (`publisher_display_name`, `publisher_support_email`, `privacy_policy_https_url`) **belum diisi** — tidak boleh dikarang (Section 186.10). Isi `release/publisher_metadata.json` dari contoh `release/publisher_metadata.example.json`. `tools/release/release_tool.gd --validate` sengaja gagal sampai ini dan email di kebijakan privasi diisi.
 
-## Privasi dan Data Safety (Section 187)
+## Privasi, Iklan (Google AdMob), dan Data Safety (Section 187)
 
 Diverifikasi terhadap kode:
 
-- Tidak ada kelas jaringan di kode runtime (`HTTPRequest`, `HTTPClient`, socket, WebSocket, WebRTC, `JavaScriptBridge`, `OS.shell_open`) dan tidak ada URL — dikunci oleh `release.test_runtime_code_has_no_network_access`.
-- Tidak ada SDK iklan, analitik, crash reporting, akun, atau login. Tidak ada plugin atau GDExtension.
-- Preset Android tanpa permission apa pun, termasuk INTERNET — dikunci oleh `release.test_export_presets_follow_the_release_contract`.
+- Kode gameplay & runtime sendiri (`scripts/`, `autoload/`, `scenes/`) tidak memakai kelas jaringan (`HTTPRequest`, `HTTPClient`, socket, WebSocket, WebRTC, `JavaScriptBridge`, `OS.shell_open`) dan tidak memuat URL — dikunci oleh `release.test_runtime_code_has_no_network_access`.
+- Iklan mobile menggunakan **Poing Studios Godot AdMob Plugin v5.1.0** + **Google Mobile Ads SDK** + **Google UMP (User Messaging Platform)** hanya pada Android/iOS. Versi Web/Desktop dan perangkat offline tidak melakukan permintaan iklan dan game tetap 100% bisa dimainkan offline.
+- Rating konten iklan diset maksimal `PG` (`RequestConfiguration.MAX_AD_CONTENT_RATING_PG`). Build debug selalu memakai Google Test Ad Unit IDs (`ca-app-pub-3940256099942544/...`).
+- Preset Android hanya mengaktifkan `permissions/internet=true` (dan `gradle_build/use_gradle_build=true`) — dikunci oleh `release.test_export_presets_follow_the_release_contract`.
 - Save, setting, statistik, Fish Book, dan cerita disimpan lokal (`user://`); di Web lewat storage browser. Settings di Web menampilkan peringatan bahwa menghapus data situs menghapus save.
-- Layar **Settings → PRIVACY AND LICENSES**: ringkasan lima baris Section 187.7, kebijakan lengkap Section 187.6, dan lisensi engine, semuanya offline.
+- Layar **Settings → PRIVACY AND LICENSES**: ringkasan lima baris (jujur menyatakan iklan Google AdMob opsional & terbatas + 100% bisa offline), kebijakan lengkap, tombol **AD PRIVACY OPTIONS** (tampil otomatis bila UMP mewajibkannya di wilayah EEA/UK/CH), serta lisensi engine, font, dan Poing AdMob.
 
-Jawaban Data Safety yang dimaksud (dicek ulang saat submission, **tugas pemilik**): app tidak mengumpulkan data; app tidak membagikan data; tidak ada akun sehingga tidak perlu mekanisme hapus akun; tidak ada data iklan, keuangan, lokasi, atau informasi pribadi.
+Jawaban Google Play Console yang perlu disiapkan (**tugas pemilik**):
+- **Ads declaration**: **Yes, my app contains ads** (Google AdMob).
+- **Advertising ID declaration**: **Yes** (Advertising or marketing — Google Mobile Ads SDK).
+- **Data Safety**:
+  - Data dikumpulkan/dibagikan oleh SDK pihak ketiga (Google Mobile Ads SDK): **Device or other IDs** (Advertising ID), **Approximate location** (berbasis IP), **App activity** (interaksi iklan), dan **App info and performance** (diagnostik/crash SDK) — untuk tujuan *Advertising or marketing*, *Analytics (SDK)*, dan *Fraud prevention*.
+  - Semua data yang dikirim SDK dienkripsi saat transit (HTTPS).
+  - Pengembang sendiri tidak mengumpulkan data, tidak ada akun, dan tidak ada server pengembang.
+  - Pasang file `app-ads.txt` di domain developer/website yang terdaftar di Google Play Listing.
 
-Tersisa sebelum rilis publik: email dukungan di `PRIVACY_POLICY.md`, `release/privacy_policy.html`, dan teks dalam game `privacy.policy.contact.body`; URL HTTPS publik untuk kebijakan privasi.
+Tersisa sebelum rilis publik: email dukungan di `PRIVACY_POLICY.md`, `release/privacy_policy.html`, dan teks dalam game `privacy.policy.contact.body`; URL HTTPS publik untuk kebijakan privasi; serta mengisi **AdMob App ID** & **Ad Unit IDs** produksi (lihat `README_BUILD.md`).
 
 ## Rating konten (Section 188)
 
@@ -65,18 +73,18 @@ Jawaban kuesioner berdasarkan isi build ini:
 
 | Kategori | Jawaban |
 |---|---|
-| Kekerasan | Ya, ringan dan kartun: ikan bertinju dengan Darto, panco, pose KO berlebihan. Tanpa darah, luka realistis, senjata, atau kekerasan antar manusia. |
-| Judi | Referensi naratif ke kecanduan judi online Darto di masa lalu dan akibatnya. Tidak ada taruhan, kasino, slot, mata uang taruhan, loot box, atau uang sungguhan. Wheel of Fate hanya memilih satu dari empat minigame tanpa biaya dan tanpa hadiah ekonomi. |
+| Kekerasan | Ya, ringan dan kartun: ikan bertinju dengan Darto, panco, silat, pose KO berlebihan. Tanpa darah, luka realistis, senjata, atau kekerasan antar manusia. |
+| Judi | Referensi naratif ke kecanduan judi online Darto di masa lalu dan akibatnya. Tidak ada taruhan, kasino, slot, mata uang taruhan, loot box, atau uang sungguhan. Wheel of Fate hanya memilih minigame tanpa biaya dan tanpa hadiah ekonomi. |
 | Bahasa | Ejekan ringan, tanpa kata kasar. |
 | Seksual | Tidak ada. Nisa anak-anak dan tidak pernah disensualisasi. |
 | Obat/alkohol/rokok | Tidak ada. Herbal Tonic dan Black Coffee adalah item biasa. |
 | Horor | Tidak ada. |
 | Interaksi pengguna | Tidak ada chat, UGC, profil, atau multiplayer. |
-| Pembelian | Tidak ada IAP, iklan, atau mata uang berbayar. |
-| Lokasi / data sensitif | Tidak ada. |
+| Pembelian & Iklan | Tidak ada IAP atau mata uang berbayar. Mengandung iklan (Google AdMob: Rewarded Video opsional & Interstitial terbatas). |
+| Lokasi / data sensitif | Tidak ada izin lokasi perangkat; Google AdMob dapat memperkirakan lokasi kasar dari IP sesuai kebijakan privasi. |
 
 Target audiens 13+ (Section 188.4). Rating akhir ditentukan IARC dan bisa berbeda per wilayah.
 
 ## Lisensi (Section 187.8)
 
-Tidak ada aset, musik, atau kode pihak ketiga selain Godot Engine dan dua font berlisensi terbuka (revisi 6.3): Fredoka (SIL OFL 1.1) dan Chewy (Apache 2.0). Keduanya gratis untuk penggunaan komersial dan boleh di-embed di aplikasi. `LICENSES.md` memuat lisensi MIT Godot, daftar 102 komponen pihak ketiga yang dibawa template export, serta rincian dan hash kedua font. Teks lengkap semuanya, termasuk lisensi font, juga tampil di layar LICENSES di dalam game.
+Tidak ada aset visual, musik, atau audio pihak ketiga. Pustaka pihak ketiga terbatas pada Godot Engine (MIT), dua font berlisensi terbuka (Fredoka SIL OFL 1.1 dan Chewy Apache 2.0), serta Poing Studios Godot AdMob Plugin (MIT) + Google Mobile Ads SDK. `LICENSES.md` dan layar LICENSES di dalam game memuat semua atribusi dan teks lisensi lengkap.
