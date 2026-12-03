@@ -1,22 +1,22 @@
 - **CEPATCASH:** TOTAL UTANG: Rp 2.000.000
-- **CEPATCASH:** Tunggakan Anda masih menunggak. Kekecewaan kami juga ikut menunggak.
-- **DARTO:** ...Wajar sih.
-- **DARTO:** Tapi uang aku tinggal sepuluh ribu.
-- **RINI:** Aku berangkat ke pabrik dulu.
+- **CEPATCASH:** Tunggakan Anda masih menunggak. Tolong segera dibayarkan.
+- **DARTO:** ...Gimana ya.
+- **DARTO:** Uangku tinggal sepuluh ribu lagi.
+- **RINI:** Aku berangkat ke pabrik dulu ya.
 - **DARTO:** Iya, hati-hati.
-- **RINI:** Kamu buka aplikasi itu lagi?
+- **RINI:** Kamu buka aplikasi judol itu lagi, mas?
 - **DARTO:** Nggak kok.
-- **DARTO:** Udah aku hapus semua.
-- **RINI:** Bagus.
-- **RINI:** Kalau cuma ngehapus saja sih gampang.
+- **DARTO:** Udah aku hapus semua dari kemarin.
+- **RINI:** Bagus deh.
+- **RINI:** Tapi kalau cuma ngehapus aja sih gampang.
 - **DARTO:** Iya, Aku tahu.
 - **RINI:** Ada nasi di rice cooker.
 - **DARTO:** Oke.
 - **RINI:** Rice cooker-nya jangan dijual lagi.
-- **DARTO:** Itu kan cuma pernah sekali.
+- **DARTO:** Itu kan cuma pernah sekali, lagi kepepet juga kan.
 - **RINI:** Makanya aku bilang lagi.
-- **DARTO:** Baiklah.
-- **DARTO:** Nggak ada jalan pintas.
+- **DARTO:** Iya deh iya.
+- **DARTO:** Nggak ada jalan pintas buat dapetin uang.
 
 ---
 
@@ -25,78 +25,78 @@
 - **LELE JAGOAN:** Kau tuli? Aku bilang turunkan aku!
 - **DARTO:** Ikan kok bisa ngomong?!
 - **LELE JAGOAN:** Kamu sendiri kenapa bisa menganggur?
-- **DARTO:** Gak sopan banget.
+- **DARTO:** Gak sopan banget ikan ini.
 - **LELE JAGOAN:** Ayo berantem aja.
 
 ---
 
 - **BU YATI:** Ikannya masih seger?
-- **DARTO:** Banget.
+- **DARTO:** Seger banget.
 - **BU YATI:** Masih bisa gerak?
 - **DARTO:** Secara emosional sih iya.
 - **BU YATI:** Taruh aja di timbangan.
 
 ---
 
-- **DARTO:** Lebih banyak dari yang saya kira.
-- **BU YATI:** Ya jangan banyak berharap. Gak bagus.
+- **DARTO:** Ternyata lebih banyak dari yang saya kira.
+- **BU YATI:** Ya, tapi jangan banyak berharap. Gak bagus buat kesehatan mental.
 
 ---
 
-- **DARTO:** Satu cicilan beres.
+- **DARTO:** Syukurlah satu cicilan beres.
 - **BU YATI:** Tinggal satu juta tujuh ratus sembilan puluh ribu lagi.
 - **DARTO:** ...Nggak usah disebut lengkap gitu, Bu.
-- **BU YATI:** Kamu kelihatan terlalu santai.
+- **BU YATI:** Kamu kelihatannya terlalu santai sih.
 
 ---
 
 - **DARTO:** Seratus ribu.
 - **BU YATI:** Itu cuma angka.
-- **DARTO:** Angka yang lumayan.
-- **BU YATI:** Lebih kecil dari dua juta.
+- **DARTO:** Angka yang lumayan besar kan.
+- **BU YATI:** Tapi lebih kecil dari dua juta.
 - **DARTO:** Kayaknya gak perlu disebutin deh.
 - **BU YATI:** Biar jelas aja.
 
 ---
 
 - **RINI:** Gimana danaunya?
-- **DARTO:** Cukup untung buat balik lagi.
+- **DARTO:** Cukup nguntungin buat balik lagi nanti.
 - **RINI:** Balik ke danau atau balik ke rumah?
-- **DARTO:** Dua-duanya.
+- **DARTO:** Dua-duanya dong.
 - **RINI:** Jawaban bagus.
 
 ---
 
-- **RINI:** Aku lihat pembayarannya.
+- **RINI:** Aku tadi lihat pembayarannya.
 - **DARTO:** Pembayaran bagus atau pembayaran jelek?
-- **RINI:** Pembayaran itu umumnya bagus, mas Darto.
+- **RINI:** Pembayaran itu biasanya sih bagus ya, mas Darto.
 - **DARTO:** Cuma ngecek kategorinya aja.
-- **RINI:** Lanjutkan.
+- **RINI:** Lanjutin sampai lunas ya.
 
 ---
 
 - **BU YATI:** Bapak mobil boks putih telepon lagi.
 - **DARTO:** Mau lele lagi?
-- **BU YATI:** Baung. Ikan kali. Danaumu nggak ada.
-- **DARTO:** Ada kali di sebelah sana, ngelewatin jembatan tua.
+- **BU YATI:** Baung. Ikan kali. Di danau sini nggak ada.
+- **DARTO:** Ada kali di sebelah sana, ngelewatin jembatan tua. Pasti ada di sana.
 - **BU YATI:** Kali Kenanga. Arusnya kuat. Harus pakai kail arus. Beli saja.
 - **DARTO:** Pasti beli dari Ibu.
 - **BU YATI:** Tentu saja dari saya. Dan ikannya kamu jual ke saya.
 - **DARTO:** Tapi kan di jembatan ada pembeli juga.
-- **BU YATI:** Yang timbangannya miring itu? Silakan. Rugi nanti.
-- **DARTO:** ...Yaudah iya, saya jual ke Ibu.
+- **BU YATI:** Yang timbangannya gak imbang itu? Silakan. Palingan rugi juga nanti.
+- **DARTO:** ...Yaudah iya, saya jual ke Ibu deh.
 - **BU YATI:** Bagus. Ikan dari mana pun, ujungnya tetap ke sini.
 
 ---
 
 - **NISA:** Yah?
 - **DARTO:** Hai. Semua aman?
-- **NISA:** Kata Ibu, Ayah sekarang mancing.
-- **DARTO:** Ya kurang lebih seperti itu. Tapi, ada yang lain.
-- **NISA:** Lainnya apa?
+- **NISA:** Kata Ibu, Ayah sekarang mancing ikan.
+- **DARTO:** Ya kurang lebih kayak itu. Tapi, ada istilah lain.
+- **NISA:** Istilah lain apa?
 - **DARTO:** Kerja bareng ikan yang agresifnya nggak wajar.
-- **NISA:** Kata Ibu, ikannya ngajak berantem.
-- **DARTO:** Ibu kayaknya kebanyakan cerita.
+- **NISA:** Kata Ibu, ikannya ngajak berantem terus.
+- **DARTO:** Ibu kayaknya kebanyakan cerita deh.
 - **NISA:** Ayah menang?
 - **DARTO:** Sebagian.
 - **NISA:** Yang paling aneh yang mana?
@@ -115,50 +115,50 @@
 
 - **NISA:** Yah, dekat asramaku ada waduk.
 - **DARTO:** Oh ya?
-- **NISA:** Kata anak-anak ada ikan red devil di sana. Galak.
-- **DARTO:** Ayah sudah ketemu ikan galak. Ayah udah profesional sekarang.
-- **NISA:** Kalau ke sana, lambaikan tangan ke sekolahku.
+- **NISA:** Kata anak-anak ada ikan red devil di sana. Ikannya galak.
+- **DARTO:** Ayah udah pernah ketemu sama ikan galak. Ayah udah lebih profesional sekarang.
+- **NISA:** Kalau ke sana, lambaikan tangan ke sekolah aku yaa.
 
 ---
 
-- **BU YATI:** Waduk Melati? Kamu butuh senar panjang. Airnya dalam.
-- **DARTO:** Di sana kan ada koperasi nelayan.
-- **BU YATI:** Khusus anggota. Butuh fotokopi KTP dan KK tiga lembar terus nunggu dua minggu.
+- **BU YATI:** Waduk Melati? Kamu butuh senar yang lebih panjang soalnya airnya dalam.
+- **DARTO:** Di sana kan ada koperasi nelayan, nanti saya beli disana aja.
+- **BU YATI:** Itu khusus anggota. Butuh fotokopi KTP dan KK tiga lembar terus nunggu dua minggu baru beres, kadang 1 bulan malah.
 - **DARTO:** Kalau Ibu?
 - **BU YATI:** Saya cuma tanya satu hal.
 - **DARTO:** Ikannya seger?
-- **BU YATI:** Nah. Kamu sudah hafal prosedurnya.
+- **BU YATI:** Nah. Kamu sudah hafal prosedurnya kan.
 
 ---
 
-- **RINI:** Kamu udah lewat setengah jalan.
-- **DARTO:** Iya, aku sadar.
-- **RINI:** Biasanya kamu menghindar kalau lihat angka.
-- **DARTO:** Aku lagi coba hobi baru.
+- **RINI:** Kamu udah lewat setengah jalan pelunasan, mas.
+- **DARTO:** Iya, aku tau kok.
+- **RINI:** Biasanya kamu ngehindar kalau lihat angka sisanya.
+- **DARTO:** Aku lagi coba hobi baru sekarang.
 - **RINI:** Melihat angka?
-- **DARTO:** Ngeberesin sesuatu.
+- **DARTO:** Ngeberesin sesuatu yang aku mulai.
 - **RINI:** Kalau itu udah beres...
 - **RINI:** Atap di dapur masih bocor.
 - **DARTO:** Romantis.
-- **RINI:** Aku serius.
+- **RINI:** Kok romantis sih? Aku serius.
 - **DARTO:** Aku tahu.
-- **RINI:** Maksud aku abis bayar hutang itu, mas Darto.
+- **RINI:** Maksud aku abis bayar hutang itu nanti benerin atap dapur, mas Darto.
 - **DARTO:** Iya.
 - **DARTO:** Paham kok paham.
 
 ---
 
-- **RINI:** Kata Bu Yati kamu mau ke muara.
+- **RINI:** Kata Bu Yati kamu mau ke muara, mas?
 - **DARTO:** Cepat juga beritanya nyebar.
 - **RINI:** Bapak dulu suka cari kepiting di sana.
-- **DARTO:** Iyakah? Aku baru tahu.
+- **DARTO:** Oh ya? Aku baru tahu.
 - **RINI:** Selalu dibawa terus dijual ke warung yang sama.
 - **DARTO:** Warung Bu Yati?
-- **RINI:** Waktu itu masih punya ibunya. Pakai sepatu bot. Becek.
+- **RINI:** Waktu itu masih punya ibunya. Nanti pakai sepatu bot ya, mas. Di sana becek.
 
 ---
 
-- **BU YATI:** Bapak mertuamu jual kepiting ke kami selama dua puluh tahun.
+- **BU YATI:** Bapak mertuamu jual kepiting ke sini selama dua puluh tahun.
 - **DARTO:** Dua puluh tahun di warung yang sama?
 - **BU YATI:** Timbangan kami nggak pernah curang. Dia nggak pernah jual ke tempat lain.
 - **DARTO:** Pantas semuanya ujungnya ke sini.
