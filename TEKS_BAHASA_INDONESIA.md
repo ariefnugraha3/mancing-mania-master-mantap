@@ -353,32 +353,32 @@
 ---
 
 - **NISA:** Ayah, jangan lupa makan ya.
-- **RINI:** Rice cooker masih di rumah kan? Bagus.
+- **RINI:** Rice cooker masih di rumah kan? Bagus kalo gitu.
 - **NISA:** Bawa pulang yang besar ya!
-- **RINI:** Kata Bu Yati, kamu pelanggan terbaik dia. Itu pujian ya?
+- **RINI:** Kata Bu Yati, kamu pelanggan terbaik dia. Itu pujian ya, mas?
 - **NISA:** Guru tanya Ayah kerja apa. Aku jawab: berantem sama ikan.
 - **RINI:** Atap masih bocor. Cuma ngasih tau aja sih.
-- **RINI:** Sedikit lagi. Pulang sebelum gelap.
-- **NISA:** Aku bilang ke teman-teman, Ayah juara mancing.
+- **RINI:** Sedikit lagi. Pulang sebelum gelap ya, mas.
+- **NISA:** Aku bilang ke teman-teman aku, Ayah juara mancing.
 - **RINI:** Aku bangga sama kamu, mas. Jangan aneh-aneh ya.
-- **RINI:** Utang lunas, alasan habis. Bawa ikan buat makan malam.
-- **NISA:** Minggu boleh ikut mancing?
-- **RINI:** Nisa minta layangan. Bukan ikan ya. Layangan.
+- **RINI:** Utang lunas, alasan habis. Bawa ikan buat makan malam aja ya, mas.
+- **NISA:** Minggu nanti aku boleh ikut mancing gak yah?
+- **RINI:** Nisa minta layangan. Bukan ikan ya, mas. Layangan.
 
 ---
 
 - **DARTO:** Ikan suka gerimis katanya.
-- **DARTO:** Mandi gratis.
+- **DARTO:** Lumayan mandi gratis.
 - **DARTO:** Nanti Rini bilang harusnya bawa payung.
 
 ---
 
 - **TETANGGA:** Oi, Darto! Dapat apa?
-- **DARTO:** Harapan. Kebanyakan harapan.
+- **DARTO:** Cuma dapat harapan aja. Kebanyakan harapan.
 
 ---
 
-- **TETANGGA:** Mancing di hari kerja?
+- **TETANGGA:** Mancing di hari libur To?
 - **DARTO:** Kalau punya utang, tiap hari itu adalah hari kerja.
 
 ---
@@ -404,12 +404,12 @@
 ---
 
 - **IKAN:** Itu umpan? Serius?
-- **DARTO:** Lagi diskon.
+- **DARTO:** Lagi diskon, adanya cuma ini.
 
 ---
 
 - **IKAN:** Aku lagi diet. Coba lagi besok.
-- **DARTO:** Saya juga. Terpaksa.
+- **DARTO:** Saya juga lagi diet. Terpaksa diet.
 
 ---
 
@@ -442,14 +442,14 @@
 ---
 
 - **PENAGIH:** Pak Darto! Mau pinjam lagi? Bunga super rendah!
-- **DARTO:** Tidak. Tidak lagi. Tidak akan lagi.
+- **DARTO:** Gak. Enggak lagi. Gak bakalan lagi.
 - **PENAGIH:** Minggu depan kami mampir lagi ya!
 
 ---
 
 - **PENAGIH:** PAK DARTO! Jualan ikan terus tapi cicilan CepatCash nol?!
-- **DARTO:** Pelanin suaranya! Ikannya pada kabur semua!
-- **PENAGIH:** Cicil Rp 10.000 aja saya langsung mingkem! Sebelum itu, saya bawa toa!
+- **DARTO:** Pelanin suaranya! Nanti ikannya pada kabur semua!
+- **PENAGIH:** Cicil Rp 10.000 aja saya langsung diam! Kalau tidak nanti saya bawa toa!
 
 ---
 
@@ -461,16 +461,16 @@
 
 - **BEBEK:** Kwek. Kwek.
 - **DARTO:** Bebek saja keluarganya lebih tertata.
-- **DARTO:** Mereka berenang berbaris. Saya lempar kail saja nggak lurus.
+- **DARTO:** Mereka berenang berbaris rapi. Saya lempar kail saja nggak lurus.
 - **DARTO:** Cepat, kecil. Hidup nggak butuh uang.
 - **BEBEK:** KWEK! Kwek kwek kwek!
 
 ---
 
-- **DARTO:** Kosong. Jangan lihat saya begitu.
-- **DARTO:** Belum ada. Lagi diusahakan.
+- **DARTO:** Kosong. Jangan lihat saya kayak gitu.
+- **DARTO:** Belum ada. Lagi diusahain.
 - **DARTO:** Itu buat dijual. Bukan makan siang kamu.
-- **DARTO:** Selangkah lagi, saya laporkan ke Bu Yati.
+- **DARTO:** Selangkah lagi, saya laporin kamu ke Bu Yati.
 - **KUCING:** Meong.
 
 ---
@@ -494,9 +494,9 @@
 ---
 
 - **NILA ANAK GYM:** KAMU BENERAN BISA NARIK?
-- **DARTO:** Saya masih narik sampai lima detik yang lalu.
+- **DARTO:** Ya bisa dong!
 - **NILA ANAK GYM:** Form joran kamu itu jelek banget.
-- **DARTO:** Itu joran pancing.
+- **DARTO:** Apa sih?! Cuma mancing ini aja ya gak apa-apa dong.
 - **NILA ANAK GYM:** ALASAN!! ITU NOL PROTEIN.
 
 ---
@@ -548,7 +548,7 @@
 - **IKAN MAS EMAS:** Hati-hati dengan sisik saya. Ini mahal.
 - **DARTO:** Semahal apa?
 - **IKAN MAS EMAS:** Lebih mahal dari motor Anda.
-- **DARTO:** Standarnya nggak tinggi-tinggi amat.
+- **DARTO:** Berarti gak mahal-mahal amat.
 - **IKAN MAS EMAS:** Saya benci Anda.
 
 ---
@@ -574,7 +574,7 @@
 - **SERSAN GABUS:** PEMANCING!
 - **DARTO:** Kenapa teriak-teriak?
 - **SERSAN GABUS:** TARIKANMU KURANG MEYAKINKAN!
-- **DARTO:** Saya kan sudah nangkep kamu.
+- **DARTO:** Saya kan udah nangkep kamu.
 - **SERSAN GABUS:** UNTUK SEMENTARA!
 
 ---
@@ -600,7 +600,7 @@
 - **DON ARWANA:** Darto.
 - **DARTO:** ...Dari mana kamu tahu nama saya?
 - **DON ARWANA:** Danau ini bercerita.
-- **DARTO:** Itu sangat menyeramkan.
+- **DARTO:** Itu serem banget kayak judul film.
 - **DON ARWANA:** Memang seperti itu.
 
 ---
@@ -652,7 +652,7 @@
 - **TAWES TUKANG GOSIP:** Ooh, beneran soal rice cooker itu?
 - **DARTO:** Kok ikan bisa tahu soal itu?
 - **TAWES TUKANG GOSIP:** Semua orang tahu. Aku yang mastiin.
-- **DARTO:** Mantap. Ikan punya jaringan sosial.
+- **DARTO:** Keren juga. Ikan punya media sosial.
 - **TAWES TUKANG GOSIP:** Lawan aku, nanti kurahasiakan. Mungkin.
 
 ---
@@ -702,9 +702,9 @@
 ---
 
 - **HAMPALA PEMBALAP LIAR:** Motor yang bagus. Barang museum, ya?
-- **DARTO:** Umurnya dua puluh tahun dan masih jalan.
+- **DARTO:** Umurnya udah dua puluh tahun tapi masih bisa jalan.
 - **HAMPALA PEMBALAP LIAR:** Nyaris. Aku dengar dari jembatan.
-- **DARTO:** Kamu barusan menghina motor saya?
+- **DARTO:** Kamu barusan ngehina motor saya ya!?
 - **HAMPALA PEMBALAP LIAR:** Balapan sama aku, nanti tahu.
 
 ---
@@ -728,7 +728,7 @@
 ---
 
 - **BELIDA SANG PENDEKAR:** Kamu menarikku dari latihan pagi.
-- **DARTO:** Ini jam empat sore.
+- **DARTO:** Ini udah jam empat sore. Pagi apanya?
 - **BELIDA SANG PENDEKAR:** Latihan tidak melihat jam.
 - **DARTO:** Kamu... guru silat?
 - **BELIDA SANG PENDEKAR:** Pasang kuda-kuda. Kelas dimulai.
@@ -754,9 +754,9 @@
 ---
 
 - **RED DEVIL TUKANG PALAK:** Eits, eits. Sepuluh ribu buat tempatnya.
-- **DARTO:** Ini waduk umum.
+- **DARTO:** Ini waduk terbuka buat umum.
 - **RED DEVIL TUKANG PALAK:** Umum, iya. Aman? Itu bayar lagi.
-- **DARTO:** Saya sudah punya penagih utang.
+- **DARTO:** Saya udah punya penagih utang sendiri.
 - **RED DEVIL TUKANG PALAK:** Berarti kamu sudah paham caranya.
 
 ---
@@ -780,7 +780,7 @@
 ---
 
 - **PATIN JURU STEMPEL:** Punya izin mancing dari koperasi?
-- **DARTO:** Saya nggak tahu ada yang begituan.
+- **DARTO:** Saya nggak tahu ada izin kayak gitu.
 - **PATIN JURU STEMPEL:** Ada. Prosesnya dua minggu.
 - **DARTO:** Boleh saya jual ikan ke koperasi aja?
 - **PATIN JURU STEMPEL:** Khusus anggota. Isi formulir ini. Lalu lawan saya.
@@ -832,9 +832,9 @@
 ---
 
 - **BETUTU MAGER:** Mmh. Taruh lagi. Aku lagi istirahat.
-- **DARTO:** Kamu yang makan kail saya.
+- **DARTO:** Kamu sendiri yang makan kail saya.
 - **BETUTU MAGER:** Itu benda yang paling dekat dari mulutku.
-- **DARTO:** Harganya mahal tapi melek aja susah.
+- **DARTO:** Ini ikan harganya mahal tapi melek aja susah.
 - **BETUTU MAGER:** Dua-duanya bisa benar. Ayo duel. Pelan-pelan.
 
 ---
@@ -858,9 +858,9 @@
 ---
 
 - **JENDERAL TOMAN:** Jadi. Kamu yang mengalahkan sersanku.
-- **DARTO:** Dia banyak teriak.
+- **DARTO:** Sersan ikan yang berisik itu?
 - **JENDERAL TOMAN:** Dia dilatih untuk itu. Aku tidak.
-- **DARTO:** Kok malah lebih seram.
+- **DARTO:** Kok malah jadi lebih seram.
 - **JENDERAL TOMAN:** Bagus. Takut adalah pelajaran pertama.
 
 ---
@@ -886,7 +886,7 @@
 - **BANDENG TANPA DURI:** Sebelum kamu tanya: nggak ada duri. Satu pun nggak.
 - **DARTO:** Dari sini saya bisa lihat durinya.
 - **BANDENG TANPA DURI:** Itu hiasan.
-- **DARTO:** Bu Yati bakal nyabutin satu-satu dari giginya.
+- **DARTO:** Bu Yati bakalan nyabutin satu-satu dari giginya.
 - **BANDENG TANPA DURI:** Kalau gitu dia harus menang dulu. Kamu juga.
 
 ---
@@ -910,9 +910,9 @@
 ---
 
 - **BUNTAL PEMARAH:** Lihat apa kamu?
-- **DARTO:** Badanmu makin besar.
+- **DARTO:** Badan kamu kok makin besar.
 - **BUNTAL PEMARAH:** NGGAK. Ini ukuran normalku.
-- **DARTO:** Kamu segede bola.
+- **DARTO:** Tapi kamu segede bola.
 - **BUNTAL PEMARAH:** Cukup. Sekarang aku marah.
 
 ---
@@ -936,9 +936,9 @@
 ---
 
 - **GLODOK PELARI:** Hati-hati. Kaki ini sudah diasuransikan.
-- **DARTO:** Ikan nggak punya kaki.
+- **DARTO:** Ikan mana punya kaki.
 - **GLODOK PELARI:** Sirip. Sirip lari. Sama aja.
-- **DARTO:** Kamu ikan yang lari di lumpur.
+- **DARTO:** Kamu ikan yang larinya di lumpur.
 - **GLODOK PELARI:** Dan kamu orang yang kalah lomba. Bersedia.
 
 ---
@@ -962,7 +962,7 @@
 ---
 
 - **KAKAP SOSIALITA:** Permisi. Kamu tahu harga aku berapa?
-- **DARTO:** Lebih mahal dari motor saya, kayaknya.
+- **DARTO:** Lebih mahal dari motor saya kayaknya.
 - **KAKAP SOSIALITA:** Sayang, semuanya lebih mahal dari motormu.
 - **DARTO:** Ikan mas emas juga bilang begitu.
 - **KAKAP SOSIALITA:** Berarti dia punya selera. Ayo cepat selesaikan.
@@ -988,7 +988,7 @@
 ---
 
 - **SEMBILANG TUA:** Hm. Matamu mirip dia.
-- **DARTO:** Mata siapa?
+- **DARTO:** Mata siapa? Dia siapa?
 - **SEMBILANG TUA:** Pria yang dulu mencari kepiting di sini. Dulu sekali. Orang baik.
 - **DARTO:** Bapak mertua saya dulu mancing di sini.
 - **SEMBILANG TUA:** Kalau begitu bertarunglah dengan baik. Demi dia.
@@ -1016,7 +1016,7 @@
 - **TONGKOL OJOL:** Maaf, Bapak pemesan saya?
 - **DARTO:** Bukan. Saya pemancing.
 - **TONGKOL OJOL:** Kalau gitu lepasin, saya ada orderan.
-- **DARTO:** Memangnya tongkol bisa ngantar apa?
+- **DARTO:** Memangnya tongkol bisa nganterin apa?
 - **TONGKOL OJOL:** Kekalahan. Kilat. Ayo.
 
 ---
@@ -1040,9 +1040,9 @@
 ---
 
 - **LAYUR PENYAIR:** Siapa yang mengusik penyair di tengah bait?
-- **DARTO:** Orang yang punya utang dan joran.
+- **DARTO:** Saya. Orang yang punya utang dan joran.
 - **LAYUR PENYAIR:** Betapa tragis. Betapa indah.
-- **DARTO:** Kebanyakan cuma tragis.
+- **DARTO:** Kebanyakannya sih cuma tragis.
 - **LAYUR PENYAIR:** Mari kita bertarung, dan menjadikannya seni.
 
 ---
@@ -1068,7 +1068,7 @@
 - **BARAKUDA RENTENIR:** Kamu kelihatan capek. Perlu pinjaman kecil?
 - **DARTO:** Nggak.
 - **BARAKUDA RENTENIR:** Langsung cair. Tanpa banyak tanya.
-- **DARTO:** Nggak ada jalan pintas. Saya sudah selesai sama yang begitu.
+- **DARTO:** Nggak ada jalan pintas. Saya udah gak mau lagi sama yang begitu.
 - **BARAKUDA RENTENIR:** Kalau begitu kita pakai cara yang susah.
 
 ---
@@ -1092,9 +1092,9 @@
 ---
 
 - **KERAPU JURAGAN:** Hati-hati dengan barang dagangan.
-- **DARTO:** Kamu barang dagangannya.
+- **DARTO:** Kan kamu barang dagangannya.
 - **KERAPU JURAGAN:** Tepat. Dan aku mahal.
-- **DARTO:** Bu Yati yang menentukan itu.
+- **DARTO:** Bu Yati yang nentuin harga kamu itu.
 - **KERAPU JURAGAN:** Kalau gitu ayo bernegosiasi. Pakai tinju.
 
 ---
@@ -1118,7 +1118,7 @@
 ---
 
 - **KAPTEN LAYARAN:** Jadi. Pemancing dari danau itu.
-- **DARTO:** Sekarang semua ikan kenal saya?
+- **DARTO:** Sekarang semua ikan kenal saya ya?
 - **KAPTEN LAYARAN:** Air saling bercerita. Danau, kali, laut.
 - **DARTO:** Berarti kamu tahu saya hampir selesai.
 - **KAPTEN LAYARAN:** Kalau begitu tunjukkan bagaimana kamu menyelesaikan sesuatu.
@@ -1143,14 +1143,14 @@
 
 ---
 
-- **DARTO:** Masuk ember. Tolong jangan dimasukkan ke hati.
+- **DARTO:** Sekarang masuk ke dalam ember. Tolong jangan dimasukkin ke hati.
 - **DARTO:** Nggak nyangka ini sekarang dihitung kerja.
 - **DARTO:** Bagus. Bu Yati bakal nanya-nanya lagi.
-- **DARTO:** Satu ikan lebih dekat. Itu cukup.
-- **DARTO:** Ya jelas dia bisa berantem. Ya jelas dia bisa menang.
-- **DARTO:** Orang rumah nggak perlu tahu soal tadi.
-- **DARTO:** Ya sudah. Berikutnya.
-- **DARTO:** Saya ke sini niatnya santai. Kesalahan besar.
-- **DARTO:** Kekencengan. Salah saya.
+- **DARTO:** Satu ikan lebih dekat. lumayan.
+- **DARTO:** Ya kan dia bisa berantem. Ya jelaslah dia bisa menang.
+- **DARTO:** Orang rumah nggak perlu tahu soal yang tadi itu.
+- **DARTO:** Ya udah. Berikutnya.
+- **DARTO:** Padahal saya ke sini niatnya santai. Tapi malah gini.
+- **DARTO:** Kekencengan. Salah saya juga sih.
 - **DARTO:** Pelan-pelan, Darto. Itu ikan, bukan debt collector.
-- **DARTO:** Karier senar itu lebih pendek dari dugaan saya.
+- **DARTO:** Karir senar itu lebih pendek dari dugaan saya.
