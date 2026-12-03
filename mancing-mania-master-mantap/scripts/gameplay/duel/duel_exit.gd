@@ -16,6 +16,9 @@ static func leave(result: Dictionary, overlay: DuelResultOverlay, dialog: ModalD
 		if not result.has("catch"):
 			result["catch"] = catch_snapshot
 		result["rematch_used"] = bool(result.get("rematch_used", false)) or bool(catch_snapshot.get("rematch_used", false))
+	if GameState.is_legend_gauntlet_active():
+		result["gauntlet_stage"] = int(GameState.legend_gauntlet.get("stage", 0))
+		result["gauntlet_total"] = int(GameState.legend_gauntlet.get("total", PostgameSystem.LEGEND_GAUNTLET_STAGES.size()))
 	if not DuelOutcome.commit(result):
 		await report_save_failure(dialog)
 	if SceneRouter.has_scene(SceneRouter.SCENE_RESULT):

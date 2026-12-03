@@ -99,12 +99,26 @@ static func make_default(save_seed: int) -> Dictionary:
 		"tutorials": default_tutorials(),
 		"settings": default_settings(),
 		"locations": default_locations(),
+		"postgame": default_postgame(),
 		"rng": {
 			"save_seed": sanitize_seed(save_seed),
 			"encounter_counter": 0,
 			"duel_counter": 0,
 		},
 		"system": default_system(),
+	}
+
+
+static func default_postgame() -> Dictionary:
+	return {
+		"orders": [],
+		"order_serial": 0,
+		"orders_completed": 0,
+		"family_dreams_seen": [],
+		"duel_streak": 0,
+		"best_duel_streak": 0,
+		"legend_gauntlet_clears": 0,
+		"pending_gauntlet_reward": 0,
 	}
 
 
@@ -280,6 +294,7 @@ static func normalize(raw: Variant) -> Dictionary:
 	out["tutorials"] = _normalize_tutorials(_take_dictionary(source, "tutorials"))
 	out["settings"] = normalize_settings(_take_dictionary(source, "settings"))
 	out["locations"] = _normalize_locations(_take_dictionary(source, "locations"))
+	out["postgame"] = _normalize_postgame(source.get("postgame"))
 	out["rng"] = _normalize_rng(_take_dictionary(source, "rng"))
 	out["system"] = _normalize_system(_take_dictionary(source, "system"))
 
@@ -567,6 +582,78 @@ static func _normalize_tutorials(source: Dictionary) -> Dictionary:
 	for key: String in tutorials.keys():
 		tutorials[key] = _take_bool(source, key, false, "tutorials.%s" % key)
 	return tutorials
+
+
+## Saves created before the post-game endgame update simply receive default
+## postgame values without flagging a repair warning.
+static func _normalize_postgame(raw_value: Variant) -> Dictionary:
+	var pg := default_postgame()
+	if raw_value == null:
+		return pg
+	if typeof(raw_value) != TYPE_DICTIONARY:
+		_note("postgame was not an object")
+		return pg
+	var source: Dictionary = raw_value
+	pg["order_serial"] = _take_int(source, "order_serial", 0, 0, 1_000_000_000, "postgame.order_serial") if source.has("order_serial") else 0
+	pg["orders_completed"] = _take_int(source, "orders_completed", 0, 0, 1_000_000_000, "postgame.orders_completed") if source.has("orders_completed") else 0
+	pg["duel_streak"] = _take_int(source, "duel_streak", 0, 0, 1_000_000, "postgame.duel_streak") if source.has("duel_streak") else 0
+	pg["best_duel_streak"] = _take_int(source, "best_duel_streak", 0, 0, 1_000_000, "postgame.best_duel_streak") if source.has("best_duel_streak") else 0
+	if int(pg["best_duel_streak"]) < int(pg["duel_streak"]):
+		pg["best_duel_streak"] = int(pg["duel_streak"])
+	pg["legend_gauntlet_clears"] = _take_int(source, "legend_gauntlet_clears", 0, 0, 1_000_000, "postgame.legend_gauntlet_clears") if source.has("legend_gauntlet_clears") else 0
+	pg["pending_gauntlet_reward"] = _take_int(source, "pending_gauntlet_reward", 0, 0, 1_000_000_000, "postgame.pending_gauntlet_reward") if source.has("pending_gauntlet_reward") else 0
+
+	var dreams_clean: Array = []
+	var raw_dreams: Variant = source.get("family_dreams_seen", [])
+	if typeof(raw_dreams) == TYPE_ARRAY:
+		for item: Variant in raw_dreams:
+			if typeof(item) == TYPE_STRING or typeof(item) == TYPE_STRING_NAME:
+				var dream_id := String(item)
+				if not dream_id.is_empty() and not dreams_clean.has(dream_id):
+					dreams_clean.append(dream_id)
+	pg["family_dreams_seen"] = dreams_clean
+
+	var orders_clean: Array = []
+	var raw_orders: Variant = source.get("orders", [])
+	if typeof(raw_orders) == TYPE_ARRAY:
+		for entry: Variant in raw_orders:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var clean := _normalize_order(entry as Dictionary)
+			if not clean.is_empty():
+				orders_clean.append(clean)
+				if orders_clean.size() >= 3:
+					break
+	pg["orders"] = orders_clean
+	return pg
+
+
+static func _normalize_order(source: Dictionary) -> Dictionary:
+	var kind := str(source.get("kind", ""))
+	if not ["catch_fish", "big_catch", "duel_wins", "spot_catches"].has(kind):
+		return {}
+	var target := clampi(_read_int(source.get("target"), 1), 1, 50)
+	var progress := clampi(_read_int(source.get("progress"), 0), 0, target)
+	var reward := clampi(_read_int(source.get("reward"), 50000), 1000, 10_000_000)
+	var fish_id := str(source.get("fish_id", ""))
+	var duel_id := str(source.get("duel_id", ""))
+	var location_id := str(source.get("location_id", ""))
+	if kind == "catch_fish" and not ContentIds.FISH_IDS.has(StringName(fish_id)):
+		return {}
+	if kind == "duel_wins" and not ContentIds.DUEL_IDS.has(StringName(duel_id)):
+		return {}
+	if (kind == "big_catch" or kind == "spot_catches") and not ContentIds.LOCATION_IDS.has(StringName(location_id)):
+		return {}
+	return {
+		"id": _read_int(source.get("id"), 0),
+		"kind": kind,
+		"fish_id": fish_id,
+		"duel_id": duel_id,
+		"location_id": location_id,
+		"target": target,
+		"progress": progress,
+		"reward": reward,
+	}
 
 
 static func _normalize_rng(source: Dictionary) -> Dictionary:

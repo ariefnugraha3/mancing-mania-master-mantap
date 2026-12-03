@@ -8,6 +8,8 @@ signal pay_debt_requested()
 
 var _rows: VBoxContainer
 var _total_label: Label
+var _postgame_bonus_row: HBoxContainer
+var _postgame_bonus_label: Label
 var _bonus_row: HBoxContainer
 var _bonus_label: Label
 var _fee_row: HBoxContainer
@@ -38,6 +40,19 @@ func build_content() -> void:
 	total_row.add_child(_total_label)
 
 	var boost_color := UiTokens.GRASS_500.darkened(0.24)
+	_postgame_bonus_row = HBoxContainer.new()
+	_postgame_bonus_row.name = "PostgameBonusRow"
+	_postgame_bonus_row.visible = false
+	content.add_child(_postgame_bonus_row)
+	var pg_name := make_label(TextDb.t(&"market.receipt.postgame_bonus"), UiTokens.TYPE_SMALL)
+	pg_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pg_name.add_theme_color_override(&"font_color", boost_color)
+	_postgame_bonus_row.add_child(pg_name)
+	_postgame_bonus_label = make_label("", UiTokens.TYPE_SMALL)
+	_postgame_bonus_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_postgame_bonus_label.add_theme_color_override(&"font_color", boost_color)
+	_postgame_bonus_row.add_child(_postgame_bonus_label)
+
 	_bonus_row = HBoxContainer.new()
 	_bonus_row.name = "AdBonusRow"
 	_bonus_row.visible = false
@@ -99,11 +114,15 @@ func open(sale: Dictionary) -> void:
 	for line: Dictionary in sale["lines"]:
 		_rows.add_child(MarketSellPanel.make_sale_line(line))
 	var cash_after := int(sale.get("cash_after", 0))
+	var postgame_bonus := int(sale.get("postgame_bonus", 0))
 	var ad_bonus := int(sale.get("ad_bonus", 0))
 	var fee := int(sale.get("collector_fee", 0))
 	var fee_waived := bool(sale.get("fee_waived", false))
 	var unpaid := int(sale.get("unpaid_sales", 0))
 	_total_label.text = Money.format_rp(int(sale["total"]))
+	_postgame_bonus_row.visible = postgame_bonus > 0
+	if postgame_bonus > 0:
+		_postgame_bonus_label.text = "+%s" % Money.format_rp(postgame_bonus)
 	_bonus_row.visible = ad_bonus > 0
 	if ad_bonus > 0:
 		_bonus_label.text = "+%s" % Money.format_rp(ad_bonus)

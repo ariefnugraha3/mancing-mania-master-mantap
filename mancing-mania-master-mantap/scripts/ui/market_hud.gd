@@ -142,6 +142,8 @@ func get_tab_button(tab_id: StringName) -> GameButton:
 ## Marks every page dirty and immediately refreshes the open page; hidden pages
 ## refresh lazily when their tab is opened.
 func refresh_pages() -> void:
+	if _tab_buttons.has(TAB_DEBT):
+		_tab_buttons[TAB_DEBT].text = TextDb.t(&"market.tab.savings" if MarketDebtPanel.is_savings_mode() else &"market.tab.debt")
 	for tab_id: StringName in _panels:
 		_dirty_tabs[tab_id] = true
 	if _panels.has(_current_tab):

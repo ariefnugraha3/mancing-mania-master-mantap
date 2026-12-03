@@ -15,6 +15,8 @@ signal story_state_changed()
 signal settings_changed(key: StringName)
 ## The spot changed, a spot opened, gear was bought or a spot was visited.
 signal locations_changed()
+## Post-game state changed (White-Van orders, duel win streak, family dreams, gauntlet).
+signal postgame_changed()
 ## Emitted after the whole state was swapped (new game, load, reset).
 ## Settings listeners re-read everything on this instead of per-key signals.
 signal state_replaced()
@@ -25,6 +27,8 @@ var current_duel: StringName = &""
 ## The fish just landed and on its way to a duel: fish_id, weight_kg,
 ## is_big_one and seed. Empty outside an encounter.
 var current_catch: Dictionary = {}
+## Runtime-only 5-Legend Gauntlet state; empty when not in a gauntlet run.
+var legend_gauntlet: Dictionary = {}
 var session_seed: int = 0
 
 var _data: Dictionary = {}
@@ -44,6 +48,10 @@ func new_game() -> void:
 	_data = SaveSchema.make_default(int(RNGService.cosmetic.randi()))
 	_data["settings"] = settings
 	_has_active_game = true
+	current_fish = &""
+	current_duel = &""
+	current_catch = {}
+	legend_gauntlet = {}
 	_bind_rng()
 	_emit_all()
 	GameLog.info(&"STATE", "new game", {"save_seed": _data["rng"]["save_seed"]})
@@ -56,6 +64,10 @@ func apply_loaded_save(data: Dictionary) -> void:
 		return
 	_data = data.duplicate(true)
 	_has_active_game = true
+	current_fish = &""
+	current_duel = &""
+	current_catch = {}
+	legend_gauntlet = {}
 	_bind_rng()
 	_emit_all()
 
@@ -76,6 +88,7 @@ func clear_game() -> void:
 	current_fish = &""
 	current_duel = &""
 	current_catch = {}
+	legend_gauntlet = {}
 	_emit_all()
 
 
@@ -139,6 +152,10 @@ func enter_postgame() -> void:
 	set_story_value(&"ending_completed", true)
 	set_story_value(&"chapter", "postgame")
 	set_story_value(&"fish_book_unlocked", true)
+	var seen := get_story_events(&"seen_events")
+	if not seen.has(&"story_first_fish"):
+		seen.append(&"story_first_fish")
+		set_story_events(&"seen_events", seen)
 	if get_debt_remaining() > 0:
 		var debt: Dictionary = _data["debt"]
 		debt["paid"] = get_debt_original()
@@ -369,6 +386,121 @@ func mark_location_visited(location_id: StringName) -> bool:
 
 func get_visited_location_count() -> int:
 	return (_data["locations"]["visited"] as Array).size()
+
+
+# --- Post-game & Endgame Systems --------------------------------------------
+
+func _postgame_block() -> Dictionary:
+	if not _data.has("postgame") or typeof(_data["postgame"]) != TYPE_DICTIONARY:
+		_data["postgame"] = SaveSchema.default_postgame()
+	return _data["postgame"]
+
+
+func get_duel_streak() -> int:
+	return int(_postgame_block().get("duel_streak", 0))
+
+
+func get_best_duel_streak() -> int:
+	return int(_postgame_block().get("best_duel_streak", 0))
+
+
+func record_duel_streak_win() -> int:
+	var pg := _postgame_block()
+	var next := int(pg.get("duel_streak", 0)) + 1
+	pg["duel_streak"] = next
+	if next > int(pg.get("best_duel_streak", 0)):
+		pg["best_duel_streak"] = next
+	postgame_changed.emit()
+	return next
+
+
+func reset_duel_streak() -> void:
+	var pg := _postgame_block()
+	if int(pg.get("duel_streak", 0)) == 0:
+		return
+	pg["duel_streak"] = 0
+	postgame_changed.emit()
+
+
+func get_postgame_orders() -> Array:
+	return (_postgame_block().get("orders", []) as Array).duplicate(true)
+
+
+func set_postgame_orders(orders: Array) -> void:
+	_postgame_block()["orders"] = orders.duplicate(true)
+	postgame_changed.emit()
+
+
+func next_order_serial() -> int:
+	var pg := _postgame_block()
+	var serial := int(pg.get("order_serial", 0)) + 1
+	pg["order_serial"] = serial
+	return serial
+
+
+func get_orders_completed() -> int:
+	return int(_postgame_block().get("orders_completed", 0))
+
+
+func increment_orders_completed() -> int:
+	var pg := _postgame_block()
+	var next := int(pg.get("orders_completed", 0)) + 1
+	pg["orders_completed"] = next
+	postgame_changed.emit()
+	return next
+
+
+func is_family_dream_seen(dream_id: StringName) -> bool:
+	return (_postgame_block().get("family_dreams_seen", []) as Array).has(String(dream_id))
+
+
+func mark_family_dream_seen(dream_id: StringName) -> bool:
+	var seen: Array = _postgame_block().get("family_dreams_seen", [])
+	if seen.has(String(dream_id)):
+		return false
+	seen.append(String(dream_id))
+	_postgame_block()["family_dreams_seen"] = seen
+	postgame_changed.emit()
+	return true
+
+
+func get_legend_gauntlet_clears() -> int:
+	return int(_postgame_block().get("legend_gauntlet_clears", 0))
+
+
+func record_legend_gauntlet_clear(reward_amount: int) -> void:
+	var pg := _postgame_block()
+	pg["legend_gauntlet_clears"] = int(pg.get("legend_gauntlet_clears", 0)) + 1
+	pg["pending_gauntlet_reward"] = int(pg.get("pending_gauntlet_reward", 0)) + maxi(reward_amount, 0)
+	postgame_changed.emit()
+
+
+func get_pending_gauntlet_reward() -> int:
+	return int(_postgame_block().get("pending_gauntlet_reward", 0))
+
+
+func consume_pending_gauntlet_reward() -> int:
+	var pg := _postgame_block()
+	var amount := int(pg.get("pending_gauntlet_reward", 0))
+	if amount <= 0:
+		return 0
+	pg["pending_gauntlet_reward"] = 0
+	postgame_changed.emit()
+	return amount
+
+
+func is_legend_gauntlet_active() -> bool:
+	return not legend_gauntlet.is_empty() and bool(legend_gauntlet.get("active", false))
+
+
+func clear_legend_gauntlet(restore_location: bool = true) -> void:
+	if legend_gauntlet.is_empty():
+		return
+	var prev_loc := StringName(legend_gauntlet.get("return_location", ""))
+	legend_gauntlet = {}
+	if restore_location and prev_loc != &"" and can_fish_at(prev_loc):
+		set_current_location(prev_loc)
+	postgame_changed.emit()
 
 
 # --- Fish Book --------------------------------------------------------------
@@ -613,3 +745,4 @@ func _emit_all() -> void:
 	stats_changed.emit()
 	story_state_changed.emit()
 	locations_changed.emit()
+	postgame_changed.emit()

@@ -68,6 +68,11 @@ func _ready() -> void:
 	AudioManager.prewarm_sfx(AudioManager.FISHING_SFX_IDS + AudioManager.EVENT_SFX_IDS)
 	_refresh_spot()
 	_greet_spot()
+	if GameState.is_postgame():
+		PostgameSystem.ensure_orders()
+	var order_notice := PostgameSystem.pop_order_notice()
+	if order_notice != "":
+		_hud.show_hint(order_notice, 4.5)
 	var queued_event := DebugService.consume_queued_fishing_event()
 	if queued_event != &"":
 		_play_queued_debug_event(queued_event)
@@ -117,7 +122,7 @@ func _is_quiet(state: StringName) -> bool:
 		return false
 	if get_tree().get_first_node_in_group(OverlayPanel.OPEN_GROUP) != null:
 		return false
-	return GameState.is_tutorial_seen(&"fishing_seen") and StoryDirector.is_event_seen(FIRST_FISH_EVENT)
+	return GameState.is_postgame() or (GameState.is_tutorial_seen(&"fishing_seen") and StoryDirector.is_event_seen(FIRST_FISH_EVENT))
 
 
 func get_event_director() -> FishingEventDirector:
@@ -328,6 +333,23 @@ func _check_phone() -> void:
 	AudioManager.play_ui(&"ui_click")
 
 
+## Picks the landing dialogue for `fish_id`. Never replays the initial
+## "fish can talk?!" shock intro once Free Fishing Mode is active.
+static func resolve_landing_dialogue(fish_id: StringName, seed: int) -> Dictionary:
+	var lines: Array[Dictionary] = []
+	var postgame := GameState.is_postgame()
+	# The very first fish is the story's: the Catfish speaks (GDD 183.4).
+	var first_fish := not postgame and not StoryDirector.is_event_seen(FIRST_FISH_EVENT)
+	if first_fish:
+		lines = StoryTimelines.to_dialogue(StoryTimelines.get_timeline(FIRST_FISH_EVENT).get("steps", []))
+	elif int(GameState.get_fish_book_entry(fish_id).get("encounters", 0)) <= 1:
+		if not (postgame and fish_id == &"catfish_bruiser"):
+			lines = FishDialogue.first_meeting(fish_id)
+	if lines.is_empty():
+		lines.append(FishDialogue.pick(fish_id, FishDialogue.POOL_LAND, seed))
+	return {"lines": lines, "first_fish": first_fish}
+
+
 ## The fish talks before the Wheel: its first-meeting conversation the first
 ## time, one LAND line after that (GDD 166). The catch waits for it.
 func _speak_on_landing(fish_id: StringName, seed: int) -> void:
@@ -337,15 +359,9 @@ func _speak_on_landing(fish_id: StringName, seed: int) -> void:
 	await get_tree().create_timer(DIALOGUE_DELAY_SEC).timeout
 	if _leaving:
 		return
-	var lines: Array[Dictionary] = []
-	# The very first fish is the story's: the Catfish speaks (GDD 183.4).
-	var first_fish := not StoryDirector.is_event_seen(FIRST_FISH_EVENT)
-	if first_fish:
-		lines = StoryTimelines.to_dialogue(StoryTimelines.get_timeline(FIRST_FISH_EVENT).get("steps", []))
-	elif int(GameState.get_fish_book_entry(fish_id).get("encounters", 0)) <= 1:
-		lines = FishDialogue.first_meeting(fish_id)
-	if lines.is_empty():
-		lines.append(FishDialogue.pick(fish_id, FishDialogue.POOL_LAND, seed))
+	var resolved := resolve_landing_dialogue(fish_id, seed)
+	var lines: Array[Dictionary] = resolved["lines"]
+	var first_fish := bool(resolved["first_fish"])
 	_dialogue.play(lines)
 	await _dialogue.finished
 	if first_fish:

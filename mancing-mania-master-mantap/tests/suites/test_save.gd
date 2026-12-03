@@ -7,7 +7,7 @@ const STORAGE_DIR := "user://test_tmp/save"
 const TOP_LEVEL_KEYS: Array[String] = [
 	"version", "created_at_utc", "last_played_at_utc", "cash", "debt", "upgrades",
 	"bucket", "fish_book", "stats", "story", "tutorials", "settings", "rng", "system",
-	"locations",
+	"locations", "postgame",
 ]
 
 
@@ -110,6 +110,18 @@ func test_legacy_save_without_unpaid_sales_loads_cleanly() -> bool:
 	check(not state.is_empty(), "old v6 save without unpaid_sales validates")
 	check_empty(SaveSchema.last_repairs, "missing unpaid_sales defaults cleanly without repair notice")
 	check_eq(state["debt"]["unpaid_sales"], 0, "unpaid_sales defaults to 0")
+	return true
+
+
+func test_legacy_save_without_postgame_loads_cleanly() -> bool:
+	var raw := SaveSchema.make_default(100)
+	raw.erase("postgame")
+	var state := SaveSchema.normalize(raw)
+	check(not state.is_empty(), "old v6 save without postgame block validates")
+	check_empty(SaveSchema.last_repairs, "missing postgame defaults cleanly without repair notice")
+	check_eq(state["postgame"]["duel_streak"], 0, "duel_streak defaults to 0")
+	check_eq(state["postgame"]["orders_completed"], 0, "orders_completed defaults to 0")
+	check_eq(state["postgame"]["legend_gauntlet_clears"], 0, "legend_gauntlet_clears defaults to 0")
 	return true
 
 

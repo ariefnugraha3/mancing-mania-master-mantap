@@ -54,10 +54,13 @@ func _ready() -> void:
 	_hud.sell_panel.sell_category_requested.connect(_controller.sell_category)
 	_hud.sell_panel.ad_sale_bonus_requested.connect(_on_ad_sale_bonus_requested)
 	_hud.sell_panel.ad_fee_waiver_requested.connect(_on_ad_fee_waiver_requested)
+	_hud.sell_panel.order_claim_requested.connect(_controller.claim_order)
+	_hud.sell_panel.order_reroll_ad_requested.connect(_on_order_reroll_ad_requested)
 	_hud.upgrade_panel.upgrade_requested.connect(_controller.purchase_upgrade)
 	_hud.upgrade_panel.gear_requested.connect(_controller.purchase_gear)
 	_hud.debt_panel.payment_requested.connect(_controller.pay_debt)
 	_hud.debt_panel.savings_requested.connect(_controller.deposit_savings)
+	_hud.debt_panel.gauntlet_requested.connect(_on_gauntlet_requested)
 	_receipt.pay_debt_requested.connect(_on_receipt_pay_debt)
 	_pause.quit_requested.connect(_quit_to_menu)
 	# Anything that changes the numbers from outside a transaction (the debug
@@ -67,6 +70,7 @@ func _ready() -> void:
 	GameState.bucket_changed.connect(_queue_refresh)
 	GameState.upgrade_changed.connect(_queue_refresh)
 	GameState.locations_changed.connect(_queue_refresh)
+	GameState.postgame_changed.connect(_queue_refresh)
 	AdManager.rewarded_availability_changed.connect(_queue_refresh)
 
 	var reload_ctx := SceneRouter.consume_reload_context()
@@ -74,6 +78,8 @@ func _ready() -> void:
 	if not preserve_visit:
 		StoryDirector.begin_market_visit()
 		AdManager.begin_market_visit()
+	if GameState.is_postgame():
+		PostgameSystem.ensure_orders()
 	AudioManager.set_ambience_state(&"market")
 	AudioManager.set_music_state(&"market")
 	AudioManager.prewarm_sfx(AudioManager.MARKET_SFX_IDS)
@@ -81,7 +87,9 @@ func _ready() -> void:
 	if preserve_visit and reload_ctx.has("market_tab"):
 		_hud.select_tab(StringName(reload_ctx["market_tab"]), false)
 	_hud.focus_default()
-	if not preserve_visit:
+	if GameState.get_pending_gauntlet_reward() > 0:
+		_claim_pending_gauntlet_reward.call_deferred()
+	elif not preserve_visit:
 		_open_conversation()
 
 
@@ -203,6 +211,46 @@ func _on_ad_fee_waiver_requested() -> void:
 	_refresh()
 
 
+func _on_order_reroll_ad_requested(slot_index: int) -> void:
+	if _leaving or _ad_busy or not GameState.is_postgame():
+		return
+	if not AdManager.is_rewarded_ready(AdConfig.PLACEMENT_REWARDED_WARUNG):
+		return
+	_ad_busy = true
+	_hud.sell_panel.set_ad_buttons_busy(true)
+	var earned := await AdManager.show_rewarded(AdConfig.PLACEMENT_REWARDED_WARUNG)
+	if not is_inside_tree():
+		return
+	_ad_busy = false
+	if earned:
+		var replaced := _controller.reroll_order(slot_index)
+		if not replaced.is_empty():
+			AudioManager.play_ui(&"ui_click")
+			_hud.show_hint(TextDb.t(&"postgame.order.rerolled_hint"), 3.5)
+	_refresh()
+
+
+func _on_gauntlet_requested() -> void:
+	if _leaving or _ad_busy or not GameState.is_postgame():
+		return
+	_leaving = true
+	_hud.set_leave_enabled(false)
+	var stage := PostgameSystem.start_legend_gauntlet()
+	SceneRouter.goto_duel(stage["duel_id"], stage["fish_id"])
+
+
+func _claim_pending_gauntlet_reward() -> void:
+	if not is_inside_tree() or _leaving:
+		return
+	var reward := _controller.claim_gauntlet_reward()
+	if reward <= 0:
+		return
+	_talk.play([
+		{"speaker": TextDb.t(&"speaker.bu_yati"), "text": TextDb.tf(&"postgame.gauntlet.bu_yati_line", {"reward": Money.format_rp(reward)})},
+		{"speaker": TextDb.t(&"speaker.darto"), "text": TextDb.t(&"postgame.gauntlet.darto_line")},
+	])
+
+
 ## Several values can change in one transaction; the pages refresh once, on
 ## the next frame.
 func _queue_refresh(_first: Variant = null, _second: Variant = null) -> void:
@@ -227,6 +275,20 @@ func _on_transaction_completed(kind: StringName, result: Dictionary) -> void:
 		MarketController.KIND_SAVINGS:
 			AudioManager.play_ui(&"ui_debt_ding")
 			_world.react_payment()
+			var dreams: Array = result.get("unlocked_dreams", [])
+			if not dreams.is_empty():
+				AudioManager.play_ui(&"ui_purchase")
+				var dream_lines: Array[Dictionary] = []
+				for dream_id: Variant in dreams:
+					dream_lines.append_array(PostgameSystem.get_dream_dialogue(StringName(dream_id)))
+				if not dream_lines.is_empty():
+					_talk.play(dream_lines)
+		MarketController.KIND_ORDER:
+			AudioManager.play_ui(&"ui_sell")
+			_world.react_sale()
+		MarketController.KIND_GAUNTLET:
+			AudioManager.play_ui(&"ui_sell")
+			_world.react_sale()
 	var first_payment := kind == MarketController.KIND_DEBT and not GameState.is_tutorial_seen(TUTORIAL_ID)
 	if _first_visit:
 		var timeline := StoryTimelines.get_timeline(FIRST_MARKET_EVENT)
@@ -244,6 +306,10 @@ func _on_transaction_completed(kind: StringName, result: Dictionary) -> void:
 		_hud.show_hint(TextDb.t(&"market.hint.upgrades"), UPGRADE_HINT_SEC)
 	elif kind == MarketController.KIND_DEBT and bool(result.get("cleared_overdue", false)):
 		_hud.show_hint(TextDb.t(&"market.debt.collector_cleared"), UPGRADE_HINT_SEC)
+	elif kind == MarketController.KIND_ORDER:
+		_hud.show_hint(TextDb.tf(&"postgame.order.claimed_hint", {"reward": Money.format_rp(int(result.get("reward", 0)))}), 4.5)
+	elif kind == MarketController.KIND_GAUNTLET:
+		_hud.show_hint(TextDb.tf(&"postgame.gauntlet.claimed_hint", {"reward": Money.format_rp(int(result.get("reward", 0)))}), 5.0)
 
 
 ## The save after a transaction failed. The game state is kept in memory and

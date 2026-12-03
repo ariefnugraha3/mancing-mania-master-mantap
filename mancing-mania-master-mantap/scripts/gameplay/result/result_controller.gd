@@ -30,6 +30,14 @@ func continue_from_result() -> void:
 	SceneRouter.goto_fishing()
 
 
+func continue_to_market() -> void:
+	if _done:
+		return
+	_done = true
+	continued.emit()
+	SceneRouter.goto_market()
+
+
 # --- Extras -----------------------------------------------------------------
 
 func get_result() -> Dictionary:

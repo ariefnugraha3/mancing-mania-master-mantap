@@ -155,6 +155,15 @@ func unlock_all_locations() -> void:
 	_mark_dirty()
 
 
+func unlock_postgame() -> void:
+	if not is_debug_tools_allowed():
+		return
+	GameState.enter_postgame()
+	GameState.debug_unlock_all_locations()
+	PostgameSystem.ensure_orders()
+	_mark_dirty()
+
+
 func teleport_to_location(location_id: StringName) -> bool:
 	if not is_debug_tools_allowed() or not ContentIds.LOCATION_IDS.has(location_id):
 		return false

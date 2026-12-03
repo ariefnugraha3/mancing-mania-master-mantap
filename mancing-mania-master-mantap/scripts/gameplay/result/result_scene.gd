@@ -37,20 +37,33 @@ func _ready() -> void:
 
 	var fish := GameData.get_fish(result["fish_id"])
 	var won: bool = result["player_won"]
+	var is_gauntlet := _is_gauntlet_result()
+	var gauntlet_stage := int(result.get("gauntlet_stage", 0))
+	var gauntlet_total := int(result.get("gauntlet_total", PostgameSystem.LEGEND_GAUNTLET_STAGES.size()))
+	var gauntlet_champion := is_gauntlet and won and (gauntlet_stage + 1 >= gauntlet_total)
 	# Wrap is switched on before any text goes in: a label without wrap takes
 	# its whole one-line width as its minimum size, and a long fish name would
 	# then push the line off a narrow phone no matter what size layout gives it.
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.text = TextDb.t(&"duel.result.win.title" if won else &"duel.result.loss.title")
+	if gauntlet_champion:
+		_title.text = TextDb.t(&"postgame.gauntlet.champion.title")
+	else:
+		_title.text = TextDb.t(&"duel.result.win.title" if won else &"duel.result.loss.title")
 	UiSkin.sign_text(_title, UiTokens.FONT_HERO + 8, DioramaStyle.BUTTER if won else UiTokens.CREAM_50, 14)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_detail.text = TextDb.tf(&"result.detail.win", {"fish": fish.get_display_name().to_upper()}) if won else ""
+	_detail.text = _build_detail_text(fish, won, is_gauntlet, gauntlet_stage, gauntlet_total, gauntlet_champion)
 	UiTokens.outline_text(_detail, UiTokens.FONT_HEADER)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_continue.text = TextDb.t(&"duel.result.continue")
+	if is_gauntlet and won:
+		if gauntlet_champion:
+			_continue.text = TextDb.t(&"postgame.gauntlet.claim_prize")
+		else:
+			_continue.text = TextDb.tf(&"postgame.gauntlet.next", {"next": gauntlet_stage + 2, "total": gauntlet_total})
+	else:
+		_continue.text = TextDb.t(&"duel.result.continue")
 	_continue.theme_type_variation = UiTokens.TYPE_CTA_BUTTON
-	_continue.icon_id = IconPainter.PLAY
+	_continue.icon_id = IconPainter.TROPHY if gauntlet_champion else IconPainter.PLAY
 	_continue.pressed.connect(_on_continue_pressed)
 	_continue.disabled = true
 
@@ -170,9 +183,59 @@ func _on_rematch_pressed() -> void:
 	SceneRouter.goto_duel(duel_id, fish_id)
 
 
+func _is_gauntlet_result() -> bool:
+	return _result_data.has("gauntlet_stage") and GameState.is_legend_gauntlet_active()
+
+
+func _build_detail_text(
+	fish: FishData,
+	won: bool,
+	is_gauntlet: bool,
+	gauntlet_stage: int,
+	gauntlet_total: int,
+	gauntlet_champion: bool
+) -> String:
+	var fish_upper := fish.get_display_name().to_upper()
+	if is_gauntlet:
+		if gauntlet_champion:
+			return TextDb.tf(&"postgame.gauntlet.champion.detail", {
+				"reward": Money.format_rp(PostgameSystem.GAUNTLET_REWARD),
+			})
+		if won:
+			return TextDb.tf(&"postgame.gauntlet.stage_win", {
+				"stage": gauntlet_stage + 1,
+				"total": gauntlet_total,
+				"fish": fish_upper,
+			})
+		return TextDb.tf(&"postgame.gauntlet.stage_loss", {
+			"stage": gauntlet_stage + 1,
+			"total": gauntlet_total,
+		})
+	if not won:
+		return ""
+	var line := TextDb.tf(&"result.detail.win", {"fish": fish_upper})
+	var streak := int(_result_data.get("streak", 0))
+	if streak >= 3:
+		line += "  •  " + TextDb.tf(&"result.detail.streak", {"count": streak})
+	if int(_result_data.get("orders_completed_now", 0)) > 0:
+		line += "\n" + TextDb.t(&"result.detail.order_done")
+	return line
+
+
 func _on_continue_pressed() -> void:
 	if _ad_busy:
 		return
+	if _is_gauntlet_result():
+		if bool(_result_data.get("player_won", false)):
+			var adv := PostgameSystem.advance_gauntlet_on_win()
+			if bool(adv.get("finished", false)):
+				_controller.continue_to_market()
+				return
+			var next_stage := int(adv.get("next_stage", 0))
+			var stage_data := PostgameSystem.prepare_gauntlet_stage(next_stage)
+			SceneRouter.goto_duel(stage_data["duel_id"], stage_data["fish_id"])
+			return
+		GameState.clear_legend_gauntlet(true)
 	if AdManager.is_ads_enabled():
 		_ad_busy = true
 		_continue.disabled = true
@@ -595,7 +658,7 @@ func _layout() -> void:
 	var margin := float(UiTokens.SPACE_16)
 	var width := maxf(area.x - margin * 2.0, 1.0)
 	UiSkin.fit_wrapped(_title, width, UiTokens.FONT_HERO + 8, 20, 2)
-	UiSkin.fit_wrapped(_detail, width, UiTokens.FONT_HEADER, 14, 2)
+	UiSkin.fit_wrapped(_detail, width, UiTokens.FONT_HEADER, 14, 3)
 	# A wrapped label grows to fit its lines; the detail goes under the
 	# title's real height.
 	_place_wrapped(_title, Vector2(margin, area.y * 0.06), width, 64.0)

@@ -20,17 +20,24 @@ static func commit(result: Dictionary) -> bool:
 		return false
 
 	if bool(result.get("player_won", false)):
+		var weight_kg := _caught_weight(fish_id)
+		var is_big_one := bool(GameState.current_catch.get("is_big_one", false))
 		GameState.add_bucket_item(fish_id)
-		GameState.record_fish_win(fish_id, _caught_weight(fish_id), duel_id)
+		GameState.record_fish_win(fish_id, weight_kg, duel_id)
 		GameState.increment_stat(&"duel_wins")
 		GameState.increment_stat(StringName("%s_wins" % duel_id))
 		if fish_id == ContentIds.BOSS_FISH_ID:
 			GameState.increment_stat(&"don_arowana_defeated")
 		if ContentIds.LEGEND_FISH_IDS.has(fish_id):
 			GameState.increment_stat(&"legends_defeated")
+		var streak := GameState.record_duel_streak_win()
+		var done_orders := PostgameSystem.record_duel_win_for_orders(fish_id, duel_id, weight_kg, is_big_one)
+		result["streak"] = streak
+		result["orders_completed_now"] = done_orders.size()
 	else:
 		GameState.record_fish_loss(fish_id)
 		GameState.increment_stat(&"duel_losses")
+		GameState.reset_duel_streak()
 
 	clear_pending_catch()
 	return SaveManager.save_game(&"duel_result")

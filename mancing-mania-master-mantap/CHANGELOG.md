@@ -2,6 +2,24 @@
 
 Format mengikuti Semantic Versioning (GDD Section 186.2). Tag milestone mengikuti GDD Section 191.3.
 
+## 1.0.0-rc.3 — Mode Mancing Bebas (Endgame Retention) & Penyesuaian Dialog Post-Game
+
+Versi `1.0.0-rc.3` (Android `version/code` 9903, iOS `application/version` 9903).
+
+### Ditambah
+
+- **Target Impian "Tabungan Keluarga"**: 5 target tabungan berjenjang (Rp 250.000 s.d. Rp 3.500.000) dengan progress bar, checklist di tab **TABUNGAN**, serta dialog perayaan hangat bersama Rini, Nisa, dan Bu Yati saat tiap target tercapai.
+- **Papan Pesanan "Mobil Boks Putih"**: 3 kontrak aktif berputar di Mode Mancing Bebas (`catch_fish`, `big_catch`, `duel_wins`, `spot_catches`), progres otomatis dari duel, klaim hadiah tunai langsung di Warung Bu Yati, dan tombol opsional `GANTI PESANAN (IKLAN)` saat online.
+- **Mastery Buku Ikan & Mahkota Emas**: kartu ringkasan Buku Ikan (`Ikan / Legenda / Mahkota`), lencana `MAHKOTA` untuk tangkapan Ikan Besar (≥ 85% rentang berat), lencana `MASTER +15%` untuk lokasi lengkap, dan bonus jual permanen **+15%** pada ikan dari lokasi Master.
+- **Rentetan Kemenangan Duel & Tantangan 5 Legenda**: bonus jual beruntun (+5% / +10% / +15%) dan Boss Rush 5 Ikan Legenda beruntun di duel andalan masing-masing berhadiah juara **Rp 350.000** + dialog khusus Bu Yati di Warung.
+- **15 Lencana & Gelar di Tab Rekor**: daftar 15 pencapaian dengan progress bar dan ikon trofi, ditambah 3 statistik baru (`Rentetan menang terbaik`, `Pesanan Mobil Boks selesai`, `Juara Tantangan 5 Legenda`).
+- **Teks & Dokumentasi Post-Game**: 91 kunci teks EN & ID baru, `TEKS_POSTGAME_BAHASA_INDONESIA.md`, tombol debug `BUKA MODE BEBAS`, serta suite uji otomatis baru `tests/suites/test_postgame.gd`.
+
+### Diperbaiki
+
+- Melewati dialog kaget awal *"Ikan kok bisa ngomong?!"* (`story_first_fish` & intro Lele Jagoan) ketika Mode Mancing Bebas aktif, dan memastikan event tepi air langsung berjalan di Mode Bebas.
+- Kompatibilitas penuh dengan save lama v6 (blok `postgame` diisi default bersih tanpa peringatan perbaikan).
+
 ## Unreleased — Revisi 6.12: kejadian kecil saat memancing, dan siap dimainkan di HP
 
 Status: **IMPLEMENTATION COMPLETE — QA NOT YET PASSED**; masuk ke `1.0.0-rc.2`. Detail authoritative: GDD header revisi 6.12, Section 25.1, 135, 167, 189.3, 190.

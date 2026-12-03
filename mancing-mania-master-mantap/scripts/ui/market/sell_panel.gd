@@ -10,8 +10,11 @@ signal sell_all_requested()
 signal sell_category_requested(category: StringName)
 signal ad_sale_bonus_requested()
 signal ad_fee_waiver_requested()
+signal order_claim_requested(slot_index: int)
+signal order_reroll_ad_requested(slot_index: int)
 
 var _total_label: Label
+var _postgame_bonus_label: Label
 var _bonus_status_label: Label
 var _waiver_status_label: Label
 var _sell_all: GameButton
@@ -20,6 +23,7 @@ var _sell_trash: GameButton
 var _ad_box: VBoxContainer
 var _ad_sale_bonus_button: GameButton
 var _ad_fee_waiver_button: GameButton
+var _order_reroll_buttons: Array[GameButton] = []
 
 
 func build() -> void:
@@ -28,6 +32,12 @@ func build() -> void:
 	_total_label = add_value_row(actions, TextDb.t(&"market.sell.total"), UiTokens.TYPE_HEADER)
 
 	var boost_color := UiTokens.GRASS_500.darkened(0.24)
+	_postgame_bonus_label = make_label("", UiTokens.TYPE_SMALL)
+	_postgame_bonus_label.name = "PostgameBonusLabel"
+	_postgame_bonus_label.add_theme_color_override(&"font_color", boost_color)
+	_postgame_bonus_label.visible = false
+	actions.add_child(_postgame_bonus_label)
+
 	_bonus_status_label = make_label("", UiTokens.TYPE_SMALL)
 	_bonus_status_label.name = "AdBonusActiveLabel"
 	_bonus_status_label.add_theme_color_override(&"font_color", boost_color)
@@ -93,16 +103,24 @@ func build() -> void:
 ## Shows a sale preview from MarketController.get_sell_preview().
 func show_preview(preview: Dictionary) -> void:
 	clear_children(body)
+	clear_children(extra_body)
+	_order_reroll_buttons.clear()
 	var lines: Array = preview["lines"]
 	for line: Dictionary in lines:
 		body.add_child(make_sale_line(line))
 		body.add_child(make_rule())
 	if lines.is_empty():
 		body.add_child(make_label(TextDb.t(&"market.sell.empty"), UiTokens.TYPE_SMALL))
+	extra_body.visible = GameState.is_postgame()
+	if extra_body.visible:
+		_append_orders_section()
 
 	var base_total := int(preview["total"])
+	var mastery_bonus := int(preview.get("mastery_bonus", 0))
+	var streak_bonus := int(preview.get("streak_bonus", 0))
+	var postgame_bonus := mastery_bonus + streak_bonus
 	var ad_bonus := int(preview.get("ad_bonus", 0))
-	_total_label.text = Money.format_rp(base_total + ad_bonus)
+	_total_label.text = Money.format_rp(base_total + postgame_bonus + ad_bonus)
 	var fish_count := 0
 	var trash_count := 0
 	for line: Dictionary in lines:
@@ -114,6 +132,18 @@ func show_preview(preview: Dictionary) -> void:
 	_sell_all.disabled = not has_items
 	_sell_fish.disabled = fish_count == 0
 	_sell_trash.disabled = trash_count == 0
+
+	var bonus_parts: PackedStringArray = []
+	if mastery_bonus > 0:
+		bonus_parts.append(TextDb.tf(&"market.sell.mastery_bonus", {"bonus": Money.format_rp(mastery_bonus)}))
+	if streak_bonus > 0:
+		bonus_parts.append(TextDb.tf(&"market.sell.streak_bonus", {
+			"count": GameState.get_duel_streak(),
+			"bonus": Money.format_rp(streak_bonus),
+		}))
+	_postgame_bonus_label.visible = not bonus_parts.is_empty() and has_items
+	if _postgame_bonus_label.visible:
+		_postgame_bonus_label.text = "  •  ".join(bonus_parts)
 
 	var bonus_active := AdManager.is_sale_bonus_active()
 	_bonus_status_label.visible = bonus_active and has_items
@@ -142,6 +172,109 @@ func set_ad_buttons_busy(busy: bool) -> void:
 		_ad_sale_bonus_button.disabled = busy
 	if is_instance_valid(_ad_fee_waiver_button) and _ad_fee_waiver_button.visible:
 		_ad_fee_waiver_button.disabled = busy
+	for btn: GameButton in _order_reroll_buttons:
+		if is_instance_valid(btn) and btn.visible:
+			btn.disabled = busy
+
+
+func _append_orders_section() -> void:
+	var orders := PostgameSystem.ensure_orders()
+	if orders.is_empty():
+		extra_body.visible = false
+		return
+	extra_body.add_child(make_rule())
+
+	var header := make_label(TextDb.t(&"postgame.order.heading"), UiTokens.TYPE_HEADER)
+	header.name = "OrdersHeading"
+	header.add_theme_color_override(&"font_color", UiTokens.TERRACOTTA_500.darkened(0.18))
+	extra_body.add_child(header)
+
+	var subtitle := make_label(TextDb.t(&"postgame.order.subtitle"), UiTokens.TYPE_SMALL)
+	extra_body.add_child(subtitle)
+
+	var can_reroll_ad := AdManager.is_ads_enabled() and AdManager.is_rewarded_ready(AdConfig.PLACEMENT_REWARDED_WARUNG)
+	for slot_index: int in orders.size():
+		extra_body.add_child(_make_order_card(slot_index, orders[slot_index], can_reroll_ad))
+
+
+func _make_order_card(slot_index: int, order: Dictionary, can_reroll_ad: bool) -> PanelContainer:
+	var done := PostgameSystem.is_order_complete(order)
+	var target := maxi(int(order.get("target", 1)), 1)
+	var progress := clampi(int(order.get("progress", 0)), 0, target)
+	var reward := int(order.get("reward", 0))
+
+	var card := PanelContainer.new()
+	card.name = "OrderCard_%d" % slot_index
+	var box := UiSkin.card(UiTokens.CREAM_50, 12, UiTokens.SPACE_8, 2)
+	if done:
+		box.border_color = UiTokens.GRASS_500
+		box.bg_color = UiTokens.GRASS_500.lerp(UiTokens.CREAM_50, 0.88)
+	card.add_theme_stylebox_override(&"panel", box)
+
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override(&"separation", 6)
+	card.add_child(stack)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+	stack.add_child(top)
+
+	var desc := make_label(PostgameSystem.describe_order(order))
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_SMALL))
+	top.add_child(desc)
+
+	var reward_label := Label.new()
+	reward_label.text = "+%s" % Money.format_rp(reward)
+	reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	reward_label.add_theme_font_override(&"font", UiSkin.bold_font())
+	reward_label.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_SMALL))
+	reward_label.add_theme_color_override(&"font_color", UiTokens.GRASS_500.darkened(0.24) if done else UiTokens.TERRACOTTA_500.darkened(0.15))
+	top.add_child(reward_label)
+
+	var progress_row := HBoxContainer.new()
+	progress_row.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+	stack.add_child(progress_row)
+
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = float(target)
+	bar.value = float(progress)
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size.y = 10.0
+	progress_row.add_child(bar)
+
+	var count_label := Label.new()
+	count_label.theme_type_variation = UiTokens.TYPE_SMALL
+	count_label.text = "%d / %d" % [progress, target]
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	progress_row.add_child(count_label)
+
+	if done:
+		var claim_btn := make_button(TextDb.tf(&"postgame.order.claim", {"reward": Money.format_rp(reward)}), UiTokens.TYPE_CTA_BUTTON)
+		claim_btn.name = "OrderClaimButton_%d" % slot_index
+		claim_btn.icon_id = IconPainter.CASH
+		claim_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		claim_btn.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
+		claim_btn.custom_minimum_size = Vector2(0.0, float(UiTokens.TOUCH_TARGET_MIN))
+		claim_btn.pressed.connect(func() -> void: order_claim_requested.emit(slot_index))
+		stack.add_child(claim_btn)
+		make_compact(claim_btn, 10)
+	elif can_reroll_ad:
+		var reroll_btn := make_button(TextDb.t(&"postgame.order.reroll_ad"), UiTokens.TYPE_ACCENT_BUTTON)
+		reroll_btn.name = "OrderRerollAdButton_%d" % slot_index
+		reroll_btn.icon_id = IconPainter.RETRY
+		reroll_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		reroll_btn.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
+		reroll_btn.custom_minimum_size = Vector2(0.0, 40.0)
+		reroll_btn.pressed.connect(func() -> void: order_reroll_ad_requested.emit(slot_index))
+		stack.add_child(reroll_btn)
+		make_compact(reroll_btn, 10)
+		_order_reroll_buttons.append(reroll_btn)
+
+	return card
 
 
 func get_sell_all_button() -> GameButton:

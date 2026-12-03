@@ -188,6 +188,12 @@ func _build_location_section() -> void:
 	unlock_all.pressed.connect(_on_unlock_all_locations)
 	content.add_child(unlock_all)
 
+	var unlock_pg := make_button(TextDb.t(&"debug.unlock_postgame"), UiTokens.TYPE_ACCENT_BUTTON)
+	unlock_pg.name = "DebugUnlockPostgameButton"
+	unlock_pg.icon_id = IconPainter.TROPHY
+	unlock_pg.pressed.connect(_on_unlock_postgame)
+	content.add_child(unlock_pg)
+
 
 func _build_event_section() -> void:
 	_add_section_header(TextDb.t(&"debug.section.events"))
@@ -445,6 +451,11 @@ func _on_goto_market() -> void:
 func _on_unlock_all_locations() -> void:
 	DebugService.unlock_all_locations()
 	_show_feedback(TextDb.t(&"debug.feedback.spots"))
+
+
+func _on_unlock_postgame() -> void:
+	DebugService.unlock_postgame()
+	_show_feedback(TextDb.t(&"debug.feedback.postgame"))
 
 
 func _on_trigger_event(event_id: StringName) -> void:

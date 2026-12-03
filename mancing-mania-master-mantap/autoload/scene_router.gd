@@ -75,6 +75,7 @@ func _process(_delta: float) -> void:
 # --- Public API (GDD 169.4) -------------------------------------------------
 
 func goto_main_menu() -> void:
+	GameState.clear_legend_gauntlet(true)
 	_route(SCENE_MAIN_MENU, {})
 
 

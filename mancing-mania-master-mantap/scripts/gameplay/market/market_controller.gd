@@ -26,6 +26,9 @@ const KIND_DEBT := &"debt"
 const KIND_SAVINGS := &"savings"
 ## Travel gear for a new fishing spot (revision 6.7).
 const KIND_GEAR := &"gear"
+## Post-game White-Van restaurant orders & 5-Legend Gauntlet prize.
+const KIND_ORDER := &"order"
+const KIND_GAUNTLET := &"gauntlet"
 const TRANSACTION_LOCK_MSEC := 250
 
 ## Turn off to route somewhere else after leaving (the Market scene shows an
@@ -105,8 +108,8 @@ func pay_debt(amount: int) -> int:
 	return paid
 
 
-## Post-game FAMILY SAVINGS (GDD 19): cash goes in and only the number
-## grows. There is no reward attached. Returns what was saved.
+## Post-game FAMILY SAVINGS: deposits cash toward Family Dreams milestones.
+## Returns what was saved.
 func deposit_savings(amount: int) -> int:
 	if _is_locked() or amount <= 0 or not bool(GameState.get_story_value(&"postgame_unlocked")):
 		return 0
@@ -114,8 +117,63 @@ func deposit_savings(amount: int) -> int:
 	if saved <= 0 or not GameState.spend_cash(saved):
 		return 0
 	GameState.increment_stat(&"family_savings", saved)
-	_finish_transaction(KIND_SAVINGS, {"saved": saved, "total": int(GameState.get_stat(&"family_savings"))}, &"savings")
+	var unlocked_dreams := PostgameSystem.collect_newly_unlocked_dreams()
+	_finish_transaction(KIND_SAVINGS, {
+		"saved": saved,
+		"total": int(GameState.get_stat(&"family_savings")),
+		"unlocked_dreams": unlocked_dreams,
+	}, &"savings")
 	return saved
+
+
+## Claims a completed White-Van order in post-game, paying out its reward cash
+## and rolling a fresh contract in that slot.
+func claim_order(slot_index: int) -> Dictionary:
+	if _is_locked() or not GameState.is_postgame():
+		return {}
+	var claimed := PostgameSystem.claim_and_replace_order(slot_index)
+	if claimed.is_empty():
+		return {}
+	var reward := int(claimed.get("reward", 0))
+	if reward > 0:
+		GameState.add_cash(reward)
+		GameState.increment_stat(&"lifetime_sales", reward)
+	GameState.increment_orders_completed()
+	var result := {
+		"order": claimed,
+		"reward": reward,
+		"orders_completed": GameState.get_orders_completed(),
+	}
+	_finish_transaction(KIND_ORDER, result, &"order")
+	return result
+
+
+## Replaces an incomplete White-Van order slot (invoked after a voluntary ad).
+func reroll_order(slot_index: int) -> Dictionary:
+	if _is_locked() or not GameState.is_postgame():
+		return {}
+	var replaced := PostgameSystem.reroll_order(slot_index)
+	if replaced.is_empty():
+		return {}
+	if not SaveManager.save_game(&"order_reroll"):
+		save_failed.emit()
+	return replaced
+
+
+## Pays out any pending 5-Legend Gauntlet championship prize on entering Market.
+func claim_gauntlet_reward() -> int:
+	if _is_locked():
+		return 0
+	var reward := GameState.consume_pending_gauntlet_reward()
+	if reward <= 0:
+		return 0
+	GameState.add_cash(reward)
+	GameState.increment_stat(&"lifetime_sales", reward)
+	_finish_transaction(KIND_GAUNTLET, {
+		"reward": reward,
+		"clears": GameState.get_legend_gauntlet_clears(),
+	}, &"gauntlet_reward")
+	return reward
 
 
 ## Ends the visit: saves, then lets at most one queued story event through
@@ -171,8 +229,18 @@ func _sell(item_ids: Array[StringName]) -> Dictionary:
 	var removed := GameState.clear_bucket_items(item_ids)
 	# Pay out exactly what left the Bucket, never what was merely previewed.
 	var total := 0
+	var fish_total := 0
+	var mastery_fish_total := 0
 	for item_id: StringName in removed:
-		total += int(removed[item_id]) * GameData.get_item_sale_value(item_id)
+		var subtotal := int(removed[item_id]) * GameData.get_item_sale_value(item_id)
+		total += subtotal
+		if GameData.is_fish(item_id):
+			fish_total += subtotal
+			if PostgameSystem.is_spot_mastered(ContentIds.location_of_fish(item_id)):
+				mastery_fish_total += subtotal
+	var mastery_bonus := roundi(float(mastery_fish_total) * PostgameSystem.SPOT_MASTERY_BONUS_RATE)
+	var streak_bonus := roundi(float(fish_total) * PostgameSystem.get_streak_bonus_rate())
+	var postgame_bonus := mastery_bonus + streak_bonus
 	var ad_bonus := 0
 	if total > 0 and AdManager.is_sale_bonus_active():
 		ad_bonus = roundi(float(total) * AdManager.get_sale_bonus_rate())
@@ -187,9 +255,12 @@ func _sell(item_ids: Array[StringName]) -> Dictionary:
 		else:
 			# Cap at half the sale so tiny trash-only sales never leave Darto with nothing.
 			collector_fee = mini(ContentIds.DEBT_REMINDER_FEE, total / 2)
-	var gross_total := total + ad_bonus
+	var gross_total := total + postgame_bonus + ad_bonus
 	var net_total := maxi(gross_total - collector_fee, 0)
 	sale["total"] = total
+	sale["mastery_bonus"] = mastery_bonus
+	sale["streak_bonus"] = streak_bonus
+	sale["postgame_bonus"] = postgame_bonus
 	sale["ad_bonus"] = ad_bonus
 	sale["collector_fee"] = collector_fee
 	sale["fee_waived"] = fee_waived
@@ -205,6 +276,7 @@ func _sell(item_ids: Array[StringName]) -> Dictionary:
 
 func _build_sale(item_ids: Array[StringName]) -> Dictionary:
 	var sale := _empty_sale()
+	var mastery_fish_total := 0
 	for item_id: StringName in item_ids:
 		var quantity := GameState.get_bucket_quantity(item_id)
 		if quantity <= 0:
@@ -225,20 +297,28 @@ func _build_sale(item_ids: Array[StringName]) -> Dictionary:
 			var fish := GameData.get_fish(item_id)
 			line["base_value"] = fish.sale_base
 			line["multiplier"] = fish.sale_multiplier
+			if PostgameSystem.is_spot_mastered(ContentIds.location_of_fish(item_id)):
+				mastery_fish_total += int(line["subtotal"])
 		sale["lines"].append(line)
 		sale["total"] = int(sale["total"]) + int(line["subtotal"])
 		sale["items_sold"] = int(sale["items_sold"]) + quantity
 		var category_total := "fish_total" if is_fish else "trash_total"
 		sale[category_total] = int(sale[category_total]) + int(line["subtotal"])
 	var base_total := int(sale["total"])
+	var mastery_bonus := roundi(float(mastery_fish_total) * PostgameSystem.SPOT_MASTERY_BONUS_RATE)
+	var streak_bonus := roundi(float(int(sale["fish_total"])) * PostgameSystem.get_streak_bonus_rate())
+	var postgame_bonus := mastery_bonus + streak_bonus
 	var ad_bonus := roundi(float(base_total) * AdManager.get_sale_bonus_rate()) if (base_total > 0 and AdManager.is_sale_bonus_active()) else 0
 	var expected_fee := mini(ContentIds.DEBT_REMINDER_FEE, base_total / 2) if (base_total > 0 and will_incur_collector_fee()) else 0
 	var fee_waived := expected_fee > 0 and AdManager.is_fee_waiver_active()
+	sale["mastery_bonus"] = mastery_bonus
+	sale["streak_bonus"] = streak_bonus
+	sale["postgame_bonus"] = postgame_bonus
 	sale["ad_bonus"] = ad_bonus
 	sale["expected_collector_fee"] = expected_fee
 	sale["fee_waived"] = fee_waived
 	sale["collector_fee"] = 0 if fee_waived else expected_fee
-	sale["net_total"] = maxi(base_total + ad_bonus - int(sale["collector_fee"]), 0)
+	sale["net_total"] = maxi(base_total + postgame_bonus + ad_bonus - int(sale["collector_fee"]), 0)
 	sale["cash_before"] = GameState.get_cash()
 	sale["cash_after"] = GameState.get_cash()
 	return sale
@@ -246,7 +326,8 @@ func _build_sale(item_ids: Array[StringName]) -> Dictionary:
 
 func _empty_sale() -> Dictionary:
 	return {
-		"lines": [], "total": 0, "ad_bonus": 0, "collector_fee": 0,
+		"lines": [], "total": 0, "mastery_bonus": 0, "streak_bonus": 0, "postgame_bonus": 0,
+		"ad_bonus": 0, "collector_fee": 0,
 		"expected_collector_fee": 0, "fee_waived": false, "net_total": 0, "unpaid_sales": 0,
 		"items_sold": 0, "fish_total": 0, "trash_total": 0,
 		"cash_before": GameState.get_cash(), "cash_after": GameState.get_cash(),

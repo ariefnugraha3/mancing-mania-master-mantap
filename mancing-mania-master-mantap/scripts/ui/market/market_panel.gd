@@ -11,6 +11,8 @@ const RULE_COLOR := Color(0.353, 0.314, 0.275, 0.3)
 
 ## Scrollable part of the page.
 var body: VBoxContainer
+## Optional scrollable section shown below `actions` when actions scroll.
+var extra_body: VBoxContainer
 ## Fixed strip under the body; stays visible while the body scrolls.
 var actions: VBoxContainer
 
@@ -64,6 +66,12 @@ func _ready() -> void:
 	body.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
 	_column.add_child(body)
 
+	extra_body = VBoxContainer.new()
+	extra_body.name = "ExtraBody"
+	extra_body.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+	extra_body.visible = false
+	_column.add_child(extra_body)
+
 	actions = VBoxContainer.new()
 	actions.name = "Actions"
 	actions.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
@@ -97,6 +105,9 @@ func set_actions_scroll(scrolls: bool) -> void:
 		return
 	_actions_scroll = scrolls
 	actions.reparent(_column if scrolls else self, false)
+	if scrolls:
+		# Keep primary actions directly below `body` and above `extra_body`.
+		_column.move_child(actions, 1)
 
 
 func set_heading(text: String) -> void:
