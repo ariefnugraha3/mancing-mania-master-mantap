@@ -41,13 +41,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marker_box = UiSkin.rounded(UiTokens.CREAM_50, 7, UiTokens.hud_border(3))
 	_marker_arrow.resize(3)
-	var track := UiSkin.well(Color(UiTokens.CREAM_100, 0.94), 18, 0.0)
+	var track := UiSkin.well(Color(UiTokens.CREAM_50, 0.96), 18, 0.0)
 	track.set_border_width_all(UiTokens.hud_border(3))
 	track.border_width_top = UiTokens.hud_border(5)
-	track.border_color = UiTokens.EDGE_PAPER
+	track.border_color = UiTokens.INK_900
 	track.shadow_color = UiTokens.SHADOW
-	track.shadow_size = 8
-	track.shadow_offset = Vector2(0.0, 3.0)
+	track.shadow_size = 1
+	track.shadow_offset = Vector2(3.0, 4.0)
 	_track.add_theme_stylebox_override(&"panel", track)
 	var zone := UiSkin.bar_fill(Color(UiTokens.GRASS_500, 0.96))
 	zone.set_border_width_all(UiTokens.hud_border(2))

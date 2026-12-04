@@ -159,11 +159,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _on_button_down() -> void:
-	_animate_scale(UiTokens.PRESS_SCALE, UiTokens.PRESS_SEC, false)
+	_animate_squash(Vector2(1.035, 0.92), UiTokens.PRESS_SEC, false)
 
 
 func _on_button_up() -> void:
-	_animate_scale(1.0, UiTokens.RELEASE_SEC, true)
+	_animate_squash(Vector2.ONE, UiTokens.RELEASE_SEC, true)
 
 
 func _on_pressed() -> void:
@@ -172,6 +172,10 @@ func _on_pressed() -> void:
 
 
 func _animate_scale(target: float, duration: float, overshoot: bool) -> void:
+	_animate_squash(Vector2.ONE * target, duration, overshoot)
+
+
+func _animate_squash(target: Vector2, duration: float, overshoot: bool) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if GameState.get_setting(&"reduced_motion"):
@@ -181,8 +185,8 @@ func _animate_scale(target: float, duration: float, overshoot: bool) -> void:
 	_tween = create_tween()
 	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	if overshoot:
-		var peak := Vector2.ONE * UiTokens.RELEASE_OVERSHOOT
-		_tween.tween_property(self, "scale", peak, duration * 0.5).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(self, "scale", Vector2.ONE * target, duration * 0.5).set_ease(Tween.EASE_IN_OUT)
+		var peak := Vector2(0.975, UiTokens.RELEASE_OVERSHOOT)
+		_tween.tween_property(self, "scale", peak, duration * 0.45).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "scale", target, duration * 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
-		_tween.tween_property(self, "scale", Vector2.ONE * target, duration).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "scale", target, duration).set_ease(Tween.EASE_OUT)

@@ -148,9 +148,9 @@ static func _contains_viewport_point(control: Control, viewport_point: Vector2) 
 
 static func _card_style(warning: bool) -> StyleBoxFlat:
 	var fill := UiTokens.TERRACOTTA_500.lerp(UiTokens.CREAM_50, 0.86) if warning else UiTokens.CREAM_50
-	var box := UiSkin.card(fill, 16, UiTokens.SPACE_12, 3)
+	var box := UiSkin.card(fill, 18, UiTokens.SPACE_12, 3)
 	if warning:
 		box.border_color = UiTokens.TERRACOTTA_500
-	box.shadow_size = 10
-	box.shadow_offset = Vector2(0.0, 4.0)
+	box.shadow_size = 1
+	box.shadow_offset = Vector2(3.0, 4.0)
 	return box

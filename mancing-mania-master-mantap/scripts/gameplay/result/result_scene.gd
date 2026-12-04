@@ -50,7 +50,7 @@ func _ready() -> void:
 		_title.text = TextDb.t(&"postgame.gauntlet.champion.title")
 	else:
 		_title.text = TextDb.t(&"duel.result.win.title" if won else &"duel.result.loss.title")
-	UiSkin.sign_text(_title, UiTokens.FONT_HERO + 8, DioramaStyle.BUTTER if won else UiTokens.CREAM_50, 14)
+	UiSkin.sign_text(_title, UiTokens.FONT_HERO + 10, UiTokens.SUN_500 if won else UiTokens.CREAM_50, 14)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail.text = _build_detail_text(fish, won, is_gauntlet, gauntlet_stage, gauntlet_total, gauntlet_champion)
 	UiTokens.outline_text(_detail, UiTokens.FONT_HEADER)
@@ -662,6 +662,8 @@ func _layout() -> void:
 	# A wrapped label grows to fit its lines; the detail goes under the
 	# title's real height.
 	_place_wrapped(_title, Vector2(margin, area.y * 0.06), width, 64.0)
+	_title.pivot_offset = _title.size * 0.5
+	_title.rotation = deg_to_rad(-2.5)
 	_place_wrapped(_detail, Vector2(margin, _title.position.y + _title.size.y + 4.0), width, 64.0)
 	_detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var button_width := minf(400.0, area.x - margin * 2.0)

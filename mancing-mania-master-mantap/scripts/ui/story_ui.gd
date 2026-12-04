@@ -42,11 +42,17 @@ func _ready() -> void:
 	_backdrop.visible = false
 	add_child(_backdrop)
 	move_child(_backdrop, 0)
-	# The same speech card as the in-game dialogue box: a crust name tag, the
-	# line in larger type and a bouncing arrow by the prompt.
-	_panel.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 22, UiTokens.SPACE_16, 4))
+	# The same comic speech card as the in-game dialogue box: bold espresso ink
+	# frame, tilted mango name tag, and a bouncing coral pointer.
+	_panel.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 24, UiTokens.SPACE_16, 3))
 	_speaker.theme_type_variation = UiTokens.TYPE_NAME_TAG
 	_speaker.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var tilt_speaker := func() -> void:
+		_speaker.pivot_offset = _speaker.size * 0.5
+		_speaker.rotation = deg_to_rad(-2.0)
+	_speaker.resized.connect(tilt_speaker)
+	if _speaker.get_parent() is Container:
+		(_speaker.get_parent() as Container).sort_children.connect(tilt_speaker)
 	DialogueBox.style_line(_line)
 	_prompt.text = TextDb.t(&"story.continue")
 	_prompt.theme_type_variation = UiTokens.TYPE_SMALL
@@ -80,6 +86,7 @@ func _ready() -> void:
 	_subtitle = _outlined(UiTokens.FONT_HEADER)
 	_unlock = PanelContainer.new()
 	_unlock.name = "UnlockPanel"
+	_unlock.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, UiTokens.RADIUS_PANEL, UiTokens.SPACE_24, 3))
 	_unlock.visible = false
 	add_child(_unlock)
 	var column := VBoxContainer.new()

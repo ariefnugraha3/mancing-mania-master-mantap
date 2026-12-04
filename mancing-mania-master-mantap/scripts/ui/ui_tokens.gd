@@ -9,24 +9,24 @@ extends RefCounted
 ## pastel teal), shapes are rounder and every pressable thing has a soft
 ## darker lip under it, like a wooden price tag or a toy button.
 
-# Colors (GDD 167.2)
-const CREAM_50 := Color("fff9ee")        # light surface (flour)
-const CREAM_100 := Color("fcefd6")       # primary panel (vanilla card)
-const PAPER_200 := Color("f2d9ae")       # secondary panel (custard paper)
-const INK_900 := Color("3f2a1e")         # primary text (cocoa)
-const INK_700 := Color("6e5241")         # secondary text
-const LAKE_500 := Color("4f9a91")        # calm accent (pastel teal, readable)
-const GRASS_500 := Color("7fa65a")       # success / nature accent
-const SUN_500 := Color("f2b44a")         # highlight / reward (custard gold)
-const TERRACOTTA_500 := Color("e0784c")  # primary call to action (crust)
-const RED_500 := Color("cf5b4c")         # danger / stress
-const BLUE_400 := Color("7fa6c9")        # neutral info (periwinkle)
+# Colors (Pop-Comic Sticker UI — clean ivory paper, deep espresso ink, lively comic accents)
+const CREAM_50 := Color("fffdf8")        # crisp warm milk-white surface
+const CREAM_100 := Color("fff7e6")       # bright sunlit cream card
+const PAPER_200 := Color("f5e6cc")       # soft warm oat well / inactive surface
+const INK_900 := Color("261812")         # crisp espresso comic ink (text & outlines)
+const INK_700 := Color("6b5447")         # soft cocoa secondary text
+const LAKE_500 := Color("27a89a")        # fresh tropical teal accent
+const GRASS_500 := Color("58b957")       # lively leaf-pop success accent
+const SUN_500 := Color("ffca3a")         # bright comic mango yellow highlight
+const TERRACOTTA_500 := Color("ff6b42")  # juicy coral-orange primary CTA
+const RED_500 := Color("ef4d4d")         # punchy comic cherry danger
+const BLUE_400 := Color("4ea5e6")        # cheerful sky-splash info
 
-# Edges and depth (revision 6.1): the darker rim and lip of each surface.
-const EDGE_CREAM := Color("d9ab72")      # rim of cream buttons, chips and cards
-const EDGE_PAPER := Color("c8935a")      # rim of paper surfaces and wells
-const SHADOW := Color(0.247, 0.165, 0.118, 0.26)
-const BACKDROP := Color(0.247, 0.157, 0.098, 0.48)
+# Edges and depth: crisp espresso comic ink outlines & snappy hard shadows.
+const EDGE_CREAM := Color("261812")      # uniform comic ink rim on buttons, chips and cards
+const EDGE_PAPER := Color("b6936e")      # soft warm rim for quiet inner wells and tracks
+const SHADOW := Color(0.149, 0.094, 0.071, 0.24)
+const BACKDROP := Color(0.11, 0.07, 0.05, 0.56)
 const FOCUS_RING := SUN_500
 
 # Spacing (GDD 167.4): the allowed steps on an 8 px base.
@@ -38,13 +38,13 @@ const SPACE_24 := 24
 const SPACE_32 := 32
 const SPACE_48 := 48
 
-const RADIUS_PANEL := 24
-const RADIUS_BUTTON := 18
-const RADIUS_CHIP := 24
+const RADIUS_PANEL := 26
+const RADIUS_BUTTON := 22
+const RADIUS_CHIP := 26
 const BORDER_WIDTH := 3
-## The darker lip under every pressable surface (px); a pressed button sinks
-## by the difference between LIP and LIP_PRESSED.
-const LIP := 6
+## The chunky ink lip under every pressable surface (px); a pressed button
+## sinks cleanly by LIP - LIP_PRESSED.
+const LIP := 7
 const LIP_PRESSED := 2
 
 # Typefaces (GDD 167.3, revision 6.3): two licensed font files shipped with
@@ -77,13 +77,13 @@ const FONT_BUTTON := 20
 const TOUCH_TARGET_MIN := 48
 const TOUCH_TARGET_PREFERRED := 56
 
-# Motion (GDD 167.5, 167.6)
-const PRESS_SCALE := 0.97
-const PRESS_SEC := 0.08
-const RELEASE_OVERSHOOT := 1.02
-const RELEASE_SEC := 0.09
-const TRANSITION_SEC := 0.2
-const MODAL_SEC := 0.24
+# Motion (snappy cartoon squash & bounce)
+const PRESS_SCALE := 0.95
+const PRESS_SEC := 0.06
+const RELEASE_OVERSHOOT := 1.045
+const RELEASE_SEC := 0.12
+const TRANSITION_SEC := 0.18
+const MODAL_SEC := 0.22
 
 # Theme type variations produced by the UI generator.
 const TYPE_TITLE := &"TitleLabel"
@@ -177,7 +177,7 @@ static func outline_text(label: Label, font_size: int, color: Color = CREAM_50, 
 	label.add_theme_color_override(&"font_color", color)
 	label.add_theme_color_override(&"font_outline_color", INK_900)
 	label.add_theme_constant_override(&"outline_size", outline)
-	label.add_theme_color_override(&"font_shadow_color", Color(INK_900, 0.4))
-	label.add_theme_constant_override(&"shadow_offset_x", 0)
-	label.add_theme_constant_override(&"shadow_offset_y", maxi(2, font_size / 12))
+	label.add_theme_color_override(&"font_shadow_color", Color(INK_900, 0.85))
+	label.add_theme_constant_override(&"shadow_offset_x", 1)
+	label.add_theme_constant_override(&"shadow_offset_y", maxi(2, font_size / 11))
 	label.add_theme_constant_override(&"shadow_outline_size", outline)

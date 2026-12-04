@@ -8,7 +8,7 @@ extends RefCounted
 const GeneratorIo := preload("res://tools/generators/generator_io.gd")
 
 const GENERATOR_ID := "ui_art_builder"
-const GENERATOR_VERSION := 4
+const GENERATOR_VERSION := 5
 
 const THEME_PATH := "res://generated/ui/ui_theme.tres"
 const ICON_PATH := "res://generated/ui/app_icon.png"
@@ -71,22 +71,20 @@ func _style_labels(theme: Theme, bold: FontVariation, heavy: FontVariation) -> v
 	_label_variation(theme, UiTokens.TYPE_HEADER, UiTokens.FONT_HEADER, UiTokens.INK_900, bold)
 	_label_variation(theme, UiTokens.TYPE_SMALL, UiTokens.FONT_SMALL, UiTokens.INK_700, null)
 
-	# Ribbon title on top of a card: cream letters with a rim of the ribbon colour.
+	# Ribbon title on top of a card: bright milk-white Chewy letters with crisp ink outline.
 	_label_variation(theme, UiTokens.TYPE_RIBBON_LABEL, UiTokens.FONT_HEADER, UiTokens.CREAM_50, heavy)
-	theme.set_color(&"font_outline_color", UiTokens.TYPE_RIBBON_LABEL, UiSkin.edge_of(UiTokens.TERRACOTTA_500))
+	theme.set_color(&"font_outline_color", UiTokens.TYPE_RIBBON_LABEL, UiTokens.INK_900)
 	theme.set_constant(&"outline_size", UiTokens.TYPE_RIBBON_LABEL, 6)
 
-	# The speaker's name tag on dialogue cards.
-	_label_variation(theme, UiTokens.TYPE_NAME_TAG, UiTokens.FONT_BODY + 1, UiTokens.CREAM_50, bold)
-	var tag := UiSkin.pill(UiTokens.TERRACOTTA_500, 3, 16, Vector2(UiTokens.SPACE_16, 2.0))
+	# The speaker's name tag on comic speech cards: punchy Mango Gold sticker with crisp dark ink text.
+	_label_variation(theme, UiTokens.TYPE_NAME_TAG, UiTokens.FONT_BODY, UiTokens.INK_900, bold)
+	var tag := UiSkin.pill(UiTokens.SUN_500, 3, 14, Vector2(UiTokens.SPACE_16, 3.0), 3)
 	_set_id(tag, "name_tag")
 	theme.set_stylebox(&"normal", UiTokens.TYPE_NAME_TAG, tag)
-	theme.set_color(&"font_outline_color", UiTokens.TYPE_NAME_TAG, UiSkin.edge_of(UiTokens.TERRACOTTA_500))
-	theme.set_constant(&"outline_size", UiTokens.TYPE_NAME_TAG, 4)
 
-	# Section headers inside long cards (Settings): a small paper tab.
-	_label_variation(theme, UiTokens.TYPE_SECTION, UiTokens.FONT_BODY, UiTokens.INK_900, bold)
-	var section := UiSkin.pill(UiTokens.PAPER_200, 3, 14, Vector2(UiTokens.SPACE_16, 3.0), 2)
+	# Section headers inside cards: clean mango-tinted comic label pill.
+	_label_variation(theme, UiTokens.TYPE_SECTION, UiTokens.FONT_SMALL, UiTokens.INK_900, bold)
+	var section := UiSkin.pill(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.62), 3, 12, Vector2(UiTokens.SPACE_12, 3.0), 2)
 	section.shadow_size = 0
 	_set_id(section, "section_tag")
 	theme.set_stylebox(&"normal", UiTokens.TYPE_SECTION, section)
@@ -143,9 +141,8 @@ func _button_family(theme: Theme, type_name: StringName, id_prefix: String, fill
 		theme.set_color(color_name, type_name, Color.WHITE)
 	theme.set_color(&"font_disabled_color", type_name, Color(UiTokens.INK_700, 0.55))
 	theme.set_color(&"icon_disabled_color", type_name, Color(1.0, 1.0, 1.0, 0.45))
-	# Cream letters on a coloured face get a rim of the face colour, like the
-	# painted lettering on a cart.
-	theme.set_color(&"font_outline_color", type_name, UiSkin.edge_of(fill) if light_text else Color(0, 0, 0, 0))
+	# White letters on a vivid comic button get a crisp espresso ink outline.
+	theme.set_color(&"font_outline_color", type_name, UiTokens.INK_900 if light_text else Color(0, 0, 0, 0))
 	theme.set_constant(&"outline_size", type_name, 5 if light_text else 0)
 	theme.set_constant(&"h_separation", type_name, UiTokens.SPACE_12)
 	theme.set_constant(&"icon_max_width", type_name, 28)
@@ -159,9 +156,11 @@ func _style_panels(theme: Theme, bold: FontVariation) -> void:
 
 	# A smaller card inside a card (price cards, list rows).
 	theme.set_type_variation(UiTokens.TYPE_CARD_PANEL, &"PanelContainer")
-	var inner := UiSkin.card(UiTokens.CREAM_50, 18, UiTokens.SPACE_16, 3)
-	inner.shadow_size = 6
-	inner.shadow_offset = Vector2(0.0, 3.0)
+	var inner := UiSkin.card(UiTokens.CREAM_100, 18, UiTokens.SPACE_12, 2)
+	inner.border_width_bottom = 5
+	inner.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	inner.shadow_size = 1
+	inner.shadow_offset = Vector2(2.0, 3.0)
 	_set_id(inner, "card_panel")
 	theme.set_stylebox(&"panel", UiTokens.TYPE_CARD_PANEL, inner)
 
@@ -265,11 +264,11 @@ func _style_tabs(theme: Theme, bold: FontVariation) -> void:
 		theme.set_font_size(&"font_size", type_name, UiTokens.FONT_SMALL)
 		theme.set_constant(&"h_separation", type_name, UiTokens.SPACE_4)
 
-	var body := UiSkin.card(UiTokens.CREAM_50, UiTokens.RADIUS_PANEL, UiTokens.SPACE_16, 4)
+	var body := UiSkin.well(UiTokens.CREAM_100, 18, float(UiTokens.SPACE_16))
 	_set_id(body, "tab_panel")
-	body.corner_radius_top_left = 0
-	# The page sits inside a card whose body scrolls and clips, so it casts
-	# no shadow of its own (a clipped shadow reads as a square band).
+	body.border_color = UiTokens.EDGE_PAPER
+	body.set_border_width_all(2)
+	body.border_width_top = 3
 	body.shadow_size = 0
 	theme.set_stylebox(&"panel", &"TabContainer", body)
 
@@ -290,7 +289,7 @@ func _style_scrollbars(theme: Theme) -> void:
 			track.content_margin_bottom = 6.0
 		theme.set_stylebox(&"scroll", type_name, track)
 		theme.set_stylebox(&"scroll_focus", type_name, track)
-		for item: Array in [[&"grabber", UiTokens.EDGE_CREAM], [&"grabber_highlight", UiTokens.EDGE_PAPER], [&"grabber_pressed", UiTokens.EDGE_PAPER.darkened(0.1)]]:
+		for item: Array in [[&"grabber", UiTokens.EDGE_PAPER], [&"grabber_highlight", UiTokens.INK_700], [&"grabber_pressed", UiTokens.INK_900]]:
 			var grab := StyleBoxFlat.new()
 			_set_id(grab, "%s_%s" % [type_name, item[0]])
 			grab.bg_color = item[1]
@@ -302,8 +301,8 @@ func _style_scrollbars(theme: Theme) -> void:
 func _style_misc(theme: Theme) -> void:
 	var separator := StyleBoxLine.new()
 	_set_id(separator, "separator")
-	separator.color = Color(UiTokens.EDGE_CREAM, 0.8)
-	separator.thickness = 3
+	separator.color = Color(UiTokens.INK_900, 0.14)
+	separator.thickness = 2
 	theme.set_stylebox(&"separator", &"HSeparator", separator)
 	theme.set_constant(&"separation", &"HSeparator", UiTokens.SPACE_12)
 

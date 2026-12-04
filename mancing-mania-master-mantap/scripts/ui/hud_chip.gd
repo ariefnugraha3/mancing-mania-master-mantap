@@ -21,38 +21,32 @@ const BADGE_COLORS: Dictionary = {
 }
 
 
-## Background of a chip that is not a button: a pill with a rim and a lip.
+## Background of a comic sticker HUD chip: milk-white pill with crisp ink outline.
 ## High Contrast HUD (GDD 189.4) makes it opaque with a heavier ink rim.
 static func make_style() -> StyleBoxFlat:
-	var fill := Color(UiTokens.CREAM_50, 1.0 if UiTokens.is_high_contrast() else 0.95)
+	var fill := Color(UiTokens.CREAM_50, 1.0 if UiTokens.is_high_contrast() else 0.96)
 	var box := UiSkin.pill(fill, 4, UiTokens.RADIUS_CHIP, Vector2(UiTokens.SPACE_8, 4.0), UiTokens.hud_border(UiTokens.BORDER_WIDTH))
-	if UiTokens.is_high_contrast():
-		box.border_color = UiTokens.INK_900
+	box.border_color = UiTokens.INK_900
 	box.content_margin_right = UiTokens.SPACE_16
 	return box
 
 
-## Warning chip (overdue debt): soft terracotta blush with a terracotta rim so
-## urgency reads over the lake without breaking the warm palette.
+## Warning chip (overdue debt): coral-blush comic sticker with crisp ink/coral rim.
 static func warning_style() -> StyleBoxFlat:
-	var fill := UiTokens.TERRACOTTA_500.lerp(UiTokens.CREAM_50, 0.78)
+	var fill := UiTokens.RED_500.lerp(UiTokens.CREAM_50, 0.78)
 	fill.a = 1.0 if UiTokens.is_high_contrast() else 0.98
 	var box := UiSkin.pill(fill, 4, UiTokens.RADIUS_CHIP, Vector2(UiTokens.SPACE_8, 4.0), UiTokens.hud_border(UiTokens.BORDER_WIDTH))
-	box.border_color = UiTokens.INK_900 if UiTokens.is_high_contrast() else UiTokens.TERRACOTTA_500
+	box.border_color = UiTokens.INK_900 if UiTokens.is_high_contrast() else UiTokens.RED_500.darkened(0.2)
 	box.content_margin_right = UiTokens.SPACE_16
 	return box
 
 
-## Smaller secondary HUD chip (e.g. remaining debt): lighter footprint than the
-## primary cash and bucket chips while keeping its icon and number legible.
+## Smaller secondary HUD chip (e.g. remaining debt): clean comic pill footprint.
 static func make_compact_style(warning: bool = false) -> StyleBoxFlat:
-	var fill := UiTokens.TERRACOTTA_500.lerp(UiTokens.CREAM_50, 0.78) if warning else UiTokens.CREAM_50
-	fill.a = 1.0 if UiTokens.is_high_contrast() else (0.98 if warning else 0.94)
-	var box := UiSkin.pill(fill, 3, 18, Vector2(6.0, 2.0), UiTokens.hud_border(2))
-	if UiTokens.is_high_contrast():
-		box.border_color = UiTokens.INK_900
-	elif warning:
-		box.border_color = UiTokens.TERRACOTTA_500
+	var fill := UiTokens.RED_500.lerp(UiTokens.CREAM_50, 0.78) if warning else UiTokens.CREAM_50
+	fill.a = 1.0 if UiTokens.is_high_contrast() else (0.98 if warning else 0.95)
+	var box := UiSkin.pill(fill, 3, 20, Vector2(6.0, 2.0), UiTokens.hud_border(2))
+	box.border_color = UiTokens.RED_500.darkened(0.2) if (warning and not UiTokens.is_high_contrast()) else UiTokens.INK_900
 	box.content_margin_right = float(UiTokens.SPACE_12)
 	return box
 
@@ -139,10 +133,9 @@ static func add_stacked_content(parent: Control, icon_id: StringName) -> Label:
 	return label
 
 
-## A round badge with a sticker icon in it. The badge is a pastel of the
-## icon's colour, so the full-colour icon stands out against it.
+## A round sticker badge with a colourful comic icon in it.
 static func make_badge(icon_id: StringName, diameter: float = BADGE_SIZE) -> PanelContainer:
-	var fill: Color = (BADGE_COLORS.get(icon_id, UiTokens.LAKE_500) as Color).lerp(UiTokens.CREAM_50, 0.6)
+	var fill: Color = (BADGE_COLORS.get(icon_id, UiTokens.LAKE_500) as Color).lerp(UiTokens.CREAM_50, 0.48)
 	var badge := PanelContainer.new()
 	badge.name = "Badge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE

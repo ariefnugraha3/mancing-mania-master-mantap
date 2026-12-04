@@ -157,17 +157,17 @@ func _make_row(location_id: StringName, current: StringName) -> Control:
 
 func _card_style(here: bool, travelable: bool) -> StyleBoxFlat:
 	if here:
-		var active := UiSkin.pill(UiTokens.CREAM_50, 3, 16, Vector2(14.0, 12.0), 3)
+		var active := UiSkin.pill(Color("fff6da"), 4, 18, Vector2(14.0, 12.0), 3)
 		active.border_color = UiTokens.TERRACOTTA_500
-		active.shadow_size = 3
-		active.shadow_offset = Vector2(0.0, 1.0)
+		active.shadow_size = 1
+		active.shadow_offset = Vector2(2.0, 4.0)
 		return active
 	if travelable:
-		var ready := UiSkin.pill(UiTokens.CREAM_50, 3, 16, Vector2(14.0, 12.0), 2)
-		ready.shadow_size = 3
-		ready.shadow_offset = Vector2(0.0, 1.0)
+		var ready := UiSkin.pill(UiTokens.CREAM_50, 3, 18, Vector2(14.0, 12.0), 2)
+		ready.shadow_size = 1
+		ready.shadow_offset = Vector2(2.0, 3.0)
 		return ready
-	return UiSkin.well(UiTokens.PAPER_200, 16, 12.0)
+	return UiSkin.well(UiTokens.PAPER_200, 18, 12.0)
 
 
 func _on_go(location_id: StringName) -> void:

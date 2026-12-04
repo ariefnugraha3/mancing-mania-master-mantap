@@ -27,8 +27,16 @@ const TAB_ICONS: Dictionary = {
 	TAB_SELL: IconPainter.CASH, TAB_UPGRADES: IconPainter.ARROW_UP, TAB_DEBT: IconPainter.LEDGER,
 	TAB_FISH_BOOK: IconPainter.FISH, TAB_RECORDS: IconPainter.TROPHY,
 }
+## Cheerful pastel sticker tints for each closed folder tab.
+const TAB_TINTS: Dictionary = {
+	TAB_SELL: UiTokens.TERRACOTTA_500,
+	TAB_UPGRADES: UiTokens.BLUE_400,
+	TAB_DEBT: UiTokens.SUN_500,
+	TAB_FISH_BOOK: UiTokens.LAKE_500,
+	TAB_RECORDS: UiTokens.GRASS_500,
+}
 ## Rim of the ledger card; the tabs overlap it by this much.
-const LEDGER_RIM := 4
+const LEDGER_RIM := 3
 ## The ledger sheet never gets wider than this (tablets).
 const LEDGER_MAX_WIDTH := 640.0
 ## The sheet starts this far down the screen; the warung shows above it.
@@ -226,7 +234,7 @@ func _build_header() -> void:
 	_title.text = TextDb.t(&"market.header.title")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiSkin.sign_text(_title, TITLE_FONT_SIZE, DioramaStyle.BUTTER, 9)
+	UiSkin.sign_text(_title, TITLE_FONT_SIZE + 2, UiTokens.SUN_500, 10)
 	_safe_root.add_child(_title)
 
 	var pause_button := GameButton.new()
@@ -276,34 +284,38 @@ func _on_debt_changed(_paid: int, _remaining: int) -> void:
 func _refresh_tab_styles() -> void:
 	var overdue := GameState.is_debt_overdue()
 	for id: StringName in _panels:
-		_style_tab(_tab_buttons[id], id == _current_tab, id == TAB_DEBT and overdue)
+		_style_tab(_tab_buttons[id], id, id == _current_tab, id == TAB_DEBT and overdue)
 
 
-func _style_tab(button: GameButton, active: bool, urgent: bool = false) -> void:
-	button.add_theme_stylebox_override(&"normal", _tab_box(active, false, urgent))
-	button.add_theme_stylebox_override(&"hover", _tab_box(active, true, urgent))
-	button.add_theme_stylebox_override(&"pressed", _tab_box(true, false, urgent))
-	button.add_theme_stylebox_override(&"focus", UiSkin.focus_box(16))
+func _style_tab(button: GameButton, tab_id: StringName, active: bool, urgent: bool = false) -> void:
+	button.add_theme_stylebox_override(&"normal", _tab_box(tab_id, active, false, urgent))
+	button.add_theme_stylebox_override(&"hover", _tab_box(tab_id, active, true, urgent))
+	button.add_theme_stylebox_override(&"pressed", _tab_box(tab_id, true, false, urgent))
+	button.add_theme_stylebox_override(&"focus", UiSkin.focus_box(18))
 	if active or urgent:
 		button.add_theme_font_override(&"font", UiSkin.bold_font())
 	else:
 		button.remove_theme_font_override(&"font")
-	var text_color := UiTokens.INK_900 if active else (UiTokens.RED_500.darkened(0.2) if urgent else UiTokens.INK_700)
+	var text_color := UiTokens.INK_900 if active else (UiTokens.RED_500.darkened(0.25) if urgent else UiTokens.INK_900)
 	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		button.add_theme_color_override(color_name, text_color)
 
 
-## A ledger folder tab: the open one is the colour of the page, stands a
-## little taller and has no bottom edge, so it reads as part of the page.
-func _tab_box(active: bool, hover: bool, urgent: bool = false) -> StyleBoxFlat:
-	var box := UiSkin.tab(active, hover)
+## A colourful comic folder tab: the active one stands tall in pure milk-white
+## seamlessly joined to the page; closed tabs sit behind in cheerful pastels.
+func _tab_box(tab_id: StringName, active: bool, hover: bool, urgent: bool = false) -> StyleBoxFlat:
+	var box := UiSkin.tab(active, hover, UiTokens.CREAM_50)
 	if not active:
-		# Closed tabs keep the page's top rim, so only the open one joins it.
 		box.border_width_bottom = LEDGER_RIM
+		var accent: Color = TAB_TINTS.get(tab_id, UiTokens.PAPER_200)
+		var pastel := accent.lerp(UiTokens.CREAM_50, 0.72)
 		if urgent:
-			var tint := UiTokens.TERRACOTTA_500.lerp(UiTokens.CREAM_50, 0.72)
+			var tint := UiTokens.RED_500.lerp(UiTokens.CREAM_50, 0.66)
 			box.bg_color = tint.lightened(0.06) if hover else tint
-			box.border_color = UiTokens.TERRACOTTA_500
+			box.border_color = UiTokens.RED_500.darkened(0.2)
+		else:
+			box.bg_color = pastel.lightened(0.06) if hover else pastel
+			box.border_color = UiTokens.INK_900
 	box.content_margin_left = 2.0
 	box.content_margin_right = 2.0
 	box.content_margin_top = 6.0 if active else 8.0
@@ -311,10 +323,10 @@ func _tab_box(active: bool, hover: bool, urgent: bool = false) -> StyleBoxFlat:
 	return box
 
 
-## The ledger page: the warm paper card, square at the top where the tabs
-## join it.
+## The ledger page: clean milk-white comic card, square at the top where the
+## folder tabs join it.
 func _ledger_style() -> StyleBoxFlat:
-	var box := UiSkin.card(UiTokens.CREAM_100, UiTokens.RADIUS_PANEL, UiTokens.SPACE_16, LEDGER_RIM)
+	var box := UiSkin.card(UiTokens.CREAM_50, UiTokens.RADIUS_PANEL, UiTokens.SPACE_16, LEDGER_RIM)
 	box.corner_radius_top_left = 0
 	box.corner_radius_top_right = 0
 	return box
@@ -357,6 +369,8 @@ func _layout() -> void:
 	var hint_top := top - hint_height - UiTokens.SPACE_4
 	_title.visible = hint_top >= title_rect.end.y
 	_place(_title, title_rect)
+	_title.pivot_offset = _title.size * 0.5
+	_title.rotation = deg_to_rad(-1.6)
 	_place(_hint_label, Rect2(0.0, maxf(hint_top, row + UiTokens.SPACE_4), area.x, hint_height))
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 

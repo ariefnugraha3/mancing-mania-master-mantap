@@ -193,8 +193,11 @@ func _build_savings() -> void:
 	_savings_root.add_child(make_rule())
 	var gauntlet_card := PanelContainer.new()
 	gauntlet_card.name = "LegendGauntletCard"
-	var card_style := UiSkin.card(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.80), 12, UiTokens.SPACE_12, 2)
-	card_style.border_color = UiTokens.TERRACOTTA_500
+	var card_style := UiSkin.card(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.72), 18, UiTokens.SPACE_12, 3)
+	card_style.border_width_bottom = 6
+	card_style.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	card_style.shadow_size = 1
+	card_style.shadow_offset = Vector2(3.0, 4.0)
 	gauntlet_card.add_theme_stylebox_override(&"panel", card_style)
 	_savings_root.add_child(gauntlet_card)
 

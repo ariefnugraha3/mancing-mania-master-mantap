@@ -325,7 +325,7 @@ func _build_event_widgets() -> void:
 	_event_card = PanelContainer.new()
 	_event_card.name = "EventCaption"
 	_event_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_card.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 18, UiTokens.SPACE_12, 3))
+	_event_card.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 20, UiTokens.SPACE_12, 3))
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override(&"separation", UiTokens.SPACE_4)
@@ -333,6 +333,9 @@ func _build_event_widgets() -> void:
 	_event_speaker = Label.new()
 	_event_speaker.theme_type_variation = UiTokens.TYPE_NAME_TAG
 	_event_speaker.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_event_speaker.resized.connect(func() -> void:
+		_event_speaker.pivot_offset = _event_speaker.size * 0.5
+		_event_speaker.rotation = deg_to_rad(-2.0))
 	column.add_child(_event_speaker)
 	_event_text = Label.new()
 	_event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

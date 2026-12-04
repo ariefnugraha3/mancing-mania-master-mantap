@@ -40,9 +40,9 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Box"
 	root.add_child(_panel)
-	# A speech card: the speaker's name on a crust tag, the line in larger
-	# type, and a bouncing arrow with the hint at the bottom right.
-	_panel.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 22, UiTokens.SPACE_16, 4))
+	# A comic speech card: crisp milk-white face, bold espresso ink outline,
+	# tilted mango speaker sticker, and a bouncing coral pointer.
+	_panel.add_theme_stylebox_override(&"panel", UiSkin.card(UiTokens.CREAM_50, 24, UiTokens.SPACE_16, 3))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
 	_panel.add_child(column)
@@ -50,7 +50,9 @@ func _ready() -> void:
 	_speaker.name = "Speaker"
 	_speaker.theme_type_variation = UiTokens.TYPE_NAME_TAG
 	_speaker.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_speaker.resized.connect(_tilt_speaker)
 	column.add_child(_speaker)
+	column.sort_children.connect(_tilt_speaker)
 	_text = Label.new()
 	_text.name = "Text"
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -210,9 +212,27 @@ func _next() -> void:
 		return
 	_speaker.text = str(_lines[_index].get("speaker", ""))
 	_fit_speaker()
+	_pop_speaker()
 	_text.text = str(_lines[_index].get("text", ""))
 	_shown_chars = 0.0
 	_text.visible_characters = 0
+
+
+func _tilt_speaker() -> void:
+	if _speaker == null:
+		return
+	_speaker.pivot_offset = _speaker.size * 0.5
+	_speaker.rotation = deg_to_rad(-2.0)
+
+
+func _pop_speaker() -> void:
+	_tilt_speaker()
+	if _speaker == null or bool(GameState.get_setting(&"reduced_motion")):
+		return
+	_speaker.scale = Vector2(0.86, 1.12)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(_speaker, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _close() -> void:

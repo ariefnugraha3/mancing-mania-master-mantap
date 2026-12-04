@@ -313,7 +313,9 @@ func _build_frame() -> void:
 	_ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_ribbon.z_index = 1
 	_ribbon.visible = false
+	_ribbon.resized.connect(_tilt_ribbon)
 	_stack.add_child(_ribbon)
+	_stack.sort_children.connect(_tilt_ribbon)
 
 	_title_label = Label.new()
 	_title_label.name = "Title"
@@ -393,6 +395,13 @@ func _apply_overlap() -> void:
 	_stack.add_theme_constant_override(&"separation", -RIBBON_OVERLAP if _ribbon.visible else 0)
 
 
+func _tilt_ribbon() -> void:
+	if _ribbon == null or not _ribbon.visible:
+		return
+	_ribbon.pivot_offset = _ribbon.size * 0.5
+	_ribbon.rotation = deg_to_rad(-2.0)
+
+
 func _set_pop(value: float) -> void:
 	_pop = value
 	_stack.scale = Vector2.ONE * _pop * _fit_scale
@@ -403,16 +412,20 @@ func _animate() -> void:
 		_tween.kill()
 	_dim.modulate.a = 1.0
 	_stack.modulate.a = 1.0
+	_stack.rotation = 0.0
 	_set_pop(1.0)
+	_tilt_ribbon()
 	if GameState.get_setting(&"reduced_motion"):
 		return
 	_dim.modulate.a = 0.0
 	_stack.modulate.a = 0.0
 	_stack.pivot_offset = _stack.get_combined_minimum_size() * 0.5
-	_set_pop(0.92)
+	_stack.rotation = deg_to_rad(-2.8)
+	_set_pop(0.84)
 	_tween = create_tween()
 	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_tween.set_parallel(true)
 	_tween.tween_property(_dim, "modulate:a", 1.0, UiTokens.MODAL_SEC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(_stack, "modulate:a", 1.0, UiTokens.MODAL_SEC * 0.7).set_ease(Tween.EASE_OUT)
-	_tween.tween_method(_set_pop, 0.92, 1.0, UiTokens.MODAL_SEC + 0.04).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_stack, "modulate:a", 1.0, UiTokens.MODAL_SEC * 0.65).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_stack, "rotation", 0.0, UiTokens.MODAL_SEC + 0.04).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_method(_set_pop, 0.84, 1.0, UiTokens.MODAL_SEC + 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

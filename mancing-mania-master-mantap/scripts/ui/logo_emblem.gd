@@ -29,12 +29,14 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	pivot_offset = size * 0.5
-	rotation = deg_to_rad(4.0) * sin(_clock * 1.6)
+	rotation = deg_to_rad(5.0) * sin(_clock * 2.1)
+	var bob := 1.0 + 0.03 * sin(_clock * 4.2)
+	scale = Vector2(bob, 2.0 - bob)
 
 
 func _draw() -> void:
 	var centre := size * 0.5
 	var radius := minf(size.x, size.y) * 0.5
-	# A soft shadow under the badge, then the sticker itself (IconPainter).
-	draw_circle(centre + Vector2(0.0, radius * 0.08), radius * 0.98, Color(UiTokens.INK_900, 0.22))
+	# Crisp comic sticker shadow under the badge, then the sticker itself.
+	draw_circle(centre + Vector2(3.0, radius * 0.11), radius * 0.96, Color(UiTokens.INK_900, 0.30))
 	IconPainter.paint(get_canvas_item(), IconPainter.EMBLEM, Rect2(Vector2.ZERO, size))

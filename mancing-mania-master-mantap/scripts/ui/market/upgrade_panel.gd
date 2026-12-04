@@ -156,10 +156,9 @@ func _make_gear_card(location_id: StringName) -> PanelContainer:
 	return card
 
 
-## A price card: a lighter paper slip with a caramel rim and a small lip,
-## lying on the ledger page.
+## A price card: crisp milk-white comic card with chunky espresso bottom lip.
 func _card_style() -> StyleBoxFlat:
-	var box := UiSkin.pill(UiTokens.CREAM_50, 3, 16, Vector2(UiTokens.SPACE_12, UiTokens.SPACE_12), 2)
-	box.shadow_size = 3
-	box.shadow_offset = Vector2(0.0, 1.0)
+	var box := UiSkin.pill(UiTokens.CREAM_50, 3, 18, Vector2(UiTokens.SPACE_12, 10.0), 2)
+	box.shadow_size = 1
+	box.shadow_offset = Vector2(2.0, 3.0)
 	return box

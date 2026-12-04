@@ -4,11 +4,12 @@ extends Node
 ## the save on disk could not be read. Android Back here asks before the game
 ## closes (GDD 135).
 
-## The button column fills a phone's width and stops growing on a tablet.
-const BUTTON_COLUMN_MAX_WIDTH := 400.0
-## The leading button stands a little taller than the rest.
-const LEAD_BUTTON_HEIGHT := 64.0
-const BUTTON_HEIGHT := 54.0
+## The button column stays sleek on phones and stops growing on tablets so the
+## 3D lake and Darto stay wide open in the centre.
+const BUTTON_COLUMN_MAX_WIDTH := 340.0
+## The leading button stands tall and juicy; secondary buttons stay light & compact.
+const LEAD_BUTTON_HEIGHT := 60.0
+const BUTTON_HEIGHT := 48.0
 const PROLOGUE_EVENT := &"story_prologue_zero"
 const PROP_PATH := "res://generated/scenes/props/%s.tscn"
 ## After the ending: a picnic mat and three glasses beside Darto's spot, in
@@ -59,6 +60,7 @@ func _ready() -> void:
 	_how_to_button.icon_id = IconPainter.BOOK
 	_settings_button.icon_id = IconPainter.GEAR
 	_credits_button.icon_id = IconPainter.HEART
+	_menu_buttons.add_theme_constant_override(&"separation", 9)
 	_build_logo()
 
 	_version_label.text = TextDb.tf(&"menu.version", {"version": SaveSchema.build_version()})
@@ -109,16 +111,13 @@ func _apply_layout(_viewport_class: StringName = &"") -> void:
 		button.custom_minimum_size.x = column_width
 	_title_line_1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_line_2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# The logo sits over the lake scene: painted butter letters with a thick
-	# cocoa rim and shadow, sized to the screen's width, and the subtitle on a
-	# tilted crust ribbon.
-	var title_size := int(clampf(area.x * 0.105, 30.0, 52.0))
-	UiSkin.sign_text(_title_line_1, title_size, DioramaStyle.BUTTER, 12)
+	# The comic logo sits over the lake scene: bright mango-gold Chewy letters
+	# with a thick espresso ink outline, hard offset comic shadow, and a playful tilt.
+	var title_size := int(clampf(area.x * 0.11, 32.0, 54.0))
+	UiSkin.sign_text(_title_line_1, title_size, UiTokens.SUN_500, 13)
 	_fit_title(area.x)
 	_title_line_2.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(int(clampf(title_size * 0.5, 17.0, 26.0))))
-	# The emblem is an illustration now (revision 6.8): big enough to read.
-	_emblem.diameter = clampf(area.x * 0.28, 84.0, 140.0)
-	# Presets size each block to its content, so they run after the content changed.
+	_emblem.diameter = clampf(area.x * 0.27, 84.0, 136.0)
 	_place.call_deferred()
 
 
@@ -139,11 +138,12 @@ func _refresh() -> void:
 	var has_save := SaveManager.has_save()
 	_continue_button.disabled = not has_save
 	_continue_button.theme_type_variation = UiTokens.TYPE_CTA_BUTTON if has_save else &""
-	_new_game_button.theme_type_variation = &"" if has_save else UiTokens.TYPE_CTA_BUTTON
+	_new_game_button.theme_type_variation = UiTokens.TYPE_ACCENT_BUTTON if has_save else UiTokens.TYPE_CTA_BUTTON
 	for button: GameButton in [_continue_button, _new_game_button, _how_to_button, _settings_button, _credits_button]:
 		var leads := button.theme_type_variation == UiTokens.TYPE_CTA_BUTTON
+		button.min_height = int(LEAD_BUTTON_HEIGHT if leads else BUTTON_HEIGHT)
 		button.custom_minimum_size.y = LEAD_BUTTON_HEIGHT if leads else BUTTON_HEIGHT
-		button.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_BUTTON + (2 if leads else 0)))
+		button.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_BUTTON + (2 if leads else -1)))
 	if not InputManager.is_touch_primary():
 		_focus_later(_continue_button if has_save else _new_game_button)
 
@@ -206,6 +206,8 @@ func _fit_title(width: float) -> void:
 
 
 func _tilt_ribbon() -> void:
+	_title_line_1.pivot_offset = _title_line_1.size * 0.5
+	_title_line_1.rotation = deg_to_rad(-2.0)
 	_ribbon.pivot_offset = _ribbon.size * 0.5
 	_ribbon.rotation = deg_to_rad(-3.0)
 

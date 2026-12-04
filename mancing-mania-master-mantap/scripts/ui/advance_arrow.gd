@@ -25,15 +25,15 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var bounce := 0.0 if bool(GameState.get_setting(&"reduced_motion")) else absf(sin(_clock * 4.0)) * 4.0
+	var bounce := 0.0 if bool(GameState.get_setting(&"reduced_motion")) else absf(sin(_clock * 5.2)) * 5.0
 	var top := (size.y - 12.0) * 0.5 - 2.0 + bounce
 	var centre := size.x * 0.5
-	_pts[0] = Vector2(centre - 8.0, top)
-	_pts[1] = Vector2(centre + 8.0, top)
-	_pts[2] = Vector2(centre, top + 11.0)
+	_pts[0] = Vector2(centre - 8.5, top)
+	_pts[1] = Vector2(centre + 8.5, top)
+	_pts[2] = Vector2(centre, top + 11.5)
 	draw_colored_polygon(_pts, tint)
 	_rim[0] = _pts[0]
 	_rim[1] = _pts[1]
 	_rim[2] = _pts[2]
 	_rim[3] = _pts[0]
-	draw_polyline(_rim, UiSkin.edge_of(tint), 2.0, true)
+	draw_polyline(_rim, UiTokens.INK_900, 2.5, true)

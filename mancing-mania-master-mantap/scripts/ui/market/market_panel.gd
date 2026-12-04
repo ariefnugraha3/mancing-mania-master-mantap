@@ -7,7 +7,7 @@ extends VBoxContainer
 ## The five Market tabs extend this. A page only shows the current state and
 ## reports what the player asked for; MarketController does the transaction.
 
-const RULE_COLOR := Color(0.353, 0.314, 0.275, 0.3)
+const RULE_COLOR := Color(0.149, 0.094, 0.071, 0.14)
 
 ## Scrollable part of the page.
 var body: VBoxContainer

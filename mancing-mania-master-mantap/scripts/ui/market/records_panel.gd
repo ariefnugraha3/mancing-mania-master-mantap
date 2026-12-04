@@ -83,10 +83,14 @@ func _refresh_badges() -> void:
 
 		var card := PanelContainer.new()
 		card.name = "Badge_%s" % badge_id
-		var style := UiSkin.card(UiTokens.CREAM_50, 10, UiTokens.SPACE_8, 2)
+		var style := UiSkin.card(UiTokens.CREAM_100, 14, UiTokens.SPACE_8, 2)
+		style.border_width_bottom = 4
+		style.content_margin_bottom = UiTokens.SPACE_8 + 2.0
+		style.shadow_size = 1
+		style.shadow_offset = Vector2(2.0, 3.0)
 		if unlocked:
-			style.bg_color = UiTokens.GRASS_500.lerp(UiTokens.CREAM_50, 0.86)
-			style.border_color = UiTokens.GRASS_500
+			style.bg_color = UiTokens.GRASS_500.lerp(UiTokens.CREAM_50, 0.82)
+			style.border_color = UiTokens.GRASS_500.darkened(0.25)
 		card.add_theme_stylebox_override(&"panel", style)
 
 		var stack := VBoxContainer.new()
