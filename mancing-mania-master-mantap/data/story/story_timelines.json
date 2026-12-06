@@ -1970,6 +1970,14 @@
 		},
 		{
 			"kind": "role",
+			"key": "credits.05"
+		},
+		{
+			"kind": "name",
+			"key": "credits.06"
+		},
+		{
+			"kind": "role",
 			"key": "credits.15"
 		},
 		{

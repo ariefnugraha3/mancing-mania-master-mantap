@@ -11,6 +11,8 @@ const STEP_HOLD_SEC := 0.12
 const FADE_IN_SEC := 0.25
 const MAX_ERRORS_SHOWN := 8
 
+static var _splash_shown: bool = false
+
 @onready var _title_line_1: Label = $"../LoadingCanvas/LoadingRoot/LogoBlock/TitleLine1"
 @onready var _title_line_2: Label = $"../LoadingCanvas/LoadingRoot/LogoBlock/TitleLine2"
 @onready var _status_label: Label = $"../LoadingCanvas/LoadingRoot/StatusLabel"
@@ -18,18 +20,69 @@ const MAX_ERRORS_SHOWN := 8
 @onready var _fade_rect: ColorRect = $"../TransitionLayer/FadeRect"
 
 var validation_errors: PackedStringArray = PackedStringArray()
+var _splash: IntensitechSplash
+var _splash_finished: bool = false
 
 
 func _ready() -> void:
-	_title_line_1.text = TextDb.t(&"boot.title_line_1")
-	_title_line_2.text = TextDb.t(&"boot.title_line_2") if TextDb.has_key(&"boot.title_line_2") else ""
-	_title_line_2.visible = _title_line_2.text != ""
+	_refresh_copy()
 	_status_label.text = ""
 	_progress_bar.value = 0.0
+	if not _splash_shown and DisplayServer.get_name() != "headless":
+		_splash_shown = true
+		_splash = IntensitechSplash.new()
+		_splash.name = "IntensitechSplash"
+		_splash.style = IntensitechSplash.Style.LIGHT
+		_splash.finished.connect(func() -> void: _splash_finished = true)
+		add_child(_splash)
+		# Hold the splash clock at t=0 until procedural audio warmup completes so the warmup
+		# frame spike never skips past the sparkle animation and chime cue.
+		_splash.set_process(false)
+		# Clear Boot's dark TransitionLayer behind the studio card.
+		_fade_rect.color.a = 0.0
 	_run.call_deferred()
 
 
+func _refresh_copy() -> void:
+	_title_line_1.text = TextDb.t(&"boot.title_line_1")
+	_title_line_2.text = TextDb.t(&"boot.title_line_2") if TextDb.has_key(&"boot.title_line_2") else ""
+	_title_line_2.visible = _title_line_2.text != ""
+
+
 func _run() -> void:
+	if _splash != null:
+		await get_tree().process_frame
+		GameLog.info(&"BOOT", "platform", {
+			"platform": SaveSchema.current_platform(),
+			"viewport_class": PlatformService.get_viewport_class(),
+		})
+		if OS.is_debug_build():
+			validation_errors = collect_validation_errors()
+			if not validation_errors.is_empty():
+				_splash.set_process(true)
+				_splash.close()
+				_show_validation_failure()
+				return
+		if SaveManager.has_save():
+			SaveManager.load_game()
+			_refresh_copy()
+		AudioManager.initialize_procedural_audio()
+		AdManager.initialize_ads()
+		_status_label.text = TextDb.t(&"boot.status.done")
+		_progress_bar.value = 1.0
+		# Flush two rendered frames after CPU warmup so Godot's frame-delta spike
+		# settles back to ~16 ms before starting the splash clock.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_instance_valid(_splash) and not _splash_finished:
+			_splash.set_process(true)
+			await _splash.finished
+		if is_instance_valid(_splash) and _splash.is_inside_tree():
+			# Keep the 1.9 s chime alive across the scene change until it finishes naturally.
+			_splash.reparent(get_tree().root)
+		SceneRouter.goto_main_menu()
+		return
+
 	var fade := create_tween()
 	fade.tween_property(_fade_rect, "color:a", 0.0, FADE_IN_SEC)
 
