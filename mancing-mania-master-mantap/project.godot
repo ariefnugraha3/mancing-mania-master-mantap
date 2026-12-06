@@ -23,7 +23,6 @@ config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(1, 0.972549, 0.937255, 1)
 boot_splash/image="res://addons/intensitech_splash/art/boot_splash_light_portrait.png"
-boot_splash/show_image=true
 config/icon="res://generated/ui/app_icon.png"
 
 [audio]
