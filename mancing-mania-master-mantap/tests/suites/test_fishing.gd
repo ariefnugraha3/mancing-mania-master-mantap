@@ -1124,3 +1124,89 @@ func test_mawar_pier_events_play_and_buoy_pays_out() -> bool:
 	tree.root.size = original_size
 	return true
 
+
+func test_hud_top_layout_consistency_and_long_numbers_never_wrap() -> bool:
+	var prev_lang := TextDb.get_language()
+	var prev_ui := float(GameState.get_setting(&"ui_scale"))
+	var prev_text := float(GameState.get_setting(&"text_scale"))
+	var original_size := tree.root.size
+	TextDb.set_language(TextDb.INDONESIAN)
+
+	for scale_case: Array in [[1.0, 1.0, Vector2i(720, 1280)], [1.3, 1.5, Vector2i(720, 1280)], [1.0, 1.0, Vector2i(1536, 2048)]]:
+		GameState.set_setting(&"ui_scale", float(scale_case[0]))
+		GameState.set_setting(&"text_scale", float(scale_case[1]))
+		DisplaySettings.apply_all(tree)
+		tree.root.size = scale_case[2]
+		GameState.debug_open_location(&"mawar")
+		GameState.debug_set_cash(50000)
+		GameState.debug_set_debt_remaining(1500000)
+		GameState.debug_set_unpaid_sales(0)
+
+		var scene: Node = (load("res://scenes/fishing/fishing.tscn") as PackedScene).instantiate()
+		tree.root.add_child(scene)
+		await wait_frames(4)
+		var hud := scene.get_node("FishingCanvas") as FishingHud
+		var safe_root := hud.get_node("SafeRoot") as Control
+		var badge := hud.get_node("SafeRoot/TopBar/CashBadge") as Control
+		var cash := hud.get_node("SafeRoot/TopBar/CashWidget") as Control
+		var debt := hud.get_debt_widget() as Control
+		var bucket := hud.get_node("SafeRoot/TopBar/BucketWidget") as Control
+		var map := hud.get_map_widget() as Control
+		var pause := hud.get_node("SafeRoot/PauseButton") as Control
+		hud.set_location(&"anggrek", true)
+		hud.set_tide(true, true)
+		await wait_frames(2)
+
+		var bounds := safe_root.get_global_rect().grow(1.5)
+		var tag := "%s ui=%.1f tx=%.1f" % [scale_case[2], float(scale_case[0]), float(scale_case[1])]
+		var b_rect_initial := bucket.get_global_rect()
+		var p_rect_initial := pause.get_global_rect()
+		var d_rect_initial := map.get_global_rect()
+
+		# Long cash + overdue debt + 20/20 bucket never wraps B or shifts C/D.
+		GameState.debug_set_cash(999999999)
+		GameState.debug_set_debt_remaining(3500000)
+		GameState.debug_set_unpaid_sales(3)
+		GameState.debug_set_upgrade_level(&"bucket", 3)
+		hud.set_bucket_count(20)
+		await wait_frames(2)
+
+		var badge_r := badge.get_global_rect()
+		var cash_r := cash.get_global_rect()
+		var debt_r := debt.get_global_rect()
+		var bucket_r := bucket.get_global_rect()
+		var map_r := map.get_global_rect()
+		var pause_r := pause.get_global_rect()
+
+		check(bounds.encloses(badge_r) and bounds.encloses(cash_r) and bounds.encloses(debt_r), "%s: Cluster A inside safe root" % tag)
+		check(bounds.encloses(bucket_r) and bounds.encloses(pause_r) and bounds.encloses(map_r), "%s: B/C/D inside safe root" % tag)
+		check(absf(badge_r.position.x - safe_root.get_global_rect().position.x) <= 1.5, "%s: Circle A anchored top-left" % tag)
+		check(badge_r.intersects(cash_r) and badge_r.intersects(debt_r), "%s: Circle A overlaps both Cash and Debt bars" % tag)
+		check(debt_r.position.y >= cash_r.end.y - 6.0 and debt_r.end.y > cash_r.end.y, "%s: Debt bar tucked beneath Cash bar" % tag)
+		check(cash_r.end.x <= bucket_r.position.x - 4.0, "%s: Cash never overlaps Bucket" % tag)
+		check(bucket_r.end.x <= pause_r.position.x - 4.0, "%s: Bucket never overlaps Pause" % tag)
+		check(absf(bucket_r.position.y - b_rect_initial.position.y) <= 0.5, "%s: Bucket never wraps down on long numbers" % tag)
+		check(absf(bucket_r.position.x - b_rect_initial.position.x) <= 0.5, "%s: Bucket keeps consistent X" % tag)
+		check(absf(pause_r.position.x - p_rect_initial.position.x) <= 0.5, "%s: Pause keeps consistent X" % tag)
+		check(absf(map_r.position.x - badge_r.position.x) <= 1.5, "%s: Map D aligns directly below Circle A" % tag)
+		check(map_r.position.y >= debt_r.end.y + 2.0, "%s: Map D clears bottom of Debt bar" % tag)
+		check(absf(map_r.position.y - d_rect_initial.position.y) <= 0.5, "%s: Map D keeps consistent Y" % tag)
+
+		# Clearing debt hides Debt bar without shifting Map D or Bucket B.
+		GameState.debug_set_debt_remaining(0)
+		await wait_frames(2)
+		check(not debt.visible, "%s: Debt bar hides at zero debt" % tag)
+		check(absf(map.get_global_rect().position.y - d_rect_initial.position.y) <= 0.5, "%s: Map D stays fixed when Debt hides" % tag)
+		check(absf(bucket.get_global_rect().position.y - b_rect_initial.position.y) <= 0.5, "%s: Bucket B stays fixed when Debt hides" % tag)
+
+		scene.queue_free()
+		await wait_frames(2)
+
+	tree.root.size = original_size
+	GameState.set_setting(&"ui_scale", prev_ui)
+	GameState.set_setting(&"text_scale", prev_text)
+	DisplaySettings.apply_all(tree)
+	TextDb.set_language(prev_lang)
+	await wait_frames(2)
+	return true
+

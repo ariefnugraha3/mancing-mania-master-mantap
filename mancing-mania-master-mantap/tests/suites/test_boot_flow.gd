@@ -981,7 +981,9 @@ func test_boxing_inputs_pause_and_both_screen_shapes() -> bool:
 		check(rect.size.x >= 48.0 and rect.size.y >= 48.0, "%s is a real touch target" % controls[index].name)
 		for other: int in range(index + 1, controls.size()):
 			check(not rect.intersects(controls[other].get_global_rect()), "%s and %s do not overlap" % [controls[index].name, controls[other].name])
-	check(controls[0].get_global_rect().end.x <= controls[2].get_global_rect().position.x, "dodge on the left, punches on the right")
+	check(controls[0].get_global_rect().end.x <= controls[1].get_global_rect().position.x, "DODGE LEFT sits left of DODGE RIGHT")
+	check(controls[2].get_global_rect().end.x <= controls[3].get_global_rect().position.x, "JAB sits left of CROSS")
+	check(controls[0].get_global_rect().end.y <= controls[2].get_global_rect().position.y, "dodges sit on the top row, punches below")
 	var widget_rect := widget.get_global_rect()
 	check(widget_rect.end.y <= fight_bottom, "the telegraph read-out is in the fight area")
 	var camera := scene.get_node("World/BoxingCamera") as DioramaCamera

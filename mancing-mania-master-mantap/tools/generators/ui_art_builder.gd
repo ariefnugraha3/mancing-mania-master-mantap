@@ -8,11 +8,15 @@ extends RefCounted
 const GeneratorIo := preload("res://tools/generators/generator_io.gd")
 
 const GENERATOR_ID := "ui_art_builder"
-const GENERATOR_VERSION := 5
+const GENERATOR_VERSION := 6
 
 const THEME_PATH := "res://generated/ui/ui_theme.tres"
 const ICON_PATH := "res://generated/ui/app_icon.png"
+const ICON_FOREGROUND_PATH := "res://generated/ui/app_icon_foreground.png"
+const ICON_BACKGROUND_PATH := "res://generated/ui/app_icon_background.png"
 const ICON_SIZE := 512
+const ADAPTIVE_SIZE := 432
+const ADAPTIVE_SAFE_EMBLEM := 290
 const ICON_SUPERSAMPLE := 2
 const GRABBER_SIZE := 34
 
@@ -34,6 +38,20 @@ func build(manifest: RefCounted) -> PackedStringArray:
 		errors.append("ui_app_icon: could not save (%s)" % error_string(icon_error))
 	else:
 		manifest.register("ui_app_icon", GENERATOR_ID, GENERATOR_VERSION, 0, ICON_PATH)
+
+	var fg := build_adaptive_foreground(icon)
+	var fg_error := fg.save_png(ICON_FOREGROUND_PATH)
+	if fg_error != OK:
+		errors.append("ui_app_icon_foreground: could not save (%s)" % error_string(fg_error))
+	else:
+		manifest.register("ui_app_icon_foreground", GENERATOR_ID, GENERATOR_VERSION, 0, ICON_FOREGROUND_PATH)
+
+	var bg := build_adaptive_background()
+	var bg_error := bg.save_png(ICON_BACKGROUND_PATH)
+	if bg_error != OK:
+		errors.append("ui_app_icon_background: could not save (%s)" % error_string(bg_error))
+	else:
+		manifest.register("ui_app_icon_background", GENERATOR_ID, GENERATOR_VERSION, 0, ICON_BACKGROUND_PATH)
 	return errors
 
 
@@ -78,13 +96,13 @@ func _style_labels(theme: Theme, bold: FontVariation, heavy: FontVariation) -> v
 
 	# The speaker's name tag on comic speech cards: punchy Mango Gold sticker with crisp dark ink text.
 	_label_variation(theme, UiTokens.TYPE_NAME_TAG, UiTokens.FONT_BODY, UiTokens.INK_900, bold)
-	var tag := UiSkin.pill(UiTokens.SUN_500, 3, 14, Vector2(UiTokens.SPACE_16, 3.0), 3)
+	var tag := UiSkin.pill(UiTokens.SUN_500, 2, 14, Vector2(UiTokens.SPACE_16, 3.0), 3)
 	_set_id(tag, "name_tag")
 	theme.set_stylebox(&"normal", UiTokens.TYPE_NAME_TAG, tag)
 
 	# Section headers inside cards: clean mango-tinted comic label pill.
 	_label_variation(theme, UiTokens.TYPE_SECTION, UiTokens.FONT_SMALL, UiTokens.INK_900, bold)
-	var section := UiSkin.pill(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.62), 3, 12, Vector2(UiTokens.SPACE_12, 3.0), 2)
+	var section := UiSkin.pill(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.62), 2, 12, Vector2(UiTokens.SPACE_12, 3.0), 2)
 	section.shadow_size = 0
 	_set_id(section, "section_tag")
 	theme.set_stylebox(&"normal", UiTokens.TYPE_SECTION, section)
@@ -157,10 +175,10 @@ func _style_panels(theme: Theme, bold: FontVariation) -> void:
 	# A smaller card inside a card (price cards, list rows).
 	theme.set_type_variation(UiTokens.TYPE_CARD_PANEL, &"PanelContainer")
 	var inner := UiSkin.card(UiTokens.CREAM_100, 18, UiTokens.SPACE_12, 2)
-	inner.border_width_bottom = 5
-	inner.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	inner.border_width_bottom = 4
+	inner.content_margin_bottom = UiTokens.SPACE_12 + 2.0
 	inner.shadow_size = 1
-	inner.shadow_offset = Vector2(2.0, 3.0)
+	inner.shadow_offset = Vector2(2.0, 2.5)
 	_set_id(inner, "card_panel")
 	theme.set_stylebox(&"panel", UiTokens.TYPE_CARD_PANEL, inner)
 
@@ -314,118 +332,121 @@ func _set_id(resource: Resource, id: String) -> void:
 
 # --- Application icon -------------------------------------------------------
 
-## Warm cream sky over the lake, with a low-poly fish wearing a boxing glove
-## (GDD 186.4). Drawn oversized and scaled down for smooth edges.
+## Vintage Catch and Brawl emblem (IconPainter.EMBLEM) rasterised from vector
+## commands at supersampled resolution and Lanczos-downscaled to 512x512.
 func build_app_icon() -> Image:
-	var size := ICON_SIZE * ICON_SUPERSAMPLE
-	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var unit := float(size)
-	var horizon := int(unit * 0.60)
-
-	# Sky: cream at the top warming toward the horizon.
-	var sky_low := UiTokens.CREAM_100.lerp(UiTokens.SUN_500, 0.35)
-	for y: int in horizon:
-		var blend := float(y) / float(horizon)
-		image.fill_rect(Rect2i(0, y, size, 1), UiTokens.CREAM_50.lerp(sky_low, blend * blend))
-
-	_fill_circle(image, Vector2(0.73, 0.27) * unit, 0.125 * unit, UiTokens.SUN_500)
-
-	# Lake with a lighter band under the horizon and a few ripple strokes.
-	var lake_deep := UiTokens.LAKE_500.darkened(0.12)
-	for y: int in range(horizon, size):
-		var blend := float(y - horizon) / float(size - horizon)
-		image.fill_rect(Rect2i(0, y, size, 1), UiTokens.LAKE_500.lightened(0.14).lerp(lake_deep, blend))
-	var ripple := Color(UiTokens.CREAM_50, 1.0).lerp(UiTokens.LAKE_500, 0.45)
-	for stroke: Vector3 in [Vector3(0.10, 0.70, 0.22), Vector3(0.58, 0.76, 0.26), Vector3(0.22, 0.86, 0.30), Vector3(0.66, 0.92, 0.16)]:
-		_fill_capsule(image, Vector2(stroke.x, stroke.y) * unit, stroke.z * unit, 0.011 * unit, ripple)
-
-	# Splash where the fish left the water.
-	for drop: Vector3 in [Vector3(0.30, 0.585, 0.030), Vector3(0.39, 0.60, 0.040), Vector3(0.49, 0.59, 0.030), Vector3(0.235, 0.555, 0.018), Vector3(0.555, 0.55, 0.016)]:
-		_fill_circle(image, Vector2(drop.x, drop.y) * unit, drop.z * unit, UiTokens.CREAM_50)
-
-	_draw_fish(image, unit)
-	_round_corners(image, 0.19 * unit)
+	var canvas_size := ICON_SIZE * ICON_SUPERSAMPLE
+	var image := Image.create(canvas_size, canvas_size, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	# EMBLEM's 1.5-unit outline on radius 10.6 spans [-0.1..24.1] on the 24-unit grid.
+	var grid_span := 24.7
+	var scale := float(canvas_size) / grid_span
+	var origin := Vector2.ONE * (0.35 * scale)
+	for command: Array in IconPainter.commands_for(IconPainter.EMBLEM):
+		if command[0] == IconPainter.CMD_POLYGON:
+			var pts := _transform_points(command[1] as PackedVector2Array, origin, scale)
+			_fill_polygon_scanline(image, pts, command[2] as Color)
+		else:
+			var pts := _transform_points(command[1] as PackedVector2Array, origin, scale)
+			var radius := maxf(float(command[3]) * 0.5, 0.14) * scale
+			_fill_polyline(image, pts, radius, command[2] as Color, bool(command[4]))
 	image.resize(ICON_SIZE, ICON_SIZE, Image.INTERPOLATE_LANCZOS)
 	return image
 
 
-func _draw_fish(image: Image, unit: float) -> void:
-	var transform := Transform2D(deg_to_rad(-24.0), Vector2(0.47, 0.40) * unit)
-	var scale := unit * 1.28
-	var body_color := UiTokens.TERRACOTTA_500
-	var belly_color := UiTokens.TERRACOTTA_500.lightened(0.28)
-	var fin_color := UiTokens.TERRACOTTA_500.darkened(0.24)
-
-	var tail := [Vector2(-0.185, 0.0), Vector2(-0.325, -0.105), Vector2(-0.285, 0.0), Vector2(-0.325, 0.11)]
-	var dorsal := [Vector2(-0.06, -0.085), Vector2(0.015, -0.165), Vector2(0.105, -0.09)]
-	var body := [
-		Vector2(-0.205, 0.0), Vector2(-0.085, -0.085), Vector2(0.08, -0.095), Vector2(0.20, -0.045),
-		Vector2(0.24, 0.01), Vector2(0.19, 0.062), Vector2(0.06, 0.097), Vector2(-0.09, 0.077),
-	]
-	var belly := [Vector2(-0.09, 0.077), Vector2(0.06, 0.097), Vector2(0.19, 0.062), Vector2(0.105, 0.022), Vector2(-0.07, 0.024)]
-	var gill := [Vector2(0.085, -0.06), Vector2(0.10, -0.01), Vector2(0.085, 0.045), Vector2(0.07, -0.01)]
-
-	_fill_polygon(image, _place(tail, transform, scale), fin_color)
-	_fill_polygon(image, _place(dorsal, transform, scale), fin_color)
-	_fill_polygon(image, _place(body, transform, scale), body_color)
-	_fill_polygon(image, _place(belly, transform, scale), belly_color)
-	_fill_polygon(image, _place(gill, transform, scale), fin_color)
-
-	_fill_circle(image, transform * (Vector2(0.158, -0.028) * scale), 0.021 * scale, UiTokens.CREAM_50)
-	_fill_circle(image, transform * (Vector2(0.163, -0.028) * scale), 0.010 * scale, UiTokens.INK_900)
-
-	# Boxing glove: cuff, fist and thumb.
-	var cuff := [Vector2(0.045, 0.085), Vector2(0.085, 0.068), Vector2(0.105, 0.112), Vector2(0.066, 0.13)]
-	_fill_polygon(image, _place(cuff, transform, scale), UiTokens.CREAM_50)
-	var glove_color := UiTokens.RED_500.lightened(0.06)
-	_fill_circle(image, transform * (Vector2(0.142, 0.118) * scale), 0.066 * scale, glove_color)
-	_fill_circle(image, transform * (Vector2(0.192, 0.078) * scale), 0.030 * scale, glove_color)
-	_fill_circle(image, transform * (Vector2(0.122, 0.098) * scale), 0.018 * scale, UiTokens.RED_500.lightened(0.3))
+## Android adaptive icon foreground layer (432x432): emblem sized cleanly
+## inside the 288px circular safe aperture.
+func build_adaptive_foreground(source_icon: Image = null) -> Image:
+	var icon := source_icon if source_icon != null else build_app_icon()
+	var inner := icon.duplicate() as Image
+	inner.resize(ADAPTIVE_SAFE_EMBLEM, ADAPTIVE_SAFE_EMBLEM, Image.INTERPOLATE_LANCZOS)
+	var foreground := Image.create(ADAPTIVE_SIZE, ADAPTIVE_SIZE, false, Image.FORMAT_RGBA8)
+	foreground.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var offset := (ADAPTIVE_SIZE - ADAPTIVE_SAFE_EMBLEM) / 2
+	foreground.blend_rect(inner, Rect2i(Vector2i.ZERO, inner.get_size()), Vector2i(offset, offset))
+	return foreground
 
 
-func _place(points: Array, transform: Transform2D, scale: float) -> PackedVector2Array:
-	var placed := PackedVector2Array()
-	for point: Vector2 in points:
-		placed.append(transform * (point * scale))
-	return placed
+## Android adaptive icon background layer (432x432): warm cream card fill.
+func build_adaptive_background() -> Image:
+	var background := Image.create(ADAPTIVE_SIZE, ADAPTIVE_SIZE, false, Image.FORMAT_RGBA8)
+	background.fill(UiTokens.CREAM_50)
+	return background
 
 
-func _fill_polygon(image: Image, polygon: PackedVector2Array, color: Color) -> void:
-	var bounds := Rect2(polygon[0], Vector2.ZERO)
+func _transform_points(points: PackedVector2Array, origin: Vector2, scale: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(points.size())
+	for i: int in points.size():
+		out[i] = origin + points[i] * scale
+	return out
+
+
+func _fill_polygon_scanline(image: Image, polygon: PackedVector2Array, color: Color) -> void:
+	if polygon.size() < 3 or color.a <= 0.0:
+		return
+	var width := image.get_width()
+	var height := image.get_height()
+	var min_y := polygon[0].y
+	var max_y := polygon[0].y
 	for point: Vector2 in polygon:
-		bounds = bounds.expand(point)
-	var area := Rect2i(bounds.grow(1.0)).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
-	for y: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), polygon):
-				image.set_pixel(x, y, color)
+		min_y = minf(min_y, point.y)
+		max_y = maxf(max_y, point.y)
+	var y_start := clampi(int(floor(min_y)), 0, height - 1)
+	var y_end := clampi(int(ceil(max_y)), 0, height - 1)
+	var opaque := color.a >= 0.999
+	var count := polygon.size()
+	var xs: Array[float] = []
+	for y: int in range(y_start, y_end + 1):
+		var yf := float(y) + 0.5
+		xs.clear()
+		for i: int in count:
+			var a := polygon[i]
+			var b := polygon[(i + 1) % count]
+			if (a.y <= yf and b.y > yf) or (b.y <= yf and a.y > yf):
+				xs.append(a.x + (yf - a.y) * (b.x - a.x) / (b.y - a.y))
+		xs.sort()
+		var pair := 0
+		while pair + 1 < xs.size():
+			var x0 := clampi(int(ceil(xs[pair] - 0.5)), 0, width - 1)
+			var x1 := clampi(int(floor(xs[pair + 1] - 0.5)), -1, width - 1)
+			if x1 >= x0:
+				if opaque:
+					image.fill_rect(Rect2i(x0, y, x1 - x0 + 1, 1), color)
+				else:
+					for x: int in range(x0, x1 + 1):
+						image.set_pixel(x, y, image.get_pixel(x, y).blend(color))
+			pair += 2
 
 
-func _fill_circle(image: Image, centre: Vector2, radius: float, color: Color) -> void:
-	var area := Rect2i(Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0).grow(1.0))
-	area = area.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
-	var radius_squared := radius * radius
-	for y: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			if (Vector2(x + 0.5, y + 0.5) - centre).length_squared() <= radius_squared:
-				image.set_pixel(x, y, color)
+func _fill_polyline(image: Image, points: PackedVector2Array, radius: float, color: Color, closed: bool) -> void:
+	var count := points.size()
+	if count < 2 or radius <= 0.0 or color.a <= 0.0:
+		return
+	var segments := count if closed else count - 1
+	for i: int in segments:
+		_fill_segment_capsule(image, points[i], points[(i + 1) % count], radius, color)
 
 
-## A horizontal stroke with round ends, starting at `start`.
-func _fill_capsule(image: Image, start: Vector2, length: float, radius: float, color: Color) -> void:
-	image.fill_rect(Rect2i(Rect2(start - Vector2(0.0, radius), Vector2(length, radius * 2.0))), color)
-	_fill_circle(image, start, radius, color)
-	_fill_circle(image, start + Vector2(length, 0.0), radius, color)
-
-
-## Makes everything outside a rounded square transparent.
-func _round_corners(image: Image, radius: float) -> void:
-	var size := image.get_width()
-	var limit := int(ceil(radius))
-	for y: int in limit:
-		for x: int in limit:
-			var offset := Vector2(radius - (x + 0.5), radius - (y + 0.5))
-			if offset.length() <= radius:
-				continue
-			for corner: Vector2i in [Vector2i(x, y), Vector2i(size - 1 - x, y), Vector2i(x, size - 1 - y), Vector2i(size - 1 - x, size - 1 - y)]:
-				image.set_pixel(corner.x, corner.y, Color(0.0, 0.0, 0.0, 0.0))
+func _fill_segment_capsule(image: Image, a: Vector2, b: Vector2, radius: float, color: Color) -> void:
+	var width := image.get_width()
+	var height := image.get_height()
+	var min_x := clampi(int(floor(minf(a.x, b.x) - radius)), 0, width - 1)
+	var max_x := clampi(int(ceil(maxf(a.x, b.x) + radius)), 0, width - 1)
+	var min_y := clampi(int(floor(minf(a.y, b.y) - radius)), 0, height - 1)
+	var max_y := clampi(int(ceil(maxf(a.y, b.y) + radius)), 0, height - 1)
+	var ab := b - a
+	var ab_len_sq := ab.length_squared()
+	var r_sq := radius * radius
+	var opaque := color.a >= 0.999
+	for y: int in range(min_y, max_y + 1):
+		var py := float(y) + 0.5
+		for x: int in range(min_x, max_x + 1):
+			var ap := Vector2(float(x) + 0.5 - a.x, py - a.y)
+			var t := clampf(ap.dot(ab) / ab_len_sq, 0.0, 1.0) if ab_len_sq > 0.000001 else 0.0
+			var d := ap - ab * t
+			if d.length_squared() <= r_sq:
+				if opaque:
+					image.set_pixel(x, y, color)
+				else:
+					image.set_pixel(x, y, image.get_pixel(x, y).blend(color))

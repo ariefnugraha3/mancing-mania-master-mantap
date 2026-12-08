@@ -63,10 +63,10 @@ func _make_summary_card() -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = "FishBookSummary"
 	var box := UiSkin.card(UiTokens.CREAM_100, 16, UiTokens.SPACE_12, 2)
-	box.border_width_bottom = 5
-	box.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	box.border_width_bottom = 4
+	box.content_margin_bottom = UiTokens.SPACE_12 + 2.0
 	box.shadow_size = 1
-	box.shadow_offset = Vector2(2.0, 3.0)
+	box.shadow_offset = Vector2(2.0, 2.5)
 	card.add_theme_stylebox_override(&"panel", box)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override(&"separation", 4)

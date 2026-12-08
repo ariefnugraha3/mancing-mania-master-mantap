@@ -298,6 +298,29 @@ func test_debt_panel_milestones_and_receipt_shortcut() -> bool:
 	receipt.hide_overlay()
 	receipt.queue_free()
 	await wait_frames(1)
+
+	GameState.debug_set_cash(50_000)
+	GameState.debug_set_debt_remaining(500_000)
+	var debt := MarketDebtPanel.new()
+	tree.root.add_child(debt)
+	await wait_frames(2)
+	debt.refresh()
+	var paid_requests := []
+	debt.payment_requested.connect(func(amount: int) -> void: paid_requests.append(amount))
+	check(not debt.get_custom_popup().is_open(), "Pay Custom popup starts closed")
+	debt.get_pay_custom_button().pressed.emit()
+	await wait_frames(2)
+	check(debt.get_custom_popup().is_open(), "clicking PAY CUSTOM opens the modal popup")
+	check_eq(debt.get_custom_amount(), MarketDebtPanel.TUTORIAL_AMOUNT, "custom amount starts at 10,000")
+	(debt.get_custom_popup().find_child("Step10000", true, false) as BaseButton).pressed.emit()
+	await wait_frames(2)
+	check_eq(debt.get_custom_amount(), 20_000, "stepping +10K raises the custom amount to 20,000")
+	(debt.get_custom_popup().find_child("PayCustomConfirm", true, false) as BaseButton).pressed.emit()
+	await wait_frames(2)
+	check(not debt.get_custom_popup().is_open(), "confirming closes the popup")
+	check_eq(paid_requests, [20_000], "and requests payment for the custom amount")
+	debt.queue_free()
+	await wait_frames(1)
 	return true
 
 

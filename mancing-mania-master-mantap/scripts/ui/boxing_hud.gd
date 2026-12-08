@@ -14,11 +14,13 @@ signal pause_pressed()
 const BAR_HEIGHT := 20.0
 const HP_CATCH_UP_PER_SEC := 1.6
 const WIDGET_SIZE := Vector2(520.0, 112.0)
-## Share of the screen height that belongs to the fight (GDD 94); the thumb
-## buttons fill the rest.
+## Share of the screen height that belongs to the fight (GDD 94); the 2x2
+## thumb grid fills the rest.
 const FIGHT_SHARE_PORTRAIT := 0.68
-## Thumb buttons never grow taller than this.
-const BUTTON_MAX_HEIGHT := 168.0
+## Each row in the 2x2 thumb grid never grows taller than this.
+const BUTTON_MAX_HEIGHT := 84.0
+## Maximum total width of the 2x2 button grid on tablets/wide screens.
+const GRID_MAX_WIDTH := 520.0
 const LOW_TIME_SEC := 10.0
 
 @onready var _safe_root: Control = $SafeRoot
@@ -343,16 +345,18 @@ func _build_controls() -> void:
 		button.text = TextDb.t(spec[0])
 		button.focus_mode = Control.FOCUS_NONE
 		button.click_sfx = &""
-		button.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_BUTTON - 2))
+		button.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(UiTokens.FONT_BUTTON + 2))
 		if spec[2] != &"":
 			button.theme_type_variation = spec[2]
-		# A big icon over a short caption: the arrow says which way to dodge.
-		button.icon_pixels = 40
+		# Procedural icon paired and centered neatly alongside the caption.
+		button.icon_pixels = 30
 		button.icon_id = spec[3]
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override(&"icon_max_width", 40)
-		button.set_side_padding(4.0)
+		button.center_icon_with_text = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT if button == _dodge_right else HORIZONTAL_ALIGNMENT_LEFT
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		button.add_theme_constant_override(&"icon_max_width", 30)
+		button.add_theme_constant_override(&"h_separation", 8)
+		button.set_side_padding(12.0)
 		# A touch acts on press, like a key, not on release.
 		button.button_down.connect(InputManager.press_action.bind(spec[1]))
 		button.button_up.connect(InputManager.release_action.bind(spec[1]))
@@ -424,24 +428,47 @@ func _layout() -> void:
 	_place(_keys, Rect2(0.0, top - 30.0, area.x, 28.0))
 
 
-## Dodge buttons sit under the left thumb, punches under the right; a
-## left-handed layout swaps the two groups (GDD 189.12). Inside a group the
-## order never changes, so DODGE LEFT is always the left one of the pair.
+## Lays the four controls out as a 2x2 thumb grid: DODGE LEFT/RIGHT on the top
+## row (matching screen directions) and JAB/CROSS on the bottom row. A
+## left-handed layout switches punches into Southpaw order (CROSS left, JAB
+## right) while keeping DODGE LEFT on the left.
 func _layout_controls() -> void:
 	var box := _controls.size
-	var gap := float(UiTokens.SPACE_12)
-	var dodges := [_dodge_left, _dodge_right]
-	var punches := [_jab, _cross]
-	var first: Array = punches if UiTokens.is_left_handed() else dodges
-	var second: Array = dodges if UiTokens.is_left_handed() else punches
-	# Two pairs with a wider gap between the thumbs.
-	var middle := gap * 2.0
-	var button := Vector2((box.x - middle - gap * 2.0) * 0.25, minf(box.y, BUTTON_MAX_HEIGHT))
-	var top := box.y - button.y
-	var x := 0.0
-	for control: GameButton in [first[0], first[1], second[0], second[1]]:
-		_place(control, Rect2(x, top, button.x, button.y))
-		x += button.x + (middle if control == first[1] else gap)
+	var row_gap := float(UiTokens.SPACE_12)
+	var col_gap := float(UiTokens.SPACE_16)
+	var grid_width := minf(box.x, GRID_MAX_WIDTH)
+	var start_x := (box.x - grid_width) * 0.5
+	var cell_w := (grid_width - col_gap) * 0.5
+	var cell_h := minf((box.y - row_gap) * 0.5, BUTTON_MAX_HEIGHT)
+	var grid_h := cell_h * 2.0 + row_gap
+	var top_y := maxf(box.y - grid_h, 0.0)
+	var punches := [_cross, _jab] if UiTokens.is_left_handed() else [_jab, _cross]
+	var rows := [
+		[_dodge_left, _dodge_right],
+		punches,
+	]
+	for r: int in rows.size():
+		var y := top_y + float(r) * (cell_h + row_gap)
+		var row_buttons: Array = rows[r]
+		for c: int in row_buttons.size():
+			var control: GameButton = row_buttons[c]
+			var x := start_x + float(c) * (cell_w + col_gap)
+			_fit_button_text(control, cell_w)
+			_place(control, Rect2(x, y, cell_w, cell_h))
+
+
+func _fit_button_text(button: GameButton, width: float) -> void:
+	var base_size := DisplaySettings.text_size(UiTokens.FONT_BUTTON + 2)
+	var font := button.get_theme_font(&"font")
+	if font == null or button.text == "" or width <= 0.0:
+		button.add_theme_font_size_override(&"font_size", base_size)
+		return
+	var h_sep := maxi(button.get_theme_constant(&"h_separation"), 0)
+	var room := maxf(width - (24.0 + float(button.icon_pixels) + float(h_sep)), 24.0)
+	var fitted := base_size
+	while fitted > 12 and font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fitted).x > room:
+		fitted -= 1
+	button.add_theme_font_size_override(&"font_size", fitted)
 
 
 func _hp_name_height() -> float:

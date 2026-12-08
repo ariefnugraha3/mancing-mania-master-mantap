@@ -46,6 +46,10 @@ const RETRY := &"ui_icon_retry"
 const SHIELD := &"ui_icon_shield"
 const ARROW_LEFT := &"ui_icon_arrow_left"
 const ARROW_RIGHT := &"ui_icon_arrow_right"
+const ARROW_LEFT_GREEN := &"ui_icon_arrow_left_green"
+const ARROW_RIGHT_GREEN := &"ui_icon_arrow_right_green"
+const ARROW_LEFT_RED := &"ui_icon_arrow_left_red"
+const ARROW_RIGHT_RED := &"ui_icon_arrow_right_red"
 const GLOVE := &"ui_icon_glove"
 const HAND := &"ui_icon_hand"
 ## Suwit hands (MoveIcon).
@@ -68,6 +72,7 @@ const EMBLEM := &"ui_logo_emblem"
 const ALL: Array[StringName] = [
 	CASH, BUCKET, MARKET, PAUSE, WARNING, ROD, PLAY, SPARKLE, BOOK, GEAR, HEART, BACK, CLOSE, MUSIC,
 	SOUND, DOOR, CHECK, KEYS, FISH, LEDGER, ARROW_UP, TROPHY, RETRY, SHIELD, ARROW_LEFT, ARROW_RIGHT,
+	ARROW_LEFT_GREEN, ARROW_RIGHT_GREEN, ARROW_LEFT_RED, ARROW_RIGHT_RED,
 	GLOVE, HAND, ROCK, SCISSORS, PAPER, ARROW_DOWN, MAP, EMBLEM,
 	DUEL_ARM, DUEL_KERIS, DUEL_ROPE, DUEL_TOP, DUEL_POLE,
 ]
@@ -409,9 +414,17 @@ func _design(id: StringName) -> void:
 		CLOSE:
 			_part(_merge(_stroke(_poly([6, 6, 18, 18]), 4.6), _stroke(_poly([18, 6, 6, 18]), 4.6)), RED)
 		ARROW_LEFT:
-			_part(_rounded(_poly([1.8, 12, 11.2, 2.8, 11.2, 8.2, 21.8, 8.2, 21.8, 15.8, 11.2, 15.8, 11.2, 21.2]), 1.5), TEAL, 1.6)
+			_part(_arrow_poly(false), TEAL, 1.6)
 		ARROW_RIGHT:
-			_part(_rounded(_poly([22.2, 12, 12.8, 21.2, 12.8, 15.8, 2.2, 15.8, 2.2, 8.2, 12.8, 8.2, 12.8, 2.8]), 1.5), TEAL, 1.6)
+			_part(_arrow_poly(true), TEAL, 1.6)
+		ARROW_LEFT_GREEN:
+			_part(_arrow_poly(false), GREEN, 1.6)
+		ARROW_RIGHT_GREEN:
+			_part(_arrow_poly(true), GREEN, 1.6)
+		ARROW_LEFT_RED:
+			_part(_arrow_poly(false), RED, 1.6)
+		ARROW_RIGHT_RED:
+			_part(_arrow_poly(true), RED, 1.6)
 		GLOVE:
 			_design_glove()
 		HAND, PAPER:
@@ -430,6 +443,12 @@ func _design(id: StringName) -> void:
 			_design_duel_top()
 		DUEL_POLE:
 			_design_duel_pole()
+
+
+func _arrow_poly(right: bool) -> PackedVector2Array:
+	if right:
+		return _rounded(_poly([22.2, 12, 12.8, 21.2, 12.8, 15.8, 2.2, 15.8, 2.2, 8.2, 12.8, 8.2, 12.8, 2.8]), 1.5)
+	return _rounded(_poly([1.8, 12, 11.2, 2.8, 11.2, 8.2, 21.8, 8.2, 21.8, 15.8, 11.2, 15.8, 11.2, 21.2]), 1.5)
 
 
 ## The game's emblem (revision 6.8), above "CATCH AND BRAWL": a round

@@ -480,10 +480,11 @@ func test_left_handed_boxing_swaps_the_groups_inside_the_safe_area() -> bool:
 	var dodge_left := controls.get_node("DodgeLeftButton") as Control
 	var dodge_right := controls.get_node("DodgeRightButton") as Control
 	var jab := controls.get_node("JabButton") as Control
-	check(jab.position.x < dodge_left.position.x, "punches move to the left thumb")
+	var cross := controls.get_node("CrossButton") as Control
+	check(cross.position.x < jab.position.x, "left-handed swaps punches to Southpaw order")
 	check(dodge_left.position.x < dodge_right.position.x, "DODGE LEFT is still the left one of the pair")
 	var safe := Rect2(PlatformService.get_safe_rect())
-	for button: Control in [dodge_left, dodge_right, jab]:
+	for button: Control in [dodge_left, dodge_right, jab, cross]:
 		check(safe.grow(1.0).encloses(button.get_global_rect()), "%s stays in the safe area" % button.name)
 	GameState.set_setting(&"mobile_handedness", "right")
 	tree.root.size = Vector2i(1280, 720)

@@ -16,6 +16,8 @@ extends Button
 @export var min_height: int = UiTokens.TOUCH_TARGET_PREFERRED
 ## Size of the procedural icon in canvas points. Set it before `icon_id`.
 @export var icon_pixels: int = 24
+## When true, keeps the icon beside the label and centres `[icon + text]` together.
+@export var center_icon_with_text: bool = false
 ## A procedural icon id (IconPainter), drawn before the text. Empty for none.
 @export var icon_id: StringName = &"":
 	set(value):
@@ -34,6 +36,10 @@ var _icon_texture: Texture2D
 ## True while this script draws the icon, so the text centres on the button.
 var _drawn_icon: bool = false
 var _layout_queued: bool = false
+var _applied_left_extra: float = -1.0
+var _applied_right_extra: float = -1.0
+var _applied_side_padding: float = -2.0
+var _updating_margins: bool = false
 
 
 func _ready() -> void:
@@ -68,7 +74,14 @@ func _draw() -> void:
 	var side := _icon_side()
 	var top := style.get_margin(SIDE_TOP)
 	var bottom := style.get_margin(SIDE_BOTTOM)
-	var at := Vector2(style.get_margin(SIDE_LEFT), top + (size.y - top - bottom - side) * 0.5)
+	var at_x := style.get_margin(SIDE_LEFT)
+	if center_icon_with_text:
+		var font := get_theme_font(&"font")
+		var sep := float(maxi(get_theme_constant(&"h_separation"), 0))
+		var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, get_theme_font_size(&"font_size")).x if font != null else 0.0
+		var start_x := (size.x - (side + sep + text_w)) * 0.5
+		at_x = start_x + text_w + sep if icon_alignment == HORIZONTAL_ALIGNMENT_RIGHT else start_x
+	var at := Vector2(at_x, top + (size.y - top - bottom - side) * 0.5)
 	draw_texture_rect(_icon_texture, Rect2(at, Vector2(side, side)), false, get_theme_color(StringName("icon_%s_color" % state)))
 
 
@@ -78,9 +91,10 @@ func is_text_centred() -> bool:
 
 
 func _queue_icon_layout() -> void:
-	if not _layout_queued:
-		_layout_queued = true
-		_update_icon_layout.call_deferred()
+	if _updating_margins or _layout_queued:
+		return
+	_layout_queued = true
+	_update_icon_layout.call_deferred()
 
 
 ## Chooses who draws the icon: this script (text centred on the whole
@@ -90,17 +104,38 @@ func _update_icon_layout() -> void:
 	_layout_queued = false
 	if not is_inside_tree() or _icon_texture == null:
 		return
+	if center_icon_with_text:
+		var paired := _has_paired_icon()
+		var sep := float(maxi(get_theme_constant(&"h_separation"), 0))
+		var shift := _icon_side() + sep if paired else 0.0
+		var left_extra := shift if paired and icon_alignment != HORIZONTAL_ALIGNMENT_RIGHT else 0.0
+		var right_extra := shift if paired and icon_alignment == HORIZONTAL_ALIGNMENT_RIGHT else 0.0
+		_apply_style_margins(left_extra, right_extra)
+		_drawn_icon = paired
+		_updating_margins = true
+		icon = null if paired else _icon_texture
+		_updating_margins = false
+		queue_redraw()
+		return
 	var draw_here := _has_side_icon() and _centred_text_clears_icon()
 	if draw_here == _drawn_icon and (icon == null) == draw_here:
 		return
 	_drawn_icon = draw_here
+	_updating_margins = true
 	icon = null if draw_here else _icon_texture
+	_updating_margins = false
 	queue_redraw()
 
 
 ## An icon left of centred text: the layout that pulls the text off centre.
 func _has_side_icon() -> bool:
-	return text != "" and icon_alignment == HORIZONTAL_ALIGNMENT_LEFT 		and vertical_icon_alignment == VERTICAL_ALIGNMENT_CENTER and alignment == HORIZONTAL_ALIGNMENT_CENTER
+	return text != "" and icon_alignment == HORIZONTAL_ALIGNMENT_LEFT \
+		and vertical_icon_alignment == VERTICAL_ALIGNMENT_CENTER and alignment == HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _has_paired_icon() -> bool:
+	return text != "" and (icon_alignment == HORIZONTAL_ALIGNMENT_LEFT or icon_alignment == HORIZONTAL_ALIGNMENT_RIGHT) \
+		and vertical_icon_alignment == VERTICAL_ALIGNMENT_CENTER and alignment == HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _centred_text_clears_icon() -> bool:
@@ -138,19 +173,38 @@ func _style_state() -> String:
 func set_side_padding(points: float) -> void:
 	_side_padding = points
 	if is_inside_tree():
-		_apply_side_padding()
+		if center_icon_with_text:
+			_queue_icon_layout()
+		else:
+			_apply_style_margins()
 
 
 func _apply_side_padding() -> void:
-	var points := _side_padding
-	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+	_apply_style_margins()
+
+
+func _apply_style_margins(left_extra: float = 0.0, right_extra: float = 0.0) -> void:
+	if is_equal_approx(left_extra, _applied_left_extra) \
+			and is_equal_approx(right_extra, _applied_right_extra) \
+			and is_equal_approx(_side_padding, _applied_side_padding):
+		return
+	_applied_left_extra = left_extra
+	_applied_right_extra = right_extra
+	_applied_side_padding = _side_padding
+	_updating_margins = true
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
 		remove_theme_stylebox_override(state)
+		if _side_padding < 0.0 and left_extra <= 0.0 and right_extra <= 0.0:
+			continue
 		var box := get_theme_stylebox(state).duplicate() as StyleBox
 		if box == null:
 			continue
-		box.content_margin_left = points
-		box.content_margin_right = points
+		var left_base := _side_padding if _side_padding >= 0.0 else box.content_margin_left
+		var right_base := _side_padding if _side_padding >= 0.0 else box.content_margin_right
+		box.content_margin_left = left_base + left_extra
+		box.content_margin_right = right_base + right_extra
 		add_theme_stylebox_override(state, box)
+	_updating_margins = false
 
 
 func _gui_input(event: InputEvent) -> void:

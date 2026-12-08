@@ -206,10 +206,10 @@ func _make_order_card(slot_index: int, order: Dictionary, can_reroll_ad: bool) -
 	var card := PanelContainer.new()
 	card.name = "OrderCard_%d" % slot_index
 	var box := UiSkin.card(UiTokens.CREAM_100, 16, UiTokens.SPACE_12, 2)
-	box.border_width_bottom = 5
-	box.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	box.border_width_bottom = 4
+	box.content_margin_bottom = UiTokens.SPACE_12 + 2.0
 	box.shadow_size = 1
-	box.shadow_offset = Vector2(2.0, 3.0)
+	box.shadow_offset = Vector2(2.0, 2.5)
 	if done:
 		box.border_color = UiTokens.GRASS_500.darkened(0.25)
 		box.bg_color = UiTokens.GRASS_500.lerp(UiTokens.CREAM_50, 0.84)

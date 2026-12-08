@@ -47,9 +47,7 @@ var _tutorial_button: GameButton
 var _preset_buttons: Dictionary[int, GameButton] = {}
 var _custom_button: GameButton
 var _all_button: GameButton
-var _custom_box: HFlowContainer
-var _custom_confirm: GameButton
-var _step_buttons: Dictionary[int, GameButton] = {}
+var _custom_popup: _CustomPayPopup
 var _custom_amount: int = 0
 var _tutorial_offer: bool = false
 var _savings_root: VBoxContainer
@@ -111,7 +109,7 @@ func build() -> void:
 	actions.add_child(extras)
 	_custom_button = _action_button(TextDb.t(&"market.debt.pay_custom"))
 	_custom_button.name = "PayCustomButton"
-	_custom_button.pressed.connect(_toggle_custom)
+	_custom_button.pressed.connect(_open_custom_popup)
 	extras.add_child(_custom_button)
 	_all_button = _action_button(TextDb.t(&"market.debt.pay_all"), UiTokens.TYPE_CTA_BUTTON)
 	_all_button.name = "PayAllButton"
@@ -119,29 +117,11 @@ func build() -> void:
 	_all_button.pressed.connect(func() -> void: payment_requested.emit(_max_payment()))
 	extras.add_child(_all_button)
 
-	# PAY CUSTOM: step the amount down or up around the button that pays it.
-	_custom_box = HFlowContainer.new()
-	_custom_box.name = "Custom"
-	_custom_box.visible = false
-	_custom_box.add_theme_constant_override(&"h_separation", UiTokens.SPACE_8)
-	_custom_box.add_theme_constant_override(&"v_separation", UiTokens.SPACE_8)
-	actions.add_child(_custom_box)
-	_custom_confirm = _action_button("", UiTokens.TYPE_CTA_BUTTON)
-	_custom_confirm.name = "PayCustomConfirm"
-	_custom_confirm.pressed.connect(func() -> void: payment_requested.emit(_custom_amount))
-	for text_key: StringName in CUSTOM_STEPS:
-		var step: int = CUSTOM_STEPS[text_key]
-		if step > 0 and _custom_confirm.get_parent() == null:
-			_custom_box.add_child(_custom_confirm)
-		var button := _action_button(TextDb.t(text_key))
-		button.name = "Step%d" % step
-		button.size_flags_horizontal = Control.SIZE_FILL
-		button.custom_minimum_size.x = STEP_BUTTON_WIDTH
-		make_compact(button)
-		button.pressed.connect(_step_custom.bind(step))
-		_custom_box.add_child(button)
-		_step_buttons[step] = button
-	make_compact(_custom_confirm)
+	_custom_popup = _CustomPayPopup.new()
+	_custom_popup.name = "PayCustomPopup"
+	_custom_popup.step_requested.connect(_step_custom)
+	_custom_popup.pay_confirmed.connect(_on_custom_confirmed)
+	add_child(_custom_popup)
 	_build_savings()
 
 
@@ -194,10 +174,10 @@ func _build_savings() -> void:
 	var gauntlet_card := PanelContainer.new()
 	gauntlet_card.name = "LegendGauntletCard"
 	var card_style := UiSkin.card(UiTokens.SUN_500.lerp(UiTokens.CREAM_50, 0.72), 18, UiTokens.SPACE_12, 3)
-	card_style.border_width_bottom = 6
-	card_style.content_margin_bottom = UiTokens.SPACE_12 + 3.0
+	card_style.border_width_bottom = 5
+	card_style.content_margin_bottom = UiTokens.SPACE_12 + 2.0
 	card_style.shadow_size = 1
-	card_style.shadow_offset = Vector2(3.0, 4.0)
+	card_style.shadow_offset = Vector2(2.0, 3.0)
 	gauntlet_card.add_theme_stylebox_override(&"panel", card_style)
 	_savings_root.add_child(gauntlet_card)
 
@@ -271,6 +251,8 @@ func refresh() -> void:
 		row.visible = not savings
 	if savings:
 		actions.visible = false
+		if _custom_popup != null and _custom_popup.is_open():
+			_custom_popup.hide_overlay()
 		var cash_now := GameState.get_cash()
 		var saved_total := int(GameState.get_stat(&"family_savings"))
 		_saved_label.text = Money.format_rp(saved_total)
@@ -327,15 +309,12 @@ func refresh() -> void:
 		_preset_buttons[amount].disabled = cash < mini(amount, remaining) or available <= 0
 	_all_button.disabled = available <= 0
 	_custom_button.disabled = available <= 0
-	if available <= 0:
-		_custom_box.visible = false
-
 	_custom_amount = clampi(_custom_amount, 0, available)
-	_custom_confirm.text = TextDb.tf(&"market.debt.pay_amount", {"amount": Money.format_rp(_custom_amount)})
-	_custom_confirm.disabled = _custom_amount <= 0
-	for step: int in _step_buttons:
-		var stepped := clampi(_custom_amount + step, 0, available)
-		_step_buttons[step].disabled = stepped == _custom_amount
+	if _custom_popup != null and _custom_popup.is_open():
+		if available <= 0:
+			_custom_popup.hide_overlay()
+		else:
+			_custom_popup.sync_amount(available, _custom_amount)
 
 
 ## During the first visit the page offers the small tutorial payment.
@@ -347,6 +326,14 @@ func set_tutorial_offer(offered: bool) -> void:
 
 func get_custom_amount() -> int:
 	return _custom_amount
+
+
+func get_pay_custom_button() -> GameButton:
+	return _custom_button
+
+
+func get_custom_popup() -> OverlayPanel:
+	return _custom_popup
 
 
 func get_pay_button(amount: int) -> GameButton:
@@ -416,17 +403,114 @@ func _max_payment() -> int:
 	return mini(GameState.get_cash(), GameState.get_debt_remaining())
 
 
-func _toggle_custom() -> void:
-	_custom_box.visible = not _custom_box.visible
-	if _custom_box.visible and _custom_amount <= 0:
+func _open_custom_popup() -> void:
+	var available := _max_payment()
+	if available <= 0:
+		return
+	if _custom_amount <= 0:
 		# Start from a sensible amount instead of zero.
-		_custom_amount = mini(TUTORIAL_AMOUNT, _max_payment())
-	refresh()
+		_custom_amount = mini(TUTORIAL_AMOUNT, available)
+	_custom_amount = clampi(_custom_amount, 0, available)
+	_custom_popup.open(available, _custom_amount)
 
 
 func _step_custom(step: int) -> void:
-	_custom_amount = clampi(_custom_amount + step, 0, _max_payment())
-	refresh()
+	var available := _max_payment()
+	_custom_amount = clampi(_custom_amount + step, 0, available)
+	_custom_popup.sync_amount(available, _custom_amount)
+
+
+func _on_custom_confirmed() -> void:
+	var amount := clampi(_custom_amount, 0, _max_payment())
+	_custom_popup.hide_overlay()
+	if amount > 0:
+		payment_requested.emit(amount)
+
+
+class _CustomPayPopup extends OverlayPanel:
+	signal step_requested(step: int)
+	signal pay_confirmed()
+
+	var _avail_label: Label
+	var _amount_label: Label
+	var _steps_grid: GridContainer
+	var _step_buttons: Dictionary[int, GameButton] = {}
+	var _cancel_button: GameButton
+	var _confirm_button: GameButton
+
+	func build_content() -> void:
+		layer = 60
+		panel_width = 440.0
+		_title_label.name = "PayCustomTitle"
+		content.add_theme_constant_override(&"separation", UiTokens.SPACE_8)
+		set_title(TextDb.t(&"market.debt.pay_custom"), UiTokens.TYPE_HEADER)
+
+		_avail_label = make_label("", UiTokens.TYPE_SMALL)
+		_avail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(_avail_label)
+
+		var well := PanelContainer.new()
+		well.name = "AmountWell"
+		well.add_theme_stylebox_override(&"panel", UiSkin.well(UiTokens.CREAM_100, 16, UiTokens.SPACE_8))
+		content.add_child(well)
+		_amount_label = make_label("", UiTokens.TYPE_SCREEN_TITLE)
+		_amount_label.name = "CustomAmountValue"
+		_amount_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_amount_label.add_theme_font_override(&"font", UiSkin.heavy_font())
+		well.add_child(_amount_label)
+
+		_steps_grid = GridContainer.new()
+		_steps_grid.name = "CustomSteps"
+		_steps_grid.columns = 4
+		_steps_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_steps_grid.add_theme_constant_override(&"h_separation", UiTokens.SPACE_8)
+		_steps_grid.add_theme_constant_override(&"v_separation", UiTokens.SPACE_8)
+		content.add_child(_steps_grid)
+		for text_key: StringName in CUSTOM_STEPS:
+			var step: int = CUSTOM_STEPS[text_key]
+			var btn := make_button(TextDb.t(text_key))
+			btn.name = "Step%d" % step
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(STEP_BUTTON_WIDTH, float(UiTokens.TOUCH_TARGET_MIN))
+			btn.add_theme_font_size_override(&"font_size", DisplaySettings.text_size(ACTION_FONT_SIZE - 2))
+			btn.set_side_padding(UiTokens.SPACE_8)
+			btn.pressed.connect(func() -> void: step_requested.emit(step))
+			_steps_grid.add_child(btn)
+			_step_buttons[step] = btn
+
+		_cancel_button = make_button(TextDb.t(&"common.cancel"))
+		_cancel_button.name = "CancelCustomButton"
+		_cancel_button.click_sfx = &"ui_back"
+		_cancel_button.pressed.connect(on_cancel)
+		footer.add_child(_cancel_button)
+
+		_confirm_button = make_button("", UiTokens.TYPE_CTA_BUTTON)
+		_confirm_button.name = "PayCustomConfirm"
+		_confirm_button.pressed.connect(func() -> void: pay_confirmed.emit())
+		footer.add_child(_confirm_button)
+
+	func open(available: int, amount: int) -> void:
+		_avail_label.text = TextDb.tf(&"market.debt.available", {"amount": Money.format_rp(available)})
+		sync_amount(available, amount)
+		show_overlay()
+		focus_later(_confirm_button if amount > 0 else _cancel_button)
+
+	func sync_amount(available: int, amount: int) -> void:
+		_avail_label.text = TextDb.tf(&"market.debt.available", {"amount": Money.format_rp(available)})
+		_amount_label.text = Money.format_rp(amount)
+		var card_w := minf(panel_width, maxf(PlatformService.get_safe_rect().size.x - float(SCREEN_MARGIN) * 2.0, 180.0))
+		if _steps_grid != null:
+			_steps_grid.columns = 2 if card_w < 310.0 else 4
+			_steps_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _steps_grid.columns == 2 else Control.SIZE_SHRINK_CENTER
+		UiSkin.fit_single_line(_amount_label, maxf(card_w - 72.0, 120.0), 34, 16)
+		_confirm_button.text = TextDb.tf(&"market.debt.pay_amount", {"amount": Money.format_rp(amount)})
+		_confirm_button.disabled = amount <= 0
+		for step: int in _step_buttons:
+			var stepped := clampi(amount + step, 0, available)
+			_step_buttons[step].disabled = stepped == amount
+		if is_open():
+			fit_to_screen()
 
 
 func _action_button(text: String, type_variation: StringName = &"") -> GameButton:

@@ -42,9 +42,9 @@ const RADIUS_PANEL := 26
 const RADIUS_BUTTON := 22
 const RADIUS_CHIP := 26
 const BORDER_WIDTH := 3
-## The chunky ink lip under every pressable surface (px); a pressed button
+## The crisp ink lip under every pressable surface (px); a pressed button
 ## sinks cleanly by LIP - LIP_PRESSED.
-const LIP := 7
+const LIP := 5
 const LIP_PRESSED := 2
 
 # Typefaces (GDD 167.3, revision 6.3): two licensed font files shipped with

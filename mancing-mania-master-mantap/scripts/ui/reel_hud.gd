@@ -51,7 +51,7 @@ func _ready() -> void:
 	_track.add_theme_stylebox_override(&"panel", track)
 	var zone := UiSkin.bar_fill(Color(UiTokens.GRASS_500, 0.96))
 	zone.set_border_width_all(UiTokens.hud_border(2))
-	zone.border_width_bottom = UiTokens.hud_border(4)
+	zone.border_width_bottom = UiTokens.hud_border(3)
 	zone.set_corner_radius_all(10)
 	_zone.add_theme_stylebox_override(&"panel", zone)
 	for node: Control in [_track, _zone, _marker]:

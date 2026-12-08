@@ -61,9 +61,9 @@ static func button_box(fill: Color, state: String = STATE_NORMAL, radius: int = 
 	box.content_margin_top = padding.y + sink
 	box.content_margin_bottom = padding.y + float(bottom)
 	if state != STATE_DISABLED:
-		box.shadow_color = Color(UiTokens.INK_900, 0.22)
+		box.shadow_color = Color(UiTokens.INK_900, 0.20)
 		box.shadow_size = 1
-		box.shadow_offset = Vector2(1.0, 2.0) if state == STATE_PRESSED else Vector2(2.0, 4.0)
+		box.shadow_offset = Vector2(1.0, 1.5) if state == STATE_PRESSED else Vector2(1.5, 2.5)
 	box.anti_aliasing = true
 	return box
 
@@ -80,20 +80,20 @@ static func focus_box(radius: int = UiTokens.RADIUS_BUTTON) -> StyleBoxFlat:
 	return box
 
 
-## A clean comic card: crisp espresso ink outline, chunky bottom ink lip, and a
+## A clean comic card: crisp espresso ink outline, subtle bottom ink lip, and a
 ## snappy hard-offset comic drop shadow (no blurry mud).
 static func card(fill: Color = UiTokens.CREAM_50, radius: int = UiTokens.RADIUS_PANEL, margin: float = UiTokens.SPACE_24, rim: int = 3) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = UiTokens.INK_900
 	box.set_border_width_all(rim)
-	box.border_width_bottom = rim + 4
+	box.border_width_bottom = rim + 2
 	box.set_corner_radius_all(radius)
 	box.set_content_margin_all(margin)
-	box.content_margin_bottom = margin + 4.0
-	box.shadow_color = Color(UiTokens.INK_900, 0.24)
+	box.content_margin_bottom = margin + 2.0
+	box.shadow_color = Color(UiTokens.INK_900, 0.22)
 	box.shadow_size = 1
-	box.shadow_offset = Vector2(4.0, 6.0)
+	box.shadow_offset = Vector2(3.0, 4.0)
 	box.anti_aliasing = true
 	return box
 
@@ -112,8 +112,8 @@ static func well(fill: Color = UiTokens.PAPER_200, radius: int = 16, margin: flo
 	return box
 
 
-## A comic sticker pill (chips, ribbons, tags): bold ink rim, chunky lip, hard shadow.
-static func pill(fill: Color, lip: int = 4, radius: int = UiTokens.RADIUS_CHIP, padding: Vector2 = Vector2(UiTokens.SPACE_16, UiTokens.SPACE_4), rim: int = UiTokens.BORDER_WIDTH) -> StyleBoxFlat:
+## A comic sticker pill (chips, ribbons, tags): bold ink rim, crisp lip, light shadow.
+static func pill(fill: Color, lip: int = 2, radius: int = UiTokens.RADIUS_CHIP, padding: Vector2 = Vector2(UiTokens.SPACE_16, UiTokens.SPACE_4), rim: int = UiTokens.BORDER_WIDTH) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = UiTokens.INK_900
@@ -124,16 +124,16 @@ static func pill(fill: Color, lip: int = 4, radius: int = UiTokens.RADIUS_CHIP, 
 	box.content_margin_right = padding.x
 	box.content_margin_top = padding.y
 	box.content_margin_bottom = padding.y + float(lip)
-	box.shadow_color = Color(UiTokens.INK_900, 0.22)
+	box.shadow_color = Color(UiTokens.INK_900, 0.20)
 	box.shadow_size = 1
-	box.shadow_offset = Vector2(2.0, 3.0)
+	box.shadow_offset = Vector2(1.0, 2.0)
 	box.anti_aliasing = true
 	return box
 
 
 ## The playful comic title sticker that sits atop a popup card.
 static func ribbon(fill: Color = UiTokens.TERRACOTTA_500) -> StyleBoxFlat:
-	return pill(fill, 5, 22, Vector2(28.0, 5.0), 3)
+	return pill(fill, 2, 22, Vector2(28.0, 5.0), 3)
 
 
 ## A round sticker badge (icon holders, pause button face).
@@ -187,7 +187,7 @@ static func bar_fill(fill: Color) -> StyleBoxFlat:
 	box.bg_color = fill
 	box.border_color = UiTokens.INK_900
 	box.set_border_width_all(2)
-	box.border_width_bottom = 4
+	box.border_width_bottom = 3
 	box.set_corner_radius_all(14)
 	box.anti_aliasing = true
 	return box

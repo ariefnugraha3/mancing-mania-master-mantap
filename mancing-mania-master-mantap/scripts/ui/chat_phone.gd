@@ -1,7 +1,7 @@
 class_name ChatPhone
 extends Control
 ## The phone in story scenes (GDD 168.3), drawn as the kind of chat app every
-## player already reads at a glance: a status bar, a teal header with the
+## player already reads at a glance: a status bar, a warm orange header with the
 ## contact's avatar and name, a doodled wallpaper, message bubbles with tails,
 ## times and read ticks, and a message bar at the bottom. Calls get a
 ## full-screen call view with a running timer.
@@ -29,25 +29,25 @@ const BUBBLE_SHARE := 0.8
 
 const BODY := Color("3a2a20")
 const BODY_RIM := Color("634a3a")
-const STATUS := Color("356c65")
-const HEADER := Color("3e7d75")
-const CALL_TOP := Color("3e7d75")
-const CALL_BOTTOM := Color("1f3d39")
-const WALLPAPER := Color("efe5d3")
-const DOODLE := Color(0.45, 0.33, 0.22, 0.11)
-const INCOMING := Color("fffbf3")
-const OUTGOING := Color("ddf1c4")
+const STATUS := Color("c94e26")
+const HEADER := Color("f06535")
+const CALL_TOP := Color("f06535")
+const CALL_BOTTOM := Color("6e2812")
+const WALLPAPER := Color("f7ece0")
+const DOODLE := Color(0.55, 0.31, 0.16, 0.10)
+const INCOMING := Color("fffbf5")
+const OUTGOING := Color("ffe2c7")
 const INFO_CHIP := Color("fbeab9")
-const DATE_CHIP := Color(1.0, 0.98, 0.93, 0.94)
-const META := Color(0.43, 0.32, 0.25, 0.78)
-const READ_TICKS := Color("3f9bc4")
+const DATE_CHIP := Color(1.0, 0.98, 0.94, 0.94)
+const META := Color(0.43, 0.30, 0.22, 0.78)
+const READ_TICKS := Color("e05b24")
 const HEADER_TEXT := UiTokens.CREAM_50
 const END_CALL := UiTokens.RED_500
 
 const CEPATCASH := &"cepatcash"
 ## Avatar look per contact; anyone else gets a periwinkle initial.
 const CONTACTS: Dictionary = {
-	CEPATCASH: {"color": UiTokens.TERRACOTTA_500, "icon": IconPainter.CASH, "business": true},
+	CEPATCASH: {"color": UiTokens.CREAM_50, "icon": IconPainter.CASH, "business": true},
 	&"rini": {"color": DioramaStyle.STRAWBERRY},
 	&"nisa": {"color": DioramaStyle.CUSTARD},
 }
@@ -545,7 +545,7 @@ static func draw_glyph(canvas: CanvasItem, kind: StringName, rect: Rect2, color:
 			canvas.draw_rect(Rect2(2, 7, 18, 10), color, false, 1.6)
 			canvas.draw_rect(Rect2(20.5, 10, 2, 4), color, true)
 			# Low battery, about as full as Darto's bank account.
-			canvas.draw_rect(Rect2(3.6, 8.6, 4.2, 6.8), UiTokens.TERRACOTTA_500.lerp(Color.WHITE, 0.15), true)
+			canvas.draw_rect(Rect2(3.6, 8.6, 4.2, 6.8), UiTokens.SUN_500, true)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

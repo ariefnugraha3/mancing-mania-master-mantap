@@ -27,7 +27,7 @@ const TRACK_HEIGHT_PHONE := 300.0
 const TRACK_HEIGHT_TABLET := 360.0
 
 @onready var _safe_root: Control = $SafeRoot
-@onready var _top_bar: HFlowContainer = $SafeRoot/TopBar
+@onready var _top_bar: Control = $SafeRoot/TopBar
 @onready var _cash_widget: PanelContainer = $SafeRoot/TopBar/CashWidget
 @onready var _bucket_widget: Button = $SafeRoot/TopBar/BucketWidget
 @onready var _prompt: VBoxContainer = $SafeRoot/ContextPrompt
@@ -36,9 +36,13 @@ const TRACK_HEIGHT_TABLET := 360.0
 @onready var _market_button: GameButton = $SafeRoot/MarketButton
 @onready var _pause_button: GameButton = $SafeRoot/PauseButton
 
+var _cash_badge: PanelContainer
+var _cash_badge_icon: UiIcon
 var _cash_label: Label
 var _debt_widget: PanelContainer
+var _debt_icon: UiIcon
 var _debt_label: Label
+var _bucket_refs: Dictionary = {}
 var _bucket_label: Label
 var _prompt_label: Label
 var _sub_label: Label
@@ -48,9 +52,12 @@ var _banner_left: float = 0.0
 var _hint_left: float = 0.0
 var _market_available: bool = false
 var _map_widget: GameButton
+var _map_refs: Dictionary = {}
 var _map_label: Label
 var _tide_widget: PanelContainer
+var _tide_refs: Dictionary = {}
 var _tide_label: Label
+var _tide_icon: UiIcon
 ## The small happenings (revision 6.12): who says what, the tap target that
 ## follows a drifting bottle, and the grey of a passing drizzle.
 var _event_card: PanelContainer
@@ -120,9 +127,7 @@ func set_location(location_id: StringName, map_available: bool) -> void:
 	_map_label.text = TextDb.t(StringName("location.%s.name" % location_id))
 	_map_widget.tooltip_text = TextDb.t(&"travel.title")
 	_map_widget.visible = map_available
-	# The chip grows with the spot's name (the label sits over the button).
-	_map_widget.custom_minimum_size.x = maxf(86.0, _map_label.get_combined_minimum_size().x + 64.0)
-	_layout.call_deferred()
+	_layout_top_bar_safe()
 
 
 ## The tide chip at the estuary; hidden elsewhere.
@@ -130,9 +135,9 @@ func set_tide(shown: bool, high: bool) -> void:
 	_tide_widget.visible = shown
 	_tide_label.text = TextDb.t(&"fishing.tide.high" if high else &"fishing.tide.low")
 	# The arrow says which way the water is, so the chip reads without colour.
-	var icon := _tide_widget.find_child("Badge", true, false).get_child(0) as UiIcon
-	icon.icon_id = IconPainter.ARROW_UP if high else IconPainter.ARROW_DOWN
-	_layout.call_deferred()
+	if _tide_icon != null:
+		_tide_icon.icon_id = IconPainter.ARROW_UP if high else IconPainter.ARROW_DOWN
+	_layout_top_bar_safe()
 
 
 func get_map_widget() -> GameButton:
@@ -145,6 +150,7 @@ func get_tide_text() -> String:
 
 func set_cash(cash: int) -> void:
 	_cash_label.text = Money.format_rp(cash)
+	_layout_top_bar_safe()
 
 
 ## Remaining debt chip; hidden once the debt is cleared, and styled as a
@@ -157,15 +163,18 @@ func set_debt(_paid: int, remaining: int) -> void:
 	if active:
 		var overdue := GameState.is_debt_overdue()
 		_debt_label.text = ("! " if overdue else "") + Money.format_rp(remaining)
-		_debt_widget.add_theme_stylebox_override(&"panel", HudChip.make_compact_style(overdue))
 		if overdue:
-			_debt_label.add_theme_color_override(&"font_color", UiTokens.RED_500.darkened(0.2))
+			_debt_label.add_theme_color_override(&"font_color", UiTokens.RED_500.darkened(0.22))
+			if _debt_icon != null:
+				_debt_icon.icon_id = IconPainter.WARNING
 		else:
-			_debt_label.remove_theme_color_override(&"font_color")
+			_debt_label.add_theme_color_override(&"font_color", UiTokens.INK_700)
+			if _debt_icon != null:
+				_debt_icon.icon_id = IconPainter.LEDGER
 		_debt_widget.tooltip_text = TextDb.t(&"fishing.hud.debt_overdue" if overdue else &"fishing.hud.debt")
 	elif _info_popover != null and _info_popover.get_target() == _debt_widget:
 		_info_popover.hide_info()
-	_layout.call_deferred()
+	_layout_top_bar_safe()
 	_refresh_prompt()
 
 
@@ -219,11 +228,9 @@ func set_bucket_count(count: int) -> void:
 	# Count over capacity (revision 6.12), in the warning colour once full.
 	var capacity := GameState.get_bucket_capacity()
 	_bucket_label.text = "%d/%d" % [count, capacity]
-	_bucket_label.modulate = Color(UiTokens.TERRACOTTA_500, 1.0) if count >= capacity else Color.WHITE
+	_bucket_label.add_theme_color_override(&"font_color", UiTokens.TERRACOTTA_500 if count >= capacity else UiTokens.INK_900)
 	_bucket_widget.tooltip_text = TextDb.tf(&"fishing.hud.bucket", {"count": count, "capacity": capacity})
-	# The chip grows with "count/capacity", like the map chip with its name:
-	# the badge and label sit over the button and do not size it.
-	_bucket_widget.custom_minimum_size.x = maxf(86.0, _bucket_label.get_combined_minimum_size().x + 64.0)
+	_layout_top_bar_safe()
 	_refresh_prompt()
 
 
@@ -430,22 +437,26 @@ func _apply_reel_shake(reel: ReelSimulation, held: bool, delta: float) -> void:
 		var prompt_tilt := ((0.1 if held else 0.04) + stress * 0.12 + pow(stress, 2.0) * 0.14) * shake_scale
 		_shake_control(_prompt, _prompt_home, 0.88, 4.9, prompt_amp, prompt_tilt)
 
-		# Top bar & individual chips (cash, bucket, debt, map, tide) vibrate gently.
-		var top_amp := ((0.35 if held else 0.14) + stress * 0.5 + pow(stress, 2.0) * 0.6) * shake_scale
-		var tp := _reel_shake_phase * 0.91
-		var tx := sin(tp + 1.5) * 0.65 + sin(tp * 1.37 + 0.4) * 0.35
-		var ty := cos(tp * 0.85 + 2.6) * 0.65 + sin(tp * 1.43 + 1.9) * 0.35
-		_top_bar.position = _top_bar_home + Vector2(tx, ty) * top_amp
-		var chip_tilt := ((0.12 if held else 0.05) + stress * 0.16 + pow(stress, 2.0) * 0.2) * shake_scale
-		var chip_index := 0
-		for child: Node in _top_bar.get_children():
-			if child is Control and (child as Control).visible:
-				var chip := child as Control
-				chip.pivot_offset = chip.size * 0.5
-				var phase := 1.1 + float(chip_index) * 1.43
-				var wobble := sin(_reel_shake_phase * (0.78 + 0.06 * float(chip_index % 3)) + phase)
-				chip.rotation = deg_to_rad(wobble * chip_tilt)
-				chip_index += 1
+	# Gently shake TopBar cluster (keeping Cash/Debt + CashBadge in sync).
+		if _top_bar != null:
+			var top_amp := ((0.35 if held else 0.14) + stress * 0.5 + pow(stress, 2.0) * 0.6) * shake_scale
+			var tp := _reel_shake_phase * 0.91
+			var tx := sin(tp + 1.5) * 0.65 + sin(tp * 1.37 + 0.4) * 0.35
+			var ty := cos(tp * 0.85 + 2.6) * 0.65 + sin(tp * 1.43 + 1.9) * 0.35
+			_top_bar.position = _top_bar_home + Vector2(tx, ty) * top_amp
+			var chip_tilt := ((0.12 if held else 0.05) + stress * 0.16 + pow(stress, 2.0) * 0.2) * shake_scale
+			var cluster_wobble := sin(_reel_shake_phase * 0.78 + 1.1)
+			var chip_index := 1
+			for child: Node in _top_bar.get_children():
+				if child is Control and (child as Control).visible:
+					var chip := child as Control
+					chip.pivot_offset = chip.size * 0.5
+					var wobble := cluster_wobble
+					if chip != _cash_widget and chip != _debt_widget and chip != _cash_badge:
+						var phase := 1.1 + float(chip_index) * 1.43
+						wobble = sin(_reel_shake_phase * (0.78 + 0.06 * float(chip_index % 3)) + phase)
+						chip_index += 1
+					chip.rotation = deg_to_rad(wobble * chip_tilt)
 
 
 func _shake_control(ctrl: Control, home: Vector2, rate: float, phase: float, pos_amp: float, tilt_deg: float) -> void:
@@ -602,49 +613,102 @@ func _on_action_up() -> void:
 # --- Construction -----------------------------------------------------------
 
 func _build_top_bar() -> void:
-	# A flow: on a narrow screen (or at a large UI scale) the bucket chip
-	# drops under the cash chip instead of running into Pause.
-	_top_bar.add_theme_constant_override(&"h_separation", UiTokens.SPACE_8)
-	_top_bar.add_theme_constant_override(&"v_separation", UiTokens.SPACE_8)
-	_cash_widget.add_theme_stylebox_override(&"panel", HudChip.make_style())
-	_cash_widget.mouse_filter = Control.MOUSE_FILTER_STOP
-	_cash_widget.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_cash_widget.gui_input.connect(_on_cash_chip_input)
-	_cash_label = HudChip.add_content(_cash_widget, UiIcon.ICON_CASH)
-	_cash_label.custom_minimum_size.x = 92.0
+	_top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_bucket_widget.custom_minimum_size = Vector2(86.0, UiTokens.TOUCH_TARGET_MIN)
-	_bucket_widget.focus_mode = Control.FOCUS_NONE
-	_bucket_label = HudChip.add_content(_bucket_widget, UiIcon.ICON_BUCKET)
-	_bucket_widget.pressed.connect(func() -> void: bucket_pressed.emit())
-
+	# Cluster A (bottom -> top z-order): Debt Pill -> Cash Pill -> Shared Cash Badge.
 	_debt_widget = PanelContainer.new()
 	_debt_widget.name = "DebtWidget"
+	_debt_widget.z_index = 0
 	_debt_widget.mouse_filter = Control.MOUSE_FILTER_STOP
 	_debt_widget.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_debt_widget.gui_input.connect(_on_debt_chip_input)
-	_debt_widget.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_debt_widget.add_theme_stylebox_override(&"panel", HudChip.make_compact_style(false))
-	_debt_label = HudChip.add_compact_content(_debt_widget, IconPainter.LEDGER)
+	var debt_row := HBoxContainer.new()
+	debt_row.name = "Row"
+	debt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	debt_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	debt_row.add_theme_constant_override(&"separation", 4)
+	_debt_widget.add_child(debt_row)
+	_debt_icon = UiIcon.new()
+	_debt_icon.name = "Icon"
+	_debt_icon.icon_id = IconPainter.LEDGER
+	_debt_icon.icon_size = HudChip.DEBT_MINI_ICON_SIZE
+	_debt_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	debt_row.add_child(_debt_icon)
+	_debt_label = Label.new()
+	_debt_label.name = "ValueLabel"
+	_debt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_debt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_debt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_debt_label.clip_text = true
+	_debt_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_debt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_debt_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_debt_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_debt_label.add_theme_font_override(&"font", UiSkin.bold_font())
+	_debt_label.add_theme_color_override(&"font_color", UiTokens.INK_700)
+	debt_row.add_child(_debt_label)
 	_top_bar.add_child(_debt_widget)
 
+	_cash_widget.z_index = 1
+	_cash_widget.add_theme_stylebox_override(&"panel", HudChip.make_pill_style())
+	_cash_widget.mouse_filter = Control.MOUSE_FILTER_STOP
+	_cash_widget.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_cash_widget.gui_input.connect(_on_cash_chip_input)
+	_cash_label = Label.new()
+	_cash_label.name = "ValueLabel"
+	_cash_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cash_label.clip_text = true
+	_cash_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_cash_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_cash_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cash_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_cash_label.add_theme_font_override(&"font", UiSkin.bold_font())
+	_cash_label.add_theme_color_override(&"font_color", UiTokens.INK_900)
+	_cash_widget.add_child(_cash_label)
+
+	_cash_badge = HudChip.make_hud_badge(UiIcon.ICON_CASH, HudChip.HUD_STACK_BADGE_SIZE)
+	_cash_badge.name = "CashBadge"
+	_cash_badge.z_index = 2
+	_cash_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	_cash_badge.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_cash_badge.gui_input.connect(_on_cash_badge_input)
+	_cash_badge_icon = _cash_badge.get_child(0) as UiIcon
+	_top_bar.add_child(_cash_badge)
+
+	# Widget B: Bucket pill with protruding left circle badge.
+	_bucket_widget.z_index = 1
+	_bucket_refs = HudChip.build_badged_button(_bucket_widget, UiIcon.ICON_BUCKET, HudChip.HUD_BADGE_SIZE)
+	_bucket_label = _bucket_refs["label"] as Label
+	_bucket_widget.pressed.connect(func() -> void: bucket_pressed.emit())
+
+	# Widget D: Fishing spot / map pill anchored below Cluster A.
 	_map_widget = GameButton.new()
 	_map_widget.name = "MapWidget"
-	_map_widget.custom_minimum_size = Vector2(86.0, UiTokens.TOUCH_TARGET_MIN)
-	_map_widget.focus_mode = Control.FOCUS_NONE
-	_map_widget.theme_type_variation = _bucket_widget.theme_type_variation
-	_map_label = HudChip.add_content(_map_widget, IconPainter.MAP)
+	_map_widget.z_index = 1
+	_map_refs = HudChip.build_badged_button(_map_widget, IconPainter.MAP, HudChip.HUD_BADGE_SIZE)
+	_map_label = _map_refs["label"] as Label
 	_map_widget.pressed.connect(func() -> void: map_pressed.emit())
 	_map_widget.visible = false
 	_top_bar.add_child(_map_widget)
 
+	# Tidal status pill (Muara Anggrek only).
 	_tide_widget = PanelContainer.new()
 	_tide_widget.name = "TideWidget"
+	_tide_widget.z_index = 1
 	_tide_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tide_widget.add_theme_stylebox_override(&"panel", HudChip.make_style())
-	_tide_label = HudChip.add_content(_tide_widget, IconPainter.ARROW_UP)
+	_tide_refs = HudChip.build_badged_panel(_tide_widget, IconPainter.ARROW_UP, HudChip.HUD_BADGE_SIZE)
+	_tide_label = _tide_refs["label"] as Label
+	_tide_icon = _tide_refs["icon"] as UiIcon
 	_tide_widget.visible = false
 	_top_bar.add_child(_tide_widget)
+
+	# Ensure Cash stays visually above Debt within TopBar regardless of .tscn node order.
+	_top_bar.move_child(_debt_widget, 0)
+	_top_bar.move_child(_cash_widget, 1)
+	_top_bar.move_child(_cash_badge, 2)
 
 
 func _build_prompt() -> void:
@@ -714,15 +778,12 @@ func _layout() -> void:
 	var area := _safe_root.size
 	var tablet := PlatformService.is_tablet()
 
-	# Top: Pause on the right, the chips flowing in the space left of it.
+	# Top: C (Pause) anchored top-right, with A (Cash+Debt), B (Bucket), and D (Map)
+	# placed in consistent slots that adapt font scale instead of wrapping down.
 	UiTokens.anchor_at(_pause_button, Control.PRESET_TOP_RIGHT)
 	_pause_home = _pause_button.position
 	_pause_button.pivot_offset = _pause_button.size * 0.5
-	var chips_width := maxf(area.x - _pause_button.size.x - UiTokens.SPACE_8, 120.0)
-	_top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_top_bar.position = Vector2.ZERO
-	_top_bar.size = Vector2(chips_width, 0.0)
-	_top_bar.size = Vector2(chips_width, _top_bar.get_combined_minimum_size().y)
+	_layout_top_bar(area)
 	_top_bar_home = _top_bar.position
 
 	# Bottom: the thumb row. The Market button sits on the side away from the
@@ -747,7 +808,7 @@ func _layout() -> void:
 	_reel_hud.set_track_height(target_track)
 	var reel_width := _reel_hud.custom_minimum_size.x
 	var reel_left := area.x - reel_width - 20.0
-	var right_obstacle := maxf(_pause_button.position.y + _pause_button.size.y, _top_bar_bottom_at_x(reel_left, chips_width))
+	var right_obstacle := maxf(_pause_button.position.y + _pause_button.size.y, _top_bar_bottom_at_x(reel_left))
 	var free_top := right_obstacle + UiTokens.SPACE_16
 	var free_bottom := row.position.y - UiTokens.SPACE_16
 	var max_track := maxf(free_bottom - free_top - 92.0, 140.0)
@@ -762,6 +823,133 @@ func _layout() -> void:
 	_layout_prompt()
 	if _info_popover != null:
 		_info_popover.reposition()
+
+
+func _layout_top_bar_safe() -> void:
+	if is_inside_tree() and _safe_root != null and _safe_root.size.x > 0.0:
+		_layout()
+	else:
+		_layout.call_deferred()
+
+
+## Lays out TopBar widgets in consistent fixed rows matching the HUD blueprint:
+## Row 1: [Circle A + Cash & Debt]   [Circle B + Bucket]   [Pause C]
+## Row 2: [Circle D + Spot Map]      ([Tide] beside D on tablet or below D on phone)
+func _layout_top_bar(area: Vector2) -> void:
+	if _top_bar == null or area.x <= 0.0:
+		return
+	var narrow := area.x <= 320.0
+	var tablet := PlatformService.is_tablet()
+	var pause_size := _pause_button.size if _pause_button.size.x > 0.0 else _pause_button.custom_minimum_size
+	var gap_bc := 6.0 if narrow else (14.0 if tablet else 10.0)
+	var gap_ab := 6.0 if narrow else (16.0 if tablet else 10.0)
+	var row1_avail := maxf(area.x - pause_size.x - gap_bc, 160.0)
+
+	var cash_base_font := 17 if narrow else (19 if tablet else 18)
+	var debt_base_font := 13 if narrow else 14
+	var map_base_font := 15 if narrow else (17 if tablet else 16)
+	var badge_single := 38.0 if narrow else (46.0 if tablet else 44.0)
+	var pill_h := clampf(float(DisplaySettings.text_size(cash_base_font)) + 16.0, 36.0, 44.0)
+	var debt_h := clampf(float(DisplaySettings.text_size(debt_base_font)) + 9.0, 23.0, pill_h - 8.0)
+
+	var debt_visible := _debt_widget != null and _debt_widget.visible
+	var stack_h := (pill_h + debt_h - 3.0) if debt_visible else pill_h
+	var badge_a := clampf(stack_h + 1.0, 46.0 if narrow else 54.0, 50.0 if narrow else 58.0) if debt_visible else badge_single
+	var button_outer_h := maxf(float(UiTokens.TOUCH_TARGET_MIN), badge_single)
+	var button_y := clampf(roundf((pause_size.y - button_outer_h) * 0.5) - 1.0, 2.0, 8.0)
+	var pill_local_y := roundf((button_outer_h - pill_h) * 0.5)
+	var badge_local_y := roundf((button_outer_h - badge_single) * 0.5)
+	var cash_y := button_y + pill_local_y
+
+	# B: Bucket widget keeps a fixed width & X across all bucket upgrades and fills.
+	var bold_font := UiSkin.bold_font()
+	var sample_bucket := "20/20"
+	var b_natural := HudChip.measure_badged_width(sample_bucket, badge_single, bold_font, DisplaySettings.text_size(cash_base_font))
+	var b_w := clampf(b_natural, 74.0 if narrow else 90.0, row1_avail * (0.36 if narrow else 0.38))
+	var a_slot_cap := 248.0 if tablet else row1_avail
+	var b_x := row1_avail - b_w if row1_avail <= 360.0 else minf(row1_avail - b_w, a_slot_cap + gap_ab + 28.0)
+
+	# A: Cash + Debt stacked behind Circle A, capped cleanly left of B.
+	var a_max_w := maxf(b_x - gap_ab, 108.0)
+	var a_min_w := minf(a_max_w, 124.0 if narrow else 156.0)
+	var cash_x := roundf(badge_a * 0.42)
+	var debt_x := cash_x + 2.0
+	var cash_left_pad := maxf((badge_a - cash_x) + 6.0, 14.0)
+	var debt_left_pad := maxf((badge_a - debt_x) + 5.0, 14.0)
+	var border_pad := float(UiTokens.hud_border(UiTokens.BORDER_WIDTH) * 2)
+
+	var cash_text_w := bold_font.get_string_size(_cash_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, DisplaySettings.text_size(cash_base_font)).x
+	var cash_needed := cash_x + cash_left_pad + cash_text_w + 14.0 + border_pad + 4.0
+	var debt_needed := 0.0
+	if debt_visible:
+		var debt_text_w := bold_font.get_string_size(_debt_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, DisplaySettings.text_size(debt_base_font)).x
+		debt_needed = debt_x + debt_left_pad + HudChip.DEBT_MINI_ICON_SIZE + 4.0 + debt_text_w + 12.0 + border_pad + 4.0
+
+	var a_w := clampf(maxf(cash_needed, debt_needed + (8.0 if debt_visible else 0.0)), a_min_w, a_max_w)
+	var cash_pill_w := maxf(a_w - cash_x, cash_left_pad + 28.0)
+	_cash_widget.add_theme_stylebox_override(&"panel", HudChip.make_pill_style(UiSkin.STATE_NORMAL, pill_h, cash_left_pad, 12.0))
+	HudChip.fit_label_single_line(_cash_label, cash_pill_w - cash_left_pad - 12.0, cash_base_font, 9 if narrow else 10)
+	_place(_cash_widget, Rect2(cash_x, cash_y, cash_pill_w, pill_h))
+
+	var debt_y := cash_y + pill_h - 3.0
+	if debt_visible:
+		var overdue := GameState.is_debt_overdue()
+		var debt_style := HudChip.make_compact_style(overdue)
+		debt_style.content_margin_left = debt_left_pad
+		debt_style.content_margin_top = 4.0
+		_debt_widget.add_theme_stylebox_override(&"panel", debt_style)
+		var debt_pill_w := clampf(debt_needed - debt_x, minf(cash_pill_w - 8.0, 90.0), maxf(cash_pill_w - 6.0, 60.0))
+		var debt_text_room := maxf(debt_pill_w - debt_left_pad - HudChip.DEBT_MINI_ICON_SIZE - 16.0, 16.0)
+		var debt_fitted := HudChip.fit_label_single_line(_debt_label, debt_text_room, debt_base_font, 9)
+		var fitted_debt_w := bold_font.get_string_size(_debt_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, debt_fitted).x
+		_debt_label.custom_minimum_size.x = minf(ceilf(fitted_debt_w) + 2.0, debt_text_room)
+		_place(_debt_widget, Rect2(debt_x, debt_y, debt_pill_w, debt_h))
+
+	var stack_bottom := (debt_y + debt_h) if debt_visible else (cash_y + pill_h)
+	var badge_y := roundf(cash_y + ((stack_bottom - cash_y) - badge_a) * 0.5)
+	var badge_fill: Color = (HudChip.BADGE_COLORS[UiIcon.ICON_CASH] as Color).lerp(UiTokens.CREAM_50, 0.42)
+	_cash_badge.add_theme_stylebox_override(&"panel", HudChip.make_badge_style(badge_fill, badge_a))
+	_cash_badge_icon.icon_size = badge_a * 0.66
+	_cash_badge_icon.custom_minimum_size = Vector2(_cash_badge_icon.icon_size, _cash_badge_icon.icon_size)
+	_place(_cash_badge, Rect2(0.0, badge_y, badge_a, badge_a))
+
+	# Layout B (Bucket) at fixed b_x aligned on Row 1.
+	_place(_bucket_widget, Rect2(b_x, button_y, b_w, button_outer_h))
+	HudChip.layout_badged(_bucket_refs, b_w, button_outer_h, badge_single, pill_h, cash_base_font, 10, pill_local_y, badge_local_y)
+
+	# Row 2: D (MapWidget) sits cleanly below Row 1 on the left, keeping consistent X=0 & Y
+	# whether Debt is visible or cleared, and clear of the ReelHud right column.
+	var max_debt_stack_bottom := cash_y + pill_h + debt_h - 3.0
+	var row1_floor := maxf(pause_size.y, maxf(max_debt_stack_bottom, button_y + button_outer_h))
+	var row2_y := roundf(row1_floor + (6.0 if narrow else 8.0))
+	var reel_clear_limit := maxf(area.x - 148.0, 120.0)
+	var max_d_w := minf(reel_clear_limit, area.x * (0.62 if tablet else 0.58))
+	var top_bar_bottom := maxf(stack_bottom, maxf(badge_y + badge_a, button_y + button_outer_h))
+
+	var d_w := 0.0
+	if _map_widget.visible:
+		var d_natural := HudChip.measure_badged_width(_map_label.text, badge_single, bold_font, DisplaySettings.text_size(map_base_font))
+		d_w = clampf(d_natural, minf(max_d_w, 120.0), max_d_w)
+		_place(_map_widget, Rect2(0.0, row2_y, d_w, button_outer_h))
+		HudChip.layout_badged(_map_refs, d_w, button_outer_h, badge_single, pill_h, map_base_font, 10, pill_local_y, badge_local_y)
+		top_bar_bottom = maxf(top_bar_bottom, row2_y + button_outer_h)
+
+	if _tide_widget.visible:
+		var tide_font := 14 if narrow else 15
+		var tide_natural := HudChip.measure_badged_width(_tide_label.text, badge_single, bold_font, DisplaySettings.text_size(tide_font))
+		var row2_start := (d_w + gap_ab) if _map_widget.visible else 0.0
+		var fits_beside_d := (row2_start + tide_natural) <= reel_clear_limit
+		var tide_x := row2_start if fits_beside_d else 0.0
+		var tide_y := row2_y if fits_beside_d else ((row2_y + button_outer_h + 6.0) if _map_widget.visible else row2_y)
+		var tide_max_w := (reel_clear_limit - tide_x) if fits_beside_d else max_d_w
+		var tide_w := clampf(tide_natural, minf(tide_max_w, 96.0), maxf(tide_max_w, 96.0))
+		_place(_tide_widget, Rect2(tide_x, tide_y, tide_w, badge_single))
+		HudChip.layout_badged(_tide_refs, tide_w, badge_single, badge_single, pill_h, tide_font, 10)
+		top_bar_bottom = maxf(top_bar_bottom, tide_y + badge_single)
+
+	_top_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_top_bar.position = Vector2.ZERO
+	_top_bar.size = Vector2(area.x, top_bar_bottom)
 
 
 func _layout_prompt() -> void:
@@ -783,29 +971,15 @@ func _layout_prompt() -> void:
 	_prompt.pivot_offset = _prompt.size * 0.5
 
 
-## Lowest bottom Y among visible top-bar chips whose right edge reaches `min_x`.
-## Computes flow synchronously from children's minimum sizes so layout is exact
-## even before HFlowContainer finishes its deferred child sort.
-func _top_bar_bottom_at_x(min_x: float, max_width: float) -> float:
-	var h_sep := float(UiTokens.SPACE_8)
-	var v_sep := float(UiTokens.SPACE_8)
-	var x := 0.0
-	var y := 0.0
-	var row_height := 0.0
+## Lowest bottom Y among visible top-bar widgets whose right edge reaches `min_x`.
+func _top_bar_bottom_at_x(min_x: float) -> float:
 	var bottom := 0.0
 	for child: Node in _top_bar.get_children():
 		var ctrl := child as Control
 		if ctrl == null or not ctrl.visible:
 			continue
-		var sz := ctrl.get_combined_minimum_size()
-		if x > 0.0 and x + sz.x > max_width:
-			x = 0.0
-			y += row_height + v_sep
-			row_height = 0.0
-		row_height = maxf(row_height, sz.y)
-		if x + sz.x > min_x:
-			bottom = maxf(bottom, y + sz.y)
-		x += sz.x + h_sep
+		if ctrl.position.x + ctrl.size.x > min_x:
+			bottom = maxf(bottom, ctrl.position.y + ctrl.size.y)
 	return bottom
 
 
@@ -813,6 +987,15 @@ func _on_cash_chip_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_cash_widget.accept_event()
 		toggle_cash_info()
+
+
+func _on_cash_badge_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_cash_badge.accept_event()
+		if _debt_widget != null and _debt_widget.visible and event.global_position.y >= _cash_widget.get_global_rect().end.y:
+			toggle_debt_info()
+		else:
+			toggle_cash_info()
 
 
 func _on_debt_chip_input(event: InputEvent) -> void:

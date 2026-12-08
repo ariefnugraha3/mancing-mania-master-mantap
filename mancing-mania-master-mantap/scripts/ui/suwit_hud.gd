@@ -38,6 +38,9 @@ var _banner_left: float = 0.0
 var _keys: Label
 var _pause_button: GameButton
 var _buttons: Dictionary[StringName, GameButton] = {}
+var _move_icons: Dictionary[StringName, MoveIcon] = {}
+var _move_labels: Dictionary[StringName, Label] = {}
+var _move_columns: Dictionary[StringName, VBoxContainer] = {}
 var _speed_lines: Control
 var _impact_flash: ColorRect
 var _flash_tween: Tween
@@ -164,7 +167,12 @@ func refresh(snapshot: Dictionary) -> void:
 		_fit_tell_text()
 	var picked: StringName = snapshot["player_move"]
 	for move: StringName in _buttons:
-		_buttons[move].disabled = not counting or (picked != &"" and picked != move)
+		var enabled := counting and (picked == &"" or picked == move)
+		_buttons[move].disabled = not enabled
+		if _move_icons.has(move):
+			_move_icons[move].highlighted = (picked == move)
+		if _move_columns.has(move):
+			_move_columns[move].modulate = Color.WHITE if enabled else Color(1.0, 1.0, 1.0, 0.42)
 	var charges := int(snapshot["charm_charges"])
 	if charges != _last_charm_charges:
 		_last_charm_charges = charges
@@ -312,23 +320,30 @@ func _draw_speed_lines() -> void:
 func _build_move_button(button: GameButton, move: StringName) -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = BUTTON_SIZE
+	var empty := StyleBoxEmpty.new()
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		button.add_theme_stylebox_override(state, empty)
 	button.pressed.connect(func() -> void: move_pressed.emit(move))
 	var column := VBoxContainer.new()
 	column.set_anchors_preset(Control.PRESET_FULL_RECT)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override(&"separation", UiTokens.SPACE_4)
 	button.add_child(column)
 	var icon := MoveIcon.new()
 	icon.move = move
-	icon.custom_minimum_size = Vector2(80.0, 80.0)
+	icon.custom_minimum_size = Vector2(84.0, 84.0)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(icon)
 	var label := Label.new()
 	label.text = TextDb.t(StringName("suwit.move.%s" % move))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override(&"font_size", UiTokens.FONT_BUTTON)
+	UiTokens.outline_text(label, UiTokens.FONT_BUTTON, UiTokens.CREAM_50, 7)
 	column.add_child(label)
+	_move_icons[move] = icon
+	_move_labels[move] = label
+	_move_columns[move] = column
 
 
 func _build_tell() -> void:
@@ -443,6 +458,8 @@ func _layout() -> void:
 	_row.add_theme_constant_override(&"separation", int(gap))
 	for move: StringName in _buttons:
 		_buttons[move].custom_minimum_size = button
+		if _move_labels.has(move):
+			UiSkin.fit_single_line(_move_labels[move], button.x, UiTokens.FONT_BUTTON, 12)
 	var charm_height := float(UiTokens.TOUCH_TARGET_PREFERRED)
 	var charm_width := minf(row_width, 320.0)
 	_place(_charm, Rect2((area.x - charm_width) * 0.5, area.y - charm_height, charm_width, charm_height))

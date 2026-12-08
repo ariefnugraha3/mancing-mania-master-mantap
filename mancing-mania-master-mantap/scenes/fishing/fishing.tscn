@@ -76,7 +76,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("10_safe")
 
-[node name="TopBar" type="HFlowContainer" parent="FishingCanvas/SafeRoot"]
+[node name="TopBar" type="Control" parent="FishingCanvas/SafeRoot"]
 mouse_filter = 2
 
 [node name="CashWidget" type="PanelContainer" parent="FishingCanvas/SafeRoot/TopBar"]

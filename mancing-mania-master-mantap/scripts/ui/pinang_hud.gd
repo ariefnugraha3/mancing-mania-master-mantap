@@ -2,8 +2,8 @@ class_name PinangHud
 extends SpotDuelHud
 ## Greased Pole HUD (revision 6.7): two climb gauges (Darto left, the fish
 ## right), the grease bar with its warning, the clock, and LEFT and RIGHT
-## buttons across the bottom. The side to tap next is the orange button; the
-## other stays pressable, because tapping it is the mistake to learn from.
+## borderless arrow controls across the bottom. The next valid arrow turns
+## green; the forbidden side turns red.
 
 const LOW_TIME_SEC := 8.0
 const GREASE_WARNING := 0.5
@@ -18,7 +18,12 @@ var _timer_label: Label
 var _timer_urgent: bool = false
 var _left: GameButton
 var _right: GameButton
+var _left_icon: UiIcon
+var _right_icon: UiIcon
 var _expected: StringName = &"-"
+var _left_red: bool = false
+var _right_red: bool = false
+var _arrows_enabled: bool = false
 var _last_timer_sec: int = -1
 
 
@@ -50,8 +55,25 @@ func _build() -> void:
 	var chip := _make_timer_chip()
 	_timer_chip = chip[0]
 	_timer_label = chip[1]
-	_left = _action_button("LeftButton", TextDb.t(&"pinang.button.left"), IconPainter.ARROW_LEFT, &"box_dodge_left", false)
-	_right = _action_button("RightButton", TextDb.t(&"pinang.button.right"), IconPainter.ARROW_RIGHT, &"box_dodge_right", false)
+	var left_pair := _arrow_button("LeftButton", IconPainter.ARROW_LEFT_GREEN, &"box_dodge_left")
+	_left = left_pair[0]
+	_left_icon = left_pair[1]
+	var right_pair := _arrow_button("RightButton", IconPainter.ARROW_RIGHT_GREEN, &"box_dodge_right")
+	_right = right_pair[0]
+	_right_icon = right_pair[1]
+
+
+func _arrow_button(node_name: String, icon_id: StringName, action: StringName) -> Array:
+	var button := _action_button(node_name, "", &"", action, false)
+	var empty := StyleBoxEmpty.new()
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		button.add_theme_stylebox_override(state, empty)
+	var icon := UiIcon.new()
+	icon.icon_id = icon_id
+	icon.tint = Color(1.0, 1.0, 1.0, 0.45)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(icon)
+	return [button, icon]
 
 
 func setup(fish: FishData) -> void:
@@ -77,13 +99,22 @@ func refresh(snapshot: Dictionary) -> void:
 		_timer_urgent = urgent
 		_timer_chip.add_theme_stylebox_override(&"panel", HudChip.timer_style(urgent))
 	var stunned: bool = snapshot["stunned"]
-	_left.disabled = not running or stunned
-	_right.disabled = not running or stunned
+	var enabled := running and not stunned
+	_left.disabled = not enabled
+	_right.disabled = not enabled
 	var expected: StringName = snapshot["expected_side"]
-	if expected != _expected:
+	var left_red := (expected == PinangController.RIGHT) or (running and stunned)
+	var right_red := (expected == PinangController.LEFT) or (running and stunned)
+	if expected != _expected or left_red != _left_red or right_red != _right_red or enabled != _arrows_enabled:
 		_expected = expected
-		_left.theme_type_variation = UiTokens.TYPE_CTA_BUTTON if expected == PinangController.LEFT else &""
-		_right.theme_type_variation = UiTokens.TYPE_CTA_BUTTON if expected == PinangController.RIGHT else &""
+		_left_red = left_red
+		_right_red = right_red
+		_arrows_enabled = enabled
+		_left_icon.icon_id = IconPainter.ARROW_LEFT_RED if left_red else IconPainter.ARROW_LEFT_GREEN
+		_right_icon.icon_id = IconPainter.ARROW_RIGHT_RED if right_red else IconPainter.ARROW_RIGHT_GREEN
+		var tint := Color.WHITE if enabled else Color(1.0, 1.0, 1.0, 0.45)
+		_left_icon.tint = tint
+		_right_icon.tint = tint
 
 
 func get_side_button(side: StringName) -> GameButton:
@@ -114,6 +145,10 @@ func _arrange(area: Vector2, top: float) -> void:
 	var half := (area.x - gap) * 0.5
 	_place(_left, Rect2(0.0, area.y - height, half, height))
 	_place(_right, Rect2(half + gap, area.y - height, half, height))
+	var icon_side := clampf(minf(half, height) * 0.72, 76.0, 128.0)
+	var icon_rect := Rect2((half - icon_side) * 0.5, (height - icon_side) * 0.5, icon_side, icon_side)
+	_place(_left_icon, icon_rect)
+	_place(_right_icon, icon_rect)
 	# The gauges stand at the screen edges, beside the poles.
 	var gauge_top := top
 	var gauge_height := maxf(area.y - height - 60.0 - gauge_top - 50.0, 160.0)

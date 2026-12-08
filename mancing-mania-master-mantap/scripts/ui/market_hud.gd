@@ -62,6 +62,7 @@ var _panels: Dictionary[StringName, MarketPanel] = {}
 var _dirty_tabs: Dictionary[StringName, bool] = {}
 var _current_tab: StringName = TAB_SELL
 var _cash_chip: PanelContainer
+var _cash_refs: Dictionary = {}
 var _cash_label: Label
 var _title: Label
 var _hint_label: Label
@@ -69,6 +70,7 @@ var _hint_left: float = 0.0
 var _shown_cash: float = 0.0
 var _cash_tween: Tween
 var _info_popover: HudInfoPopover
+var _tab_seam: ColorRect
 
 
 func _ready() -> void:
@@ -88,6 +90,13 @@ func _ready() -> void:
 	_build_header()
 	_build_tabs()
 	_build_hint()
+	_tab_seam = ColorRect.new()
+	_tab_seam.name = "ActiveTabSeam"
+	_tab_seam.color = UiTokens.CREAM_50
+	_tab_seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab_seam.z_index = 1
+	_safe_root.add_child(_tab_seam)
+	_tab_bar.sort_children.connect(_position_tab_seam)
 	_info_popover = HudInfoPopover.new()
 	_safe_root.add_child(_info_popover)
 	_tab_content.add_theme_stylebox_override(&"panel", _ledger_style())
@@ -133,6 +142,7 @@ func select_tab(tab_id: StringName, announce: bool = true) -> void:
 		_panels[tab_id].refresh()
 		_dirty_tabs[tab_id] = false
 	_panels[tab_id].scroll_to_top()
+	_position_tab_seam()
 	if is_node_ready():
 		_layout.call_deferred()
 	if announce:
@@ -203,6 +213,8 @@ func _on_cash_changed(cash: int) -> void:
 func _show_cash(value: float) -> void:
 	_shown_cash = value
 	_cash_label.text = Money.format_rp(roundi(value))
+	if is_inside_tree() and _safe_root != null and _safe_root.size.x > 0.0:
+		_layout_cash_chip(_safe_root.size)
 
 
 # --- Construction -----------------------------------------------------------
@@ -213,14 +225,13 @@ func _build_header() -> void:
 
 	_cash_chip = PanelContainer.new()
 	_cash_chip.name = "CashWidget"
-	_cash_chip.add_theme_stylebox_override(&"panel", HudChip.make_style())
 	_cash_chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cash_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_cash_chip.gui_input.connect(_on_cash_chip_input)
 	_cash_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_header.add_child(_cash_chip)
-	_cash_label = HudChip.add_content(_cash_chip, UiIcon.ICON_CASH)
-	_cash_label.custom_minimum_size.x = 92.0
+	_cash_refs = HudChip.build_badged_panel(_cash_chip, UiIcon.ICON_CASH, HudChip.HUD_BADGE_SIZE)
+	_cash_label = _cash_refs["label"] as Label
 
 	# The header holds the cash chip and Pause; the shop's painted name hangs
 	# on its own line under them, over the warung.
@@ -316,6 +327,8 @@ func _tab_box(tab_id: StringName, active: bool, hover: bool, urgent: bool = fals
 		else:
 			box.bg_color = pastel.lightened(0.06) if hover else pastel
 			box.border_color = UiTokens.INK_900
+	box.corner_radius_bottom_left = 0
+	box.corner_radius_bottom_right = 0
 	box.content_margin_left = 2.0
 	box.content_margin_right = 2.0
 	box.content_margin_top = 6.0 if active else 8.0
@@ -343,7 +356,8 @@ func _on_viewport_class_changed(_viewport_class: StringName) -> void:
 func _layout() -> void:
 	var area := _safe_root.size
 	var row := float(UiTokens.TOUCH_TARGET_PREFERRED)
-	_place(_header, Rect2(0.0, 0.0, area.x, row))
+	_layout_cash_chip(area)
+	_place(_header, Rect2(0.0, 0.0, area.x, maxf(row, _cash_chip.custom_minimum_size.y)))
 
 	# Bottom: LEAVE MARKET across the thumb zone; above it, the ledger sheet.
 	var width := minf(area.x, LEDGER_MAX_WIDTH)
@@ -353,14 +367,14 @@ func _layout() -> void:
 	var leave_height := maxf(LEAVE_HEIGHT, _leave_button.get_combined_minimum_size().y)
 	_place(_leave_button, Rect2(left, area.y - leave_height, width, leave_height))
 	# The tabs are at least TAB_HEIGHT tall, more with large text.
-	var tab_height := maxf(TAB_HEIGHT, _tab_bar.get_combined_minimum_size().y)
+	var tab_height := ceilf(maxf(TAB_HEIGHT, _tab_bar.get_combined_minimum_size().y))
 	var sheet_bottom := area.y - leave_height - UiTokens.SPACE_12
 	# The sheet starts a third of the way down on every tab, so it never jumps
 	# as the player moves between tabs (revision 6.12). A page with more than
 	# fits scrolls inside it; it used to raise the sheet instead, and a page
 	# not yet shown measured itself wrongly (no width to wrap in yet).
 	var chrome := _tab_content.get_theme_stylebox(&"panel").get_minimum_size().y
-	var top := maxf(roundf(area.y * LEDGER_TOP_RATIO), row + UiTokens.SPACE_8)
+	var top := roundf(maxf(roundf(area.y * LEDGER_TOP_RATIO), row + UiTokens.SPACE_8))
 	var ledger := Rect2(left, top, width, sheet_bottom - top)
 	# The shop's name hangs under the header, and one line of guidance rests
 	# just above the tabs. When the sheet rises high, the name gives way.
@@ -384,8 +398,38 @@ func _layout() -> void:
 	_place(_tab_content, Rect2(
 		ledger.position + Vector2(0.0, tab_height - overlap),
 		ledger.size - Vector2(0.0, tab_height - overlap)))
+	_position_tab_seam.call_deferred()
 	if _info_popover != null:
 		_info_popover.reposition()
+
+
+func _position_tab_seam() -> void:
+	if _tab_seam == null or not _tab_buttons.has(_current_tab):
+		return
+	var active_tab := _tab_buttons[_current_tab]
+	if active_tab.size.x <= float(LEDGER_RIM) * 2.0 or _tab_bar.size.y <= 0.0:
+		_tab_seam.visible = false
+		return
+	_tab_seam.visible = true
+	var seam_x := _tab_bar.position.x + active_tab.position.x + float(LEDGER_RIM)
+	var seam_w := active_tab.size.x - float(LEDGER_RIM) * 2.0
+	var seam_y := _tab_bar.position.y + _tab_bar.size.y
+	_place(_tab_seam, Rect2(seam_x, seam_y - float(LEDGER_RIM) - 1.0, seam_w, float(LEDGER_RIM) + 3.0))
+
+
+func _layout_cash_chip(area: Vector2) -> void:
+	if _cash_chip == null or _cash_refs.is_empty():
+		return
+	var narrow := area.x <= 320.0
+	var badge_size := 40.0 if narrow else HudChip.HUD_BADGE_SIZE
+	var base_font := 17 if narrow else 18
+	var pill_h := clampf(float(DisplaySettings.text_size(base_font)) + 16.0, HudChip.HUD_PILL_HEIGHT, 44.0)
+	var outer_h := maxf(badge_size, pill_h)
+	var pause_w := float(UiTokens.TOUCH_TARGET_PREFERRED + 4)
+	var max_w := maxf(area.x - pause_w - float(UiTokens.SPACE_16), 140.0)
+	var needed_w := HudChip.measure_badged_width(_cash_label.text, badge_size, UiSkin.bold_font(), DisplaySettings.text_size(base_font))
+	var w := clampf(needed_w, minf(max_w, 150.0), max_w)
+	HudChip.layout_badged(_cash_refs, w, outer_h, badge_size, pill_h, base_font, 10)
 
 
 func _on_cash_chip_input(event: InputEvent) -> void:
