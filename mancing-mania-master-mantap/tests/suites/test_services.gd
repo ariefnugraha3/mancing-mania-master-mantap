@@ -290,8 +290,8 @@ func test_debug_tools_are_inert_in_release() -> bool:
 	tree.root.add_child(pause)
 	pause.open()
 	await wait_frames(2)
-	var debug_btn := pause.find_child("DebugModeButton", true, false) as BaseButton
-	check(debug_btn != null and not debug_btn.visible, "PauseOverlay hides Debug Mode in release")
+	var debug_btn := pause.find_child("DebugModeButton", true, false)
+	check(debug_btn == null, "PauseOverlay never includes a Debug Mode button in release")
 	pause.resume()
 	pause.queue_free()
 	await wait_frames(1)
@@ -303,12 +303,15 @@ func test_pause_debug_menu_controls_cash_spots_events_and_duels() -> bool:
 	tree.root.add_child(pause)
 	pause.open()
 	await wait_frames(2)
-	var debug_btn := pause.find_child("DebugModeButton", true, false) as BaseButton
-	check(debug_btn != null and debug_btn.visible, "PauseOverlay shows Debug Mode in debug build")
-	debug_btn.pressed.emit()
+	check(pause.find_child("DebugModeButton", true, false) == null, "PauseOverlay removes Debug Mode button")
+	pause.resume()
+	pause.queue_free()
+
+	var debug_menu := DebugMenuOverlay.new()
+	tree.root.add_child(debug_menu)
+	debug_menu.open()
 	await wait_frames(2)
-	var debug_menu := pause.find_child("PauseDebugMenu", true, false) as DebugMenuOverlay
-	check(debug_menu != null and debug_menu.is_open(), "pressing Debug Mode opens DebugMenuOverlay")
+	check(debug_menu.is_open(), "DebugMenuOverlay opens cleanly")
 
 	var start_cash := GameState.get_cash()
 	var add_million := debug_menu.find_child("DebugAddMillionButton", true, false) as BaseButton
@@ -334,9 +337,8 @@ func test_pause_debug_menu_controls_cash_spots_events_and_duels() -> bool:
 	for loc_id: StringName in ContentIds.LOCATION_IDS:
 		check(debug_menu.find_child("DebugSpot_%s" % loc_id, true, false) != null, "spot button exists for %s" % loc_id)
 
-	pause.resume()
-	check(not debug_menu.is_open(), "resuming pause closes DebugMenuOverlay")
-	pause.queue_free()
+	debug_menu.hide_overlay()
+	debug_menu.queue_free()
 	await wait_frames(1)
 	return true
 

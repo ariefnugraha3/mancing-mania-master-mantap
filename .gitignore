@@ -1,0 +1,3 @@
+# Release transfer package (contains AAB, release keystore & store media)
+publish/
+publish*.zip

@@ -10,11 +10,9 @@ signal quit_requested()
 var _resume_button: GameButton
 var _music_button: GameButton
 var _sound_button: GameButton
-var _debug_button: GameButton
 var _notice: Label
 var _controls: Label
 var _settings: SettingsOverlay
-var _debug_menu: DebugMenuOverlay
 var _dialog: ModalDialog
 var _busy: bool = false
 var _reloading_language: bool = false
@@ -56,13 +54,6 @@ func build_content() -> void:
 	settings_button.pressed.connect(_on_settings_pressed)
 	content.add_child(settings_button)
 
-	_debug_button = make_button(TextDb.t(&"pause.debug"))
-	_debug_button.name = "DebugModeButton"
-	_debug_button.icon_id = IconPainter.SPARKLE
-	_debug_button.pressed.connect(_on_debug_pressed)
-	_debug_button.visible = DebugService.is_debug_tools_allowed()
-	content.add_child(_debug_button)
-
 	var quit_button := make_button(TextDb.t(&"pause.quit"), UiTokens.TYPE_DANGER_BUTTON)
 	quit_button.name = "QuitButton"
 	quit_button.icon_id = IconPainter.DOOR
@@ -77,16 +68,6 @@ func _ensure_settings() -> SettingsOverlay:
 		_settings.language_changed.connect(_on_language_changed)
 		add_child(_settings)
 	return _settings
-
-
-func _ensure_debug_menu() -> DebugMenuOverlay:
-	if _debug_menu == null:
-		_debug_menu = DebugMenuOverlay.new()
-		_debug_menu.name = "PauseDebugMenu"
-		_debug_menu.route_action_requested.connect(_on_debug_route_action)
-		_debug_menu.resume_action_requested.connect(_on_debug_resume_action)
-		add_child(_debug_menu)
-	return _debug_menu
 
 
 func _ensure_dialog() -> ModalDialog:
@@ -105,7 +86,6 @@ func open(focus_lost: bool = false) -> void:
 	_ensure_settings()
 	_notice.visible = focus_lost
 	_controls.visible = false
-	_debug_button.visible = DebugService.is_debug_tools_allowed()
 	_refresh_toggles()
 	get_tree().paused = true
 	AudioManager.set_paused(true)
@@ -116,8 +96,6 @@ func open(focus_lost: bool = false) -> void:
 func resume() -> void:
 	if not is_open() or _busy:
 		return
-	if _debug_menu != null and _debug_menu.is_open():
-		_debug_menu.hide_overlay()
 	hide_overlay()
 	AudioManager.set_paused(false)
 	get_tree().paused = false
@@ -139,41 +117,6 @@ func is_reloading_language() -> bool:
 func _on_settings_pressed() -> void:
 	if not _busy:
 		_ensure_settings().open()
-
-
-func _on_debug_pressed() -> void:
-	if not _busy and DebugService.is_debug_tools_allowed():
-		_ensure_debug_menu().open()
-
-
-func _on_debug_route_action(action: Callable) -> void:
-	if _busy or not DebugService.is_debug_tools_allowed():
-		return
-	_busy = true
-	# Reuse the language-reload guard while routing so scenes like Dance do not
-	# restart their song when PauseOverlay closes right before a scene change.
-	_reloading_language = true
-	if _debug_menu != null:
-		_debug_menu.hide_overlay()
-	hide_overlay()
-	AudioManager.set_paused(false)
-	get_tree().paused = false
-	action.call()
-	_reloading_language = false
-	_busy = false
-
-
-func _on_debug_resume_action(action: Callable) -> void:
-	if _busy or not DebugService.is_debug_tools_allowed():
-		return
-	_busy = true
-	if _debug_menu != null:
-		_debug_menu.hide_overlay()
-	hide_overlay()
-	AudioManager.set_paused(false)
-	get_tree().paused = false
-	_busy = false
-	action.call()
 
 
 ## Switching language from Pause reloads the active scene with the loading fade

@@ -721,7 +721,7 @@ entries = Dictionary[String, String]({
 "privacy.policy.changes.title": "Perubahan kebijakan ini",
 "privacy.policy.changes.body": "Jika versi mendatang menambahkan fitur yang mengubah cara data ditangani, kebijakan ini akan diperbarui sebelum versi tersebut dirilis.",
 "privacy.policy.contact.title": "Kontak",
-"privacy.policy.contact.body": "Untuk pertanyaan privasi atau dukungan, hubungi: [PUBLISHER SUPPORT EMAIL]",
+"privacy.policy.contact.body": "Untuk pertanyaan privasi atau dukungan, hubungi: ariefnugraha3@gmail.com",
 "privacy.licenses.intro": "Dibuat dengan Godot Engine. Godot adalah perangkat lunak gratis dan open source dengan lisensi MIT:",
 "privacy.licenses.components": "Godot menyertakan komponen pihak ketiga dengan lisensinya masing-masing: {list}.",
 "privacy.licenses.fonts": "Teks memakai font Fredoka karya Milena Brandão dan Hafontia (Copyright 2016 The Fredoka Project Authors) dengan SIL Open Font License 1.1, serta Chewy karya Font Diner (Copyright (c) 2010 by Font Diner, Inc DBA Sideshow) dengan Apache License 2.0. Teks lengkap kedua lisensi ada di bawah:",

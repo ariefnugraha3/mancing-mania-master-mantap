@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_adcfg")
 enabled = true
-force_test_ads = true
+force_test_ads = false
 test_device_ids = PackedStringArray()
 android_rewarded_rematch_unit_id = "ca-app-pub-4245861986187797/5919319629"
 android_rewarded_respin_unit_id = "ca-app-pub-4245861986187797/6894149082"

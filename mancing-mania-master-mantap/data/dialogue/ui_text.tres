@@ -736,7 +736,7 @@ entries = Dictionary[String, String]({
 "privacy.policy.changes.title": "Changes to this policy",
 "privacy.policy.changes.body": "If a future version adds any feature that changes how data is handled, this policy will be updated before that version is released.",
 "privacy.policy.contact.title": "Contact",
-"privacy.policy.contact.body": "For privacy or support questions, contact: [PUBLISHER SUPPORT EMAIL]",
+"privacy.policy.contact.body": "For privacy or support questions, contact: ariefnugraha3@gmail.com",
 "privacy.licenses.intro": "Made with the Godot Engine. Godot is free and open source software under the MIT license:",
 "privacy.licenses.components": "Godot includes third-party components under their own licenses: {list}.",
 "privacy.licenses.fonts": "Text is set in Fredoka by Milena Brandão and Hafontia (Copyright 2016 The Fredoka Project Authors), under the SIL Open Font License 1.1, and Chewy by Font Diner (Copyright (c) 2010 by Font Diner, Inc DBA Sideshow), under the Apache License 2.0. Both licenses follow in full:",

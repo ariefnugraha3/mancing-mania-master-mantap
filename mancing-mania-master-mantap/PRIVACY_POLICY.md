@@ -34,4 +34,4 @@ If a future version adds any feature that changes how data is handled, this poli
 
 ## Contact
 
-For privacy or support questions, contact: [PUBLISHER SUPPORT EMAIL]
+For privacy or support questions, contact: ariefnugraha3@gmail.com
